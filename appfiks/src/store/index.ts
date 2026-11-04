@@ -1,0 +1,38 @@
+import { configureStore } from '@reduxjs/toolkit'
+import autentikasiReducer from './slices/autentikasiSlice'
+import koperasiReducer from './slices/koperasiSlice'
+import asetReducer from './slices/asetSlice'
+import persediaanReducer from './slices/persediaanSlice'
+import akuntansiReducer from './slices/akuntansiSlice'
+import shuReducer from './slices/shuSlice'
+import keuanganReducer from './slices/keuanganSlice'
+import kontenReducer from './slices/kontenSlice'
+import logAuditReducer from './slices/logAuditSlice'
+import referensiReducer from './slices/referensiSlice'
+import anggotaReducer from './slices/anggotaSlice'
+import simpananReducer from './slices/simpananSlice'
+import pinjamanReducer from './slices/pinjamanSlice'
+import penggunaReducer from './slices/penggunaSlice'
+
+export const store = configureStore({
+  reducer: {
+    autentikasi: autentikasiReducer,
+    koperasi: koperasiReducer,
+    aset: asetReducer,
+    persediaan: persediaanReducer,
+    akuntansi: akuntansiReducer,
+    shu: shuReducer,
+    keuangan: keuanganReducer,
+    konten: kontenReducer,
+    logAudit: logAuditReducer,
+    referensi: referensiReducer,
+    anggota: anggotaReducer,
+    simpanan: simpananReducer,
+    pinjaman: pinjamanReducer,
+    pengguna: penggunaReducer,
+  },
+  devTools: import.meta.env.DEV,
+})
+
+export type RootState = ReturnType<typeof store.getState>
+export type AppDispatch = typeof store.dispatch

@@ -1,0 +1,26 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('pengaturan_sistem', function (Blueprint $table) {
+            $table->id('id_pengaturan');
+            $table->string('kunci_pengaturan')->unique();
+            $table->text('nilai_pengaturan')->nullable();
+            $table->string('tipe_nilai')->default('teks');
+            $table->text('deskripsi')->nullable();
+            $table->foreignId('diperbarui_oleh')->nullable()->constrained('users')->cascadeOnUpdate()->nullOnDelete();
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('pengaturan_sistem');
+    }
+};

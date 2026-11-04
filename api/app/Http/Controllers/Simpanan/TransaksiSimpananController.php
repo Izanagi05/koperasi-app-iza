@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Http\Controllers\Simpanan;
+
+use App\Http\Controllers\Controller;
+use App\Models\Simpanan\TransaksiSimpanan;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
+use Throwable;
+
+class TransaksiSimpananController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        try {
+            $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
+            $items = TransaksiSimpanan::query()->orderBy('id_transaksi_simpanan', 'desc')->paginate($perPage);
+            return $this->success('Data transaksi simpanan berhasil diambil.', $items);
+        } catch (ValidationException $e) {
+            return $this->failure('Validasi gagal.', $e->errors(), 422);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal mengambil data transaksi simpanan.', $e);
+        }
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        try {
+            $validated = $request->validate([
+                'id_simpanan' => ['required', 'integer', 'exists:simpanan,id_simpanan'],
+                'id_anggota' => ['required', 'integer', 'exists:anggota,id_anggota'],
+                'nominal' => ['required', 'numeric'],
+                'tanggal_pembayaran' => ['required', 'date'],
+                'metode_pembayaran' => ['required', 'string'],
+                'periode' => ['nullable', 'string', 'max:7'],
+                'status' => ['sometimes', 'string'],
+                'id_transaksi_keuangan' => ['nullable', 'integer', 'exists:transaksi_keuangan,id_transaksi_keuangan'],
+                'dicatat_oleh' => ['required', 'integer', 'exists:users,id'],
+                'catatan' => ['nullable', 'string'],
+            ]);
+            $item = TransaksiSimpanan::query()->create($validated);
+            return $this->success('Data transaksi simpanan berhasil ditambahkan.', $item, 201);
+        } catch (ValidationException $e) {
+            return $this->failure('Validasi gagal.', $e->errors(), 422);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal menambahkan data transaksi simpanan.', $e);
+        }
+    }
+
+    public function show(int $id_transaksi_simpanan): JsonResponse
+    {
+        try {
+            $item = TransaksiSimpanan::query()->find($id_transaksi_simpanan);
+            if (!$item) {
+                return $this->failure('Data transaksi simpanan tidak ditemukan.', null, 404);
+            }
+            return $this->success('Data transaksi simpanan berhasil diambil.', $item);
+        } catch (ValidationException $e) {
+            return $this->failure('Validasi gagal.', $e->errors(), 422);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal mengambil detail transaksi simpanan.', $e);
+        }
+    }
+
+    public function update(Request $request, int $id_transaksi_simpanan): JsonResponse
+    {
+        try {
+            $item = TransaksiSimpanan::query()->find($id_transaksi_simpanan);
+            if (!$item) {
+                return $this->failure('Data transaksi simpanan tidak ditemukan.', null, 404);
+            }
+            $validated = $request->validate([
+                'id_simpanan' => ['sometimes', 'integer', 'exists:simpanan,id_simpanan'],
+                'id_anggota' => ['sometimes', 'integer', 'exists:anggota,id_anggota'],
+                'nominal' => ['sometimes', 'numeric'],
+                'tanggal_pembayaran' => ['sometimes', 'date'],
+                'metode_pembayaran' => ['sometimes', 'string'],
+                'periode' => ['nullable', 'string', 'max:7'],
+                'status' => ['sometimes', 'string'],
+                'id_transaksi_keuangan' => ['nullable', 'integer', 'exists:transaksi_keuangan,id_transaksi_keuangan'],
+                'dicatat_oleh' => ['sometimes', 'integer', 'exists:users,id'],
+                'catatan' => ['nullable', 'string'],
+            ]);
+            $item->fill($validated);
+            $item->save();
+            return $this->success('Data transaksi simpanan berhasil diperbarui.', $item->fresh());
+        } catch (ValidationException $e) {
+            return $this->failure('Validasi gagal.', $e->errors(), 422);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal memperbarui data transaksi simpanan.', $e);
+        }
+    }
+
+    public function destroy(int $id_transaksi_simpanan): JsonResponse
+    {
+        try {
+            $item = TransaksiSimpanan::query()->find($id_transaksi_simpanan);
+            if (!$item) {
+                return $this->failure('Data transaksi simpanan tidak ditemukan.', null, 404);
+            }
+            $item->delete();
+            return $this->success('Data transaksi simpanan berhasil dihapus.', ['id_transaksi_simpanan' => $id_transaksi_simpanan]);
+        } catch (ValidationException $e) {
+            return $this->failure('Validasi gagal.', $e->errors(), 422);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal menghapus data transaksi simpanan.', $e);
+        }
+    }
+
+
+}

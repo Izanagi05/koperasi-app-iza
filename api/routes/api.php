@@ -1,0 +1,312 @@
+<?php
+
+// Salin ke routes/api.php. Semua endpoint ditulis manual untuk Laravel 10.
+// Setiap action endpoint ditulis eksplisit di bawah ini.
+
+use App\Http\Controllers\AuthController;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Sistem\PeranController;
+use App\Http\Controllers\Sistem\HakAksesController;
+use App\Http\Controllers\Sistem\PeranHakAksesController;
+use App\Http\Controllers\Sistem\LogAuditController;
+use App\Http\Controllers\Sistem\PengaturanSistemController;
+use App\Http\Controllers\Keanggotaan\AnggotaController;
+use App\Http\Controllers\Keuangan\AkunKasBankController;
+use App\Http\Controllers\Keuangan\KategoriTransaksiKeuanganController;
+use App\Http\Controllers\Keuangan\TransaksiKeuanganController;
+use App\Http\Controllers\Simpanan\JenisSimpananController;
+use App\Http\Controllers\Simpanan\SimpananController;
+use App\Http\Controllers\Simpanan\TransaksiSimpananController;
+use App\Http\Controllers\Pinjaman\JenisPinjamanController;
+use App\Http\Controllers\Pinjaman\PinjamanController;
+use App\Http\Controllers\Pinjaman\PencairanPinjamanController;
+use App\Http\Controllers\Pinjaman\PeriodePinjamanController;
+use App\Http\Controllers\Pinjaman\AngsuranPinjamanController;
+use App\Http\Controllers\Pinjaman\PembayaranPinjamanController;
+use App\Http\Controllers\Pinjaman\DetailPembayaranPinjamanController;
+use App\Http\Controllers\UnitUsaha\KategoriBarangController;
+use App\Http\Controllers\UnitUsaha\BarangController;
+use App\Http\Controllers\UnitUsaha\PembelianBarangController;
+use App\Http\Controllers\UnitUsaha\DetailPembelianBarangController;
+use App\Http\Controllers\UnitUsaha\PenjualanBarangController;
+use App\Http\Controllers\UnitUsaha\DetailPenjualanBarangController;
+use App\Http\Controllers\Aset\InventarisAsetController;
+use App\Http\Controllers\Aset\PenyusutanAsetController;
+use App\Http\Controllers\Shu\SkemaShuController;
+use App\Http\Controllers\Shu\KomponenSkemaShuController;
+use App\Http\Controllers\Shu\PeriodeShuController;
+use App\Http\Controllers\Shu\HasilAlokasiShuController;
+use App\Http\Controllers\Shu\HasilShuPenerimaController;
+use App\Http\Controllers\Shu\DetailHasilShuController;
+use App\Http\Controllers\Shu\PembayaranShuController;
+
+// SISTEM & AKSES
+Route::post('/auth/login', [AuthController::class, 'login']);
+
+// Protected endpoints: JWT Bearer
+Route::middleware('api-auth')->group(function () {
+    Route::get('/auth/me', [AuthController::class, 'me']);
+    Route::post('/auth/logout', [AuthController::class, 'logout']);
+    Route::put(
+        '/auth/change-password',
+        [AuthController::class, 'changePassword']
+    );
+    Route::put(
+        '/auth/profile',
+        [AuthController::class, 'updateProfile']
+    );
+    Route::post('/auth/refresh', [AuthController::class, 'refresh']);
+});
+Route::get('peran', [PeranController::class, 'index']);
+Route::post('peran', [PeranController::class, 'store']);
+Route::get('peran/{id_peran}', [PeranController::class, 'show']);
+Route::put('peran/{id_peran}', [PeranController::class, 'update']);
+Route::patch('peran/{id_peran}', [PeranController::class, 'update']);
+Route::delete('peran/{id_peran}', [PeranController::class, 'destroy']);
+
+Route::get('hak-akses', [HakAksesController::class, 'index']);
+Route::post('hak-akses', [HakAksesController::class, 'store']);
+Route::get('hak-akses/{id_hak_akses}', [HakAksesController::class, 'show']);
+Route::put('hak-akses/{id_hak_akses}', [HakAksesController::class, 'update']);
+Route::patch('hak-akses/{id_hak_akses}', [HakAksesController::class, 'update']);
+Route::delete('hak-akses/{id_hak_akses}', [HakAksesController::class, 'destroy']);
+
+Route::get('peran-hak-akses', [PeranHakAksesController::class, 'index']);
+Route::post('peran-hak-akses', [PeranHakAksesController::class, 'store']);
+Route::get('peran-hak-akses/{id_peran}/{id_hak_akses}', [PeranHakAksesController::class, 'show']);
+Route::put('peran-hak-akses/{id_peran}/{id_hak_akses}', [PeranHakAksesController::class, 'update']);
+Route::patch('peran-hak-akses/{id_peran}/{id_hak_akses}', [PeranHakAksesController::class, 'update']);
+Route::delete('peran-hak-akses/{id_peran}/{id_hak_akses}', [PeranHakAksesController::class, 'destroy']);
+
+Route::get('log-audit', [LogAuditController::class, 'index']);
+Route::post('log-audit', [LogAuditController::class, 'store']);
+Route::get('log-audit/{id_log_audit}', [LogAuditController::class, 'show']);
+Route::put('log-audit/{id_log_audit}', [LogAuditController::class, 'update']);
+Route::patch('log-audit/{id_log_audit}', [LogAuditController::class, 'update']);
+Route::delete('log-audit/{id_log_audit}', [LogAuditController::class, 'destroy']);
+
+Route::get('pengaturan-sistem', [PengaturanSistemController::class, 'index']);
+Route::post('pengaturan-sistem', [PengaturanSistemController::class, 'store']);
+Route::get('pengaturan-sistem/{id_pengaturan}', [PengaturanSistemController::class, 'show']);
+Route::put('pengaturan-sistem/{id_pengaturan}', [PengaturanSistemController::class, 'update']);
+Route::patch('pengaturan-sistem/{id_pengaturan}', [PengaturanSistemController::class, 'update']);
+Route::delete('pengaturan-sistem/{id_pengaturan}', [PengaturanSistemController::class, 'destroy']);
+
+// KEANGGOTAAN
+
+Route::get('anggota', [AnggotaController::class, 'index']);
+Route::post('anggota', [AnggotaController::class, 'store']);
+Route::get('anggota/{id_anggota}', [AnggotaController::class, 'show']);
+Route::put('anggota/update', [AnggotaController::class, 'update']);
+Route::patch('anggota/verifikasiAnggota', [AnggotaController::class, 'verifikasiOlehSekretarisBendahara']);
+Route::patch('anggota/update', [AnggotaController::class, 'update']);
+Route::delete('anggota/{id_anggota}', [AnggotaController::class, 'destroy']);
+
+// KEUANGAN
+
+Route::get('akun-kas-bank', [AkunKasBankController::class, 'index']);
+Route::post('akun-kas-bank', [AkunKasBankController::class, 'store']);
+Route::get('akun-kas-bank/{id_akun_kas_bank}', [AkunKasBankController::class, 'show']);
+Route::put('akun-kas-bank/{id_akun_kas_bank}', [AkunKasBankController::class, 'update']);
+Route::patch('akun-kas-bank/{id_akun_kas_bank}', [AkunKasBankController::class, 'update']);
+Route::delete('akun-kas-bank/{id_akun_kas_bank}', [AkunKasBankController::class, 'destroy']);
+
+Route::get('kategori-transaksi-keuangan', [KategoriTransaksiKeuanganController::class, 'index']);
+Route::post('kategori-transaksi-keuangan', [KategoriTransaksiKeuanganController::class, 'store']);
+Route::get('kategori-transaksi-keuangan/{id_kategori_transaksi}', [KategoriTransaksiKeuanganController::class, 'show']);
+Route::put('kategori-transaksi-keuangan/{id_kategori_transaksi}', [KategoriTransaksiKeuanganController::class, 'update']);
+Route::patch('kategori-transaksi-keuangan/{id_kategori_transaksi}', [KategoriTransaksiKeuanganController::class, 'update']);
+Route::delete('kategori-transaksi-keuangan/{id_kategori_transaksi}', [KategoriTransaksiKeuanganController::class, 'destroy']);
+
+Route::get('transaksi-keuangan', [TransaksiKeuanganController::class, 'index']);
+Route::post('transaksi-keuangan', [TransaksiKeuanganController::class, 'store']);
+Route::get('transaksi-keuangan/{id_transaksi_keuangan}', [TransaksiKeuanganController::class, 'show']);
+Route::put('transaksi-keuangan/{id_transaksi_keuangan}', [TransaksiKeuanganController::class, 'update']);
+Route::patch('transaksi-keuangan/{id_transaksi_keuangan}', [TransaksiKeuanganController::class, 'update']);
+Route::delete('transaksi-keuangan/{id_transaksi_keuangan}', [TransaksiKeuanganController::class, 'destroy']);
+
+// SIMPANAN
+
+Route::get('jenis-simpanan', [JenisSimpananController::class, 'index']);
+Route::post('jenis-simpanan', [JenisSimpananController::class, 'store']);
+Route::get('jenis-simpanan/{id_jenis_simpanan}', [JenisSimpananController::class, 'show']);
+Route::put('jenis-simpanan/{id_jenis_simpanan}', [JenisSimpananController::class, 'update']);
+Route::patch('jenis-simpanan/{id_jenis_simpanan}', [JenisSimpananController::class, 'update']);
+Route::delete('jenis-simpanan/{id_jenis_simpanan}', [JenisSimpananController::class, 'destroy']);
+
+Route::get('simpanan', [SimpananController::class, 'index']);
+Route::post('simpanan', [SimpananController::class, 'store']);
+Route::get('simpanan/{id_simpanan}', [SimpananController::class, 'show']);
+Route::put('simpanan/{id_simpanan}', [SimpananController::class, 'update']);
+Route::patch('simpanan/{id_simpanan}', [SimpananController::class, 'update']);
+Route::delete('simpanan/{id_simpanan}', [SimpananController::class, 'destroy']);
+
+Route::get('transaksi-simpanan', [TransaksiSimpananController::class, 'index']);
+Route::post('transaksi-simpanan', [TransaksiSimpananController::class, 'store']);
+Route::get('transaksi-simpanan/{id_transaksi_simpanan}', [TransaksiSimpananController::class, 'show']);
+Route::put('transaksi-simpanan/{id_transaksi_simpanan}', [TransaksiSimpananController::class, 'update']);
+Route::patch('transaksi-simpanan/{id_transaksi_simpanan}', [TransaksiSimpananController::class, 'update']);
+Route::delete('transaksi-simpanan/{id_transaksi_simpanan}', [TransaksiSimpananController::class, 'destroy']);
+
+// PINJAMAN
+
+Route::get('jenis-pinjaman', [JenisPinjamanController::class, 'index']);
+Route::post('jenis-pinjaman', [JenisPinjamanController::class, 'store']);
+Route::get('jenis-pinjaman/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'show']);
+Route::put('jenis-pinjaman/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'update']);
+Route::patch('jenis-pinjaman/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'update']);
+Route::delete('jenis-pinjaman/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'destroy']);
+
+Route::middleware('api-auth')->get('pinjaman', [PinjamanController::class, 'index']);
+Route::post('pinjaman', [PinjamanController::class, 'store']);
+Route::get('pinjaman/{id_pinjaman}', [PinjamanController::class, 'show']);
+Route::put('pinjaman/{id_pinjaman}', [PinjamanController::class, 'update']);
+Route::patch('pinjaman/{id_pinjaman}', [PinjamanController::class, 'update']);
+Route::delete('pinjaman/{id_pinjaman}', [PinjamanController::class, 'destroy']);
+
+
+Route::get('pencairan-pinjaman', [PencairanPinjamanController::class, 'index']);
+Route::post('pencairan-pinjaman', [PencairanPinjamanController::class, 'store']);
+Route::get('pencairan-pinjaman/{id_pencairan}', [PencairanPinjamanController::class, 'show']);
+Route::put('pencairan-pinjaman/{id_pencairan}', [PencairanPinjamanController::class, 'update']);
+Route::patch('pencairan-pinjaman/{id_pencairan}', [PencairanPinjamanController::class, 'update']);
+Route::delete('pencairan-pinjaman/{id_pencairan}', [PencairanPinjamanController::class, 'destroy']);
+
+Route::get('periode-pinjaman', [PeriodePinjamanController::class, 'index']);
+Route::post('periode-pinjaman', [PeriodePinjamanController::class, 'store']);
+Route::get('periode-pinjaman/{id_periode_pinjaman}', [PeriodePinjamanController::class, 'show']);
+Route::put('periode-pinjaman/{id_periode_pinjaman}', [PeriodePinjamanController::class, 'update']);
+Route::patch('periode-pinjaman/{id_periode_pinjaman}', [PeriodePinjamanController::class, 'update']);
+Route::delete('periode-pinjaman/{id_periode_pinjaman}', [PeriodePinjamanController::class, 'destroy']);
+
+Route::get('angsuran-pinjaman', [AngsuranPinjamanController::class, 'index']);
+Route::post('angsuran-pinjaman', [AngsuranPinjamanController::class, 'store']);
+Route::get('angsuran-pinjaman/{id_angsuran}', [AngsuranPinjamanController::class, 'show']);
+Route::put('angsuran-pinjaman/{id_angsuran}', [AngsuranPinjamanController::class, 'update']);
+Route::patch('angsuran-pinjaman/{id_angsuran}', [AngsuranPinjamanController::class, 'update']);
+Route::delete('angsuran-pinjaman/{id_angsuran}', [AngsuranPinjamanController::class, 'destroy']);
+
+Route::get('pembayaran-pinjaman', [PembayaranPinjamanController::class, 'index']);
+Route::post('pembayaran-pinjaman', [PembayaranPinjamanController::class, 'store']);
+Route::get('pembayaran-pinjaman/{id_pembayaran_pinjaman}', [PembayaranPinjamanController::class, 'show']);
+Route::put('pembayaran-pinjaman/{id_pembayaran_pinjaman}', [PembayaranPinjamanController::class, 'update']);
+Route::patch('pembayaran-pinjaman/{id_pembayaran_pinjaman}', [PembayaranPinjamanController::class, 'update']);
+Route::delete('pembayaran-pinjaman/{id_pembayaran_pinjaman}', [PembayaranPinjamanController::class, 'destroy']);
+
+Route::get('detail-pembayaran-pinjaman', [DetailPembayaranPinjamanController::class, 'index']);
+Route::post('detail-pembayaran-pinjaman', [DetailPembayaranPinjamanController::class, 'store']);
+Route::get('detail-pembayaran-pinjaman/{id_detail_pembayaran}', [DetailPembayaranPinjamanController::class, 'show']);
+Route::put('detail-pembayaran-pinjaman/{id_detail_pembayaran}', [DetailPembayaranPinjamanController::class, 'update']);
+Route::patch('detail-pembayaran-pinjaman/{id_detail_pembayaran}', [DetailPembayaranPinjamanController::class, 'update']);
+Route::delete('detail-pembayaran-pinjaman/{id_detail_pembayaran}', [DetailPembayaranPinjamanController::class, 'destroy']);
+
+// UNIT USAHA
+
+Route::get('kategori-barang', [KategoriBarangController::class, 'index']);
+Route::post('kategori-barang', [KategoriBarangController::class, 'store']);
+Route::get('kategori-barang/{id_kategori_barang}', [KategoriBarangController::class, 'show']);
+Route::put('kategori-barang/{id_kategori_barang}', [KategoriBarangController::class, 'update']);
+Route::patch('kategori-barang/{id_kategori_barang}', [KategoriBarangController::class, 'update']);
+Route::delete('kategori-barang/{id_kategori_barang}', [KategoriBarangController::class, 'destroy']);
+
+Route::get('barang', [BarangController::class, 'index']);
+Route::post('barang', [BarangController::class, 'store']);
+Route::get('barang/{id_barang}', [BarangController::class, 'show']);
+Route::put('barang/{id_barang}', [BarangController::class, 'update']);
+Route::patch('barang/{id_barang}', [BarangController::class, 'update']);
+Route::delete('barang/{id_barang}', [BarangController::class, 'destroy']);
+
+Route::get('pembelian-barang', [PembelianBarangController::class, 'index']);
+Route::post('pembelian-barang', [PembelianBarangController::class, 'store']);
+Route::get('pembelian-barang/{id_pembelian_barang}', [PembelianBarangController::class, 'show']);
+Route::put('pembelian-barang/{id_pembelian_barang}', [PembelianBarangController::class, 'update']);
+Route::patch('pembelian-barang/{id_pembelian_barang}', [PembelianBarangController::class, 'update']);
+Route::delete('pembelian-barang/{id_pembelian_barang}', [PembelianBarangController::class, 'destroy']);
+
+Route::get('detail-pembelian-barang', [DetailPembelianBarangController::class, 'index']);
+Route::post('detail-pembelian-barang', [DetailPembelianBarangController::class, 'store']);
+Route::get('detail-pembelian-barang/{id_detail_pembelian}', [DetailPembelianBarangController::class, 'show']);
+Route::put('detail-pembelian-barang/{id_detail_pembelian}', [DetailPembelianBarangController::class, 'update']);
+Route::patch('detail-pembelian-barang/{id_detail_pembelian}', [DetailPembelianBarangController::class, 'update']);
+Route::delete('detail-pembelian-barang/{id_detail_pembelian}', [DetailPembelianBarangController::class, 'destroy']);
+
+Route::get('penjualan-barang', [PenjualanBarangController::class, 'index']);
+Route::post('penjualan-barang', [PenjualanBarangController::class, 'store']);
+Route::get('penjualan-barang/{id_penjualan_barang}', [PenjualanBarangController::class, 'show']);
+Route::put('penjualan-barang/{id_penjualan_barang}', [PenjualanBarangController::class, 'update']);
+Route::patch('penjualan-barang/{id_penjualan_barang}', [PenjualanBarangController::class, 'update']);
+Route::delete('penjualan-barang/{id_penjualan_barang}', [PenjualanBarangController::class, 'destroy']);
+
+Route::get('detail-penjualan-barang', [DetailPenjualanBarangController::class, 'index']);
+Route::post('detail-penjualan-barang', [DetailPenjualanBarangController::class, 'store']);
+Route::get('detail-penjualan-barang/{id_detail_penjualan}', [DetailPenjualanBarangController::class, 'show']);
+Route::put('detail-penjualan-barang/{id_detail_penjualan}', [DetailPenjualanBarangController::class, 'update']);
+Route::patch('detail-penjualan-barang/{id_detail_penjualan}', [DetailPenjualanBarangController::class, 'update']);
+Route::delete('detail-penjualan-barang/{id_detail_penjualan}', [DetailPenjualanBarangController::class, 'destroy']);
+
+// ASET
+
+Route::get('inventaris-aset', [InventarisAsetController::class, 'index']);
+Route::post('inventaris-aset', [InventarisAsetController::class, 'store']);
+Route::get('inventaris-aset/{id_aset}', [InventarisAsetController::class, 'show']);
+Route::put('inventaris-aset/{id_aset}', [InventarisAsetController::class, 'update']);
+Route::patch('inventaris-aset/{id_aset}', [InventarisAsetController::class, 'update']);
+Route::delete('inventaris-aset/{id_aset}', [InventarisAsetController::class, 'destroy']);
+
+Route::get('penyusutan-aset', [PenyusutanAsetController::class, 'index']);
+Route::post('penyusutan-aset', [PenyusutanAsetController::class, 'store']);
+Route::get('penyusutan-aset/{id_penyusutan_aset}', [PenyusutanAsetController::class, 'show']);
+Route::put('penyusutan-aset/{id_penyusutan_aset}', [PenyusutanAsetController::class, 'update']);
+Route::patch('penyusutan-aset/{id_penyusutan_aset}', [PenyusutanAsetController::class, 'update']);
+Route::delete('penyusutan-aset/{id_penyusutan_aset}', [PenyusutanAsetController::class, 'destroy']);
+
+// SHU
+
+Route::get('skema-shu', [SkemaShuController::class, 'index']);
+Route::post('skema-shu', [SkemaShuController::class, 'store']);
+Route::get('skema-shu/{id_skema_shu}', [SkemaShuController::class, 'show']);
+Route::put('skema-shu/{id_skema_shu}', [SkemaShuController::class, 'update']);
+Route::patch('skema-shu/{id_skema_shu}', [SkemaShuController::class, 'update']);
+Route::delete('skema-shu/{id_skema_shu}', [SkemaShuController::class, 'destroy']);
+
+Route::get('komponen-skema-shu', [KomponenSkemaShuController::class, 'index']);
+Route::post('komponen-skema-shu', [KomponenSkemaShuController::class, 'store']);
+Route::get('komponen-skema-shu/{id_komponen}', [KomponenSkemaShuController::class, 'show']);
+Route::put('komponen-skema-shu/{id_komponen}', [KomponenSkemaShuController::class, 'update']);
+Route::patch('komponen-skema-shu/{id_komponen}', [KomponenSkemaShuController::class, 'update']);
+Route::delete('komponen-skema-shu/{id_komponen}', [KomponenSkemaShuController::class, 'destroy']);
+
+Route::get('periode-shu', [PeriodeShuController::class, 'index']);
+Route::post('periode-shu', [PeriodeShuController::class, 'store']);
+Route::get('periode-shu/{id_periode_shu}', [PeriodeShuController::class, 'show']);
+Route::put('periode-shu/{id_periode_shu}', [PeriodeShuController::class, 'update']);
+Route::patch('periode-shu/{id_periode_shu}', [PeriodeShuController::class, 'update']);
+Route::delete('periode-shu/{id_periode_shu}', [PeriodeShuController::class, 'destroy']);
+
+Route::get('hasil-alokasi-shu', [HasilAlokasiShuController::class, 'index']);
+Route::post('hasil-alokasi-shu', [HasilAlokasiShuController::class, 'store']);
+Route::get('hasil-alokasi-shu/{id_hasil_alokasi}', [HasilAlokasiShuController::class, 'show']);
+Route::put('hasil-alokasi-shu/{id_hasil_alokasi}', [HasilAlokasiShuController::class, 'update']);
+Route::patch('hasil-alokasi-shu/{id_hasil_alokasi}', [HasilAlokasiShuController::class, 'update']);
+Route::delete('hasil-alokasi-shu/{id_hasil_alokasi}', [HasilAlokasiShuController::class, 'destroy']);
+
+Route::get('hasil-shu-penerima', [HasilShuPenerimaController::class, 'index']);
+Route::post('hasil-shu-penerima', [HasilShuPenerimaController::class, 'store']);
+Route::get('hasil-shu-penerima/{id_hasil_shu}', [HasilShuPenerimaController::class, 'show']);
+Route::put('hasil-shu-penerima/{id_hasil_shu}', [HasilShuPenerimaController::class, 'update']);
+Route::patch('hasil-shu-penerima/{id_hasil_shu}', [HasilShuPenerimaController::class, 'update']);
+Route::delete('hasil-shu-penerima/{id_hasil_shu}', [HasilShuPenerimaController::class, 'destroy']);
+
+Route::get('detail-hasil-shu', [DetailHasilShuController::class, 'index']);
+Route::post('detail-hasil-shu', [DetailHasilShuController::class, 'store']);
+Route::get('detail-hasil-shu/{id_detail_hasil}', [DetailHasilShuController::class, 'show']);
+Route::put('detail-hasil-shu/{id_detail_hasil}', [DetailHasilShuController::class, 'update']);
+Route::patch('detail-hasil-shu/{id_detail_hasil}', [DetailHasilShuController::class, 'update']);
+Route::delete('detail-hasil-shu/{id_detail_hasil}', [DetailHasilShuController::class, 'destroy']);
+
+Route::get('pembayaran-shu', [PembayaranShuController::class, 'index']);
+Route::post('pembayaran-shu', [PembayaranShuController::class, 'store']);
+Route::get('pembayaran-shu/{id_pembayaran_shu}', [PembayaranShuController::class, 'show']);
+Route::put('pembayaran-shu/{id_pembayaran_shu}', [PembayaranShuController::class, 'update']);
+Route::patch('pembayaran-shu/{id_pembayaran_shu}', [PembayaranShuController::class, 'update']);
+Route::delete('pembayaran-shu/{id_pembayaran_shu}', [PembayaranShuController::class, 'destroy']);
