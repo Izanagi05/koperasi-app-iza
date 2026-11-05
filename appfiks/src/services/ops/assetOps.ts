@@ -1,111 +1,296 @@
-import type { AssetDepreciation, FixedAsset } from '../../types/cooperative-modules'
-import { asetActions } from '../../store/slices/asetSlice'
-import { logAudit, fail, ok, postNewJournal, uid, type OpsCtx, type Result } from './context'
+import type { FixedAsset, AssetDepreciation } from "@/types/cooperative-modules";
 
-const monthsBetween = (fromDate: string, toDate: string): number => {
-  const a = new Date(fromDate), b = new Date(toDate)
-  return Math.max(0, (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) + 1)
+export interface InventoryDepreciation {
+  id: string;
+  assetId: string;
+  year: number;
+  expense: number;
+  accumulatedEnd: number;
+  bookEnd: number | null;
+  status: string;
+  date: string;
 }
 
-export function saveAsset(ctx: OpsCtx, d: Partial<FixedAsset> & Pick<FixedAsset, 'code' | 'name' | 'purchaseDate' | 'quantity' | 'unitPrice' | 'usefulLifeMonths'>): Result<FixedAsset> {
-  if (!d.code.trim() || !d.name.trim()) return fail('Kode dan nama wajib diisi.')
-  const assets = ctx.getState().aset.allItems
-  if (assets.some((a) => a.code.toLowerCase() === d.code.trim().toLowerCase() && a.id !== d.id)) return fail('Kode inventaris sudah dipakai.')
-  if (!(d.quantity > 0) || !(d.unitPrice > 0)) return fail('Jumlah dan harga satuan harus lebih dari 0.')
-  if (!(d.usefulLifeMonths > 0)) return fail('Masa manfaat harus lebih dari 0 bulan.')
-  const acquisitionCost = Math.round(d.quantity * d.unitPrice)
-  const residual = d.residualValue ?? 0
-  if (residual >= acquisitionCost) return fail('Nilai residu harus lebih kecil dari harga perolehan.')
-  const opening = d.openingAccumulatedDepreciation ?? 0
-  if (opening > acquisitionCost - residual) return fail('Akumulasi penyusutan awal melebihi nilai yang dapat disusutkan.')
-  const old = assets.find((a) => a.id === d.id)
-  const asset: FixedAsset = {
-    id: d.id ?? uid('AST'), code: d.code.trim().toUpperCase(), name: d.name.trim(), purchaseDate: d.purchaseDate, quantity: d.quantity,
-    unitPrice: d.unitPrice, acquisitionCost, residualValue: residual, usefulLifeMonths: d.usefulLifeMonths,
-    depreciationMethod: 'STRAIGHT_LINE', assetAccountId: d.assetAccountId ?? '1401', accumulatedDepreciationAccountId: d.accumulatedDepreciationAccountId ?? '1402',
-    depreciationExpenseAccountId: d.depreciationExpenseAccountId ?? '6108', depreciationStartDate: d.depreciationStartDate ?? d.purchaseDate,
-    status: d.status ?? 'ACTIVE', openingAccumulatedDepreciation: opening, location: d.location?.trim(), responsiblePerson: d.responsiblePerson?.trim(),
+export interface InventoryAsset {
+  id: string;
+  code: string;
+  name: string;
+  purchaseDate: string;
+  quantity: number;
+  unitPrice: number;
+  acquisitionCost: number;
+  usefulLifeYears: number;
+  openingAccumulatedDepreciation: number;
+  residualValue: number;
+  status: string;
+  location?: string;
+  depreciations: InventoryDepreciation[];
+  source: FixedAsset;
+}
+
+export interface AccountingPeriodOption {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+}
+
+const recordOf = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object"
+    ? (value as Record<string, unknown>)
+    : {};
+
+const numberOf = (value: unknown): number => {
+  const result = Number(value ?? 0);
+  return Number.isFinite(result) ? result : 0;
+};
+
+const stringOf = (value: unknown): string =>
+  value == null ? "" : String(value);
+
+const read = (
+  row: Record<string, unknown>,
+  camelCase: string,
+  snakeCase: string,
+) => row[camelCase] ?? row[snakeCase];
+
+export function normalizeDepreciation(
+  value: AssetDepreciation | unknown,
+): InventoryDepreciation {
+  const row = recordOf(value);
+  const date = stringOf(
+    read(row, "calculationDate", "tanggal_perhitungan") ??
+      row.created_at,
+  );
+
+  const rawBookValue = read(row, "closingBookValue", "nilai_buku_akhir");
+
+  return {
+    id: stringOf(read(row, "id", "id_penyusutan_aset")),
+    assetId: stringOf(read(row, "assetId", "id_aset")),
+    year: numberOf(
+      read(row, "year", "tahun_buku") ??
+        (date ? date.slice(0, 4) : 0),
+    ),
+    expense: numberOf(read(row, "periodDepreciation", "beban_penyusutan")),
+    accumulatedEnd: numberOf(
+      read(row, "closingAccumulatedDepreciation", "akumulasi_akhir"),
+    ),
+    bookEnd:
+      rawBookValue == null ? null : numberOf(rawBookValue),
+    status: stringOf(row.status).toLowerCase(),
+    date,
+  };
+}
+
+export function normalizeAsset(value: FixedAsset): InventoryAsset {
+  const row = recordOf(value);
+  const quantity = numberOf(read(row, "quantity", "jumlah_unit"));
+  const unitPrice = numberOf(read(row, "unitPrice", "harga_satuan"));
+
+  const usefulLifeMonths = numberOf(row.usefulLifeMonths);
+  const usefulLifeYears = numberOf(row.umur_manfaat_tahun) ||
+    usefulLifeMonths / 12;
+
+  const nestedDepreciations = (
+    row.penyusutan ?? row.depreciations ?? []
+  ) as unknown[];
+
+  return {
+    id: stringOf(read(row, "id", "id_aset")),
+    code: stringOf(read(row, "code", "kode_aset")),
+    name: stringOf(read(row, "name", "nama_aset")),
+    purchaseDate: stringOf(read(row, "purchaseDate", "tanggal_perolehan")),
+    quantity,
+    unitPrice,
+    acquisitionCost: numberOf(
+      read(row, "acquisitionCost", "nilai_perolehan") ??
+        quantity * unitPrice,
+    ),
+    usefulLifeYears,
+    openingAccumulatedDepreciation: numberOf(
+      read(row, "openingAccumulatedDepreciation", "akumulasi_penyusutan_awal"),
+    ),
+    residualValue: numberOf(row.residualValue ?? row.nilai_residu),
+    status: stringOf(row.status || "aktif").toLowerCase(),
+    location: stringOf(row.location ?? row.lokasi),
+    depreciations: nestedDepreciations.map(normalizeDepreciation),
+    source: value,
+  };
+}
+
+export function normalizeAccountingPeriod(
+  value: unknown,
+): AccountingPeriodOption {
+  const row = recordOf(value);
+
+  return {
+    id: stringOf(row.id ?? row.id_periode_akuntansi),
+    name: stringOf(row.name ?? row.nama ?? "Periode Akuntansi"),
+    startDate: stringOf(row.startDate ?? row.start_date),
+    endDate: stringOf(row.endDate ?? row.end_date),
+    status: stringOf(row.status ?? "OPEN").toLowerCase(),
+  };
+}
+
+export function getAssetDepreciationRows(
+  asset: InventoryAsset,
+  allDepreciations: InventoryDepreciation[],
+): InventoryDepreciation[] {
+  const rows = [
+    ...asset.depreciations,
+    ...allDepreciations.filter((item) => item.assetId === asset.id),
+  ];
+
+  const unique = new Map<string, InventoryDepreciation>();
+
+  rows.forEach((item, index) => {
+    const key = item.id || `${item.year}-${item.expense}-${index}`;
+    unique.set(key, item);
+  });
+
+  return [...unique.values()]
+    .filter((item) => !["cancelled", "dibatalkan"].includes(item.status))
+    .sort((a, b) => b.year - a.year);
+}
+
+export function getAssetBookValue(
+  asset: InventoryAsset,
+  allDepreciations: InventoryDepreciation[],
+): number {
+  const history = getAssetDepreciationRows(asset, allDepreciations);
+  const latest = history.find((item) => item.bookEnd !== null);
+
+  return latest?.bookEnd ??
+    Math.max(
+      0,
+      asset.acquisitionCost - asset.openingAccumulatedDepreciation,
+    );
+}
+
+export function getAnnualDepreciationEstimate(
+  asset: InventoryAsset,
+  allDepreciations: InventoryDepreciation[],
+): number {
+  const bookValue = getAssetBookValue(asset, allDepreciations);
+  const base = Math.max(0, asset.acquisitionCost - asset.residualValue);
+
+  if (asset.usefulLifeYears <= 0) return 0;
+
+  return Math.max(
+    0,
+    Math.min(
+      Math.round(base / asset.usefulLifeYears),
+      bookValue - asset.residualValue,
+    ),
+  );
+}
+
+export function getInventorySummary(
+  assets: InventoryAsset[],
+  depreciations: InventoryDepreciation[],
+  year: number,
+) {
+  const yearRows = depreciations.filter(
+    (item) =>
+      item.year === year &&
+      !["cancelled", "dibatalkan"].includes(item.status),
+  );
+
+  const currentYearExpense =
+    yearRows.length > 0
+      ? yearRows.reduce((sum, item) => sum + item.expense, 0)
+      : assets
+          .filter((asset) => asset.status === "aktif" || asset.status === "active")
+          .reduce(
+            (sum, asset) =>
+              sum + getAnnualDepreciationEstimate(asset, depreciations),
+            0,
+          );
+
+  return {
+    acquisition: assets.reduce(
+      (sum, asset) => sum + asset.acquisitionCost,
+      0,
+    ),
+    bookValue: assets.reduce(
+      (sum, asset) => sum + getAssetBookValue(asset, depreciations),
+      0,
+    ),
+    annualDepreciation: currentYearExpense,
+    activeUnits: assets
+      .filter((asset) => asset.status === "aktif" || asset.status === "active")
+      .reduce((sum, asset) => sum + asset.quantity, 0),
+  };
+}
+
+function monthsBetweenInclusive(from: string, to: string): number {
+  const start = new Date(from);
+  const end = new Date(to);
+
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return 0;
   }
-  ctx.dispatch(asetActions.assetSaved(asset))
-  logAudit(ctx, old ? 'UPDATE' : 'CREATE', 'INVENTARIS', asset.id, `Inventaris ${asset.code} ${asset.name} ${old ? 'diperbarui' : 'ditambahkan'}.`)
-  return ok(asset)
+
+  return Math.max(
+    0,
+    (end.getFullYear() - start.getFullYear()) * 12 +
+      (end.getMonth() - start.getMonth()) +
+      1,
+  );
 }
 
-/** Hitung penyusutan garis lurus untuk semua aset aktif pada periode (draf, belum dijurnal). */
-export function calculateDepreciation(ctx: OpsCtx, periodId: string, assetIds?: string[]): Result<AssetDepreciation[]> {
-  const s = ctx.getState()
-  const period = s.akuntansi.periods.find((p) => p.id === periodId)
-  if (!period) return fail('Periode tidak ditemukan.')
-  if (period.status !== 'OPEN') return fail('Penyusutan hanya dapat dihitung pada periode OPEN.')
-  const created: AssetDepreciation[] = []
-  for (const a of s.aset.allItems.filter((x) => x.status === 'ACTIVE' && (!assetIds || assetIds.includes(x.id)))) {
-    if (s.aset.depreciations.some((d) => d.assetId === a.id && d.accountingPeriodId === periodId && d.status !== 'CANCELLED')) continue
-    if (a.depreciationStartDate > period.endDate) continue
-    const base = a.acquisitionCost - a.residualValue
-    const priorPosted = s.aset.depreciations
-      .filter((d) => d.assetId === a.id && d.status === 'POSTED' && d.calculationDate < period.startDate)
-      .reduce((sum, d) => sum + d.periodDepreciation, 0)
-    const opening = a.openingAccumulatedDepreciation + priorPosted
-    const startMonthIdx = a.depreciationStartDate > period.startDate ? a.depreciationStartDate : period.startDate
-    const months = monthsBetween(startMonthIdx, period.endDate)
-    const monthly = base / a.usefulLifeMonths
-    const dep = Math.max(0, Math.min(Math.round(monthly * months), base - opening))
-    const d: AssetDepreciation = {
-      id: uid('DEP'), assetId: a.id, accountingPeriodId: periodId, calculationDate: period.endDate, acquisitionCostSnapshot: a.acquisitionCost,
-      openingAccumulatedDepreciation: opening, periodDepreciation: dep, closingAccumulatedDepreciation: opening + dep,
-      closingBookValue: a.acquisitionCost - (opening + dep), status: 'DRAFT', calculatedBy: ctx.actor.name,
-    }
-    ctx.dispatch(asetActions.depreciationSaved(d))
-    created.push(d)
-  }
-  if (created.length === 0) return fail('Tidak ada aset baru yang perlu dihitung (semua sudah dihitung atau tidak aktif).')
-  logAudit(ctx, 'CALCULATE', 'INVENTARIS', periodId, `Penyusutan ${created.length} aset dihitung untuk ${period.name}.`)
-  return ok(created)
+export function estimatePeriodDepreciation(
+  asset: InventoryAsset,
+  allDepreciations: InventoryDepreciation[],
+  period: AccountingPeriodOption,
+): number {
+  if (asset.status !== "aktif" && asset.status !== "active") return 0;
+  if (!asset.purchaseDate || !period.startDate || !period.endDate) return 0;
+  if (asset.purchaseDate > period.endDate) return 0;
+  if (asset.usefulLifeYears <= 0) return 0;
+
+  const startDate =
+    asset.purchaseDate > period.startDate
+      ? asset.purchaseDate
+      : period.startDate;
+
+  const months = monthsBetweenInclusive(startDate, period.endDate);
+  const base = Math.max(0, asset.acquisitionCost - asset.residualValue);
+
+  const previousPosted = getAssetDepreciationRows(
+    asset,
+    allDepreciations,
+  )
+    .filter(
+      (item) =>
+        item.status === "posted" &&
+        item.date &&
+        item.date < period.startDate,
+    )
+    .reduce((sum, item) => sum + item.expense, 0);
+
+  const opening =
+    asset.openingAccumulatedDepreciation + previousPosted;
+
+  const monthlyDepreciation =
+    base / (asset.usefulLifeYears * 12);
+
+  return Math.max(
+    0,
+    Math.min(
+      Math.round(monthlyDepreciation * months),
+      base - opening,
+    ),
+  );
 }
 
-export function postDepreciation(ctx: OpsCtx, id: string): Result<AssetDepreciation> {
-  const s = ctx.getState()
-  const d = s.aset.depreciations.find((x) => x.id === id)
-  if (!d) return fail('Data penyusutan tidak ditemukan.')
-  if (d.status !== 'DRAFT') return fail('Hanya penyusutan DRAFT yang dapat diposting.')
-  const a = s.aset.allItems.find((x) => x.id === d.assetId)
-  if (!a) return fail('Aset tidak ditemukan.')
-  if (d.periodDepreciation <= 0) return fail('Nilai penyusutan 0; tidak ada yang diposting.')
-  const j = postNewJournal(ctx, {
-    date: d.calculationDate, type: 'DEPRECIATION', description: `Penyusutan ${a.name} (${a.code})`,
-    lines: [
-      { accountingAccountId: a.depreciationExpenseAccountId, debit: d.periodDepreciation, credit: 0 },
-      { accountingAccountId: a.accumulatedDepreciationAccountId, debit: 0, credit: d.periodDepreciation },
-    ],
-  })
-  if (!j.ok) return j
-  const next: AssetDepreciation = { ...d, status: 'POSTED', journalId: j.data.id }
-  ctx.dispatch(asetActions.depreciationSaved(next))
-  logAudit(ctx, 'POST', 'INVENTARIS', id, `Penyusutan ${a.code} Rp${d.periodDepreciation.toLocaleString('id-ID')} diposting ke jurnal ${j.data.number}.`)
-  return ok(next)
-}
+export function getNextAssetCode(assets: InventoryAsset[]): string {
+  const highest = assets.reduce((max, asset) => {
+    const match = asset.code.match(/(\d+)$/);
+    return Math.max(max, match ? Number(match[1]) : 0);
+  }, 0);
 
-export function cancelDepreciation(ctx: OpsCtx, id: string): Result<AssetDepreciation> {
-  const d = ctx.getState().aset.depreciations.find((x) => x.id === id)
-  if (!d) return fail('Data tidak ditemukan.')
-  if (d.status !== 'DRAFT') return fail('Hanya draf yang dapat dibatalkan.')
-  const next: AssetDepreciation = { ...d, status: 'CANCELLED' }
-  ctx.dispatch(asetActions.depreciationSaved(next))
-  logAudit(ctx, 'CANCEL', 'INVENTARIS', id, 'Draf penyusutan dibatalkan.')
-  return ok(next)
-}
-
-/** Daftar inventaris sesuai kolom DAFTAR INVENTARIS pada Excel. */
-export function asetRegister(assets: FixedAsset[], depreciations: AssetDepreciation[], year: number) {
-  return assets.map((a) => {
-    const posted = depreciations.filter((d) => d.assetId === a.id && d.status === 'POSTED')
-    const prior = a.openingAccumulatedDepreciation + posted.filter((d) => Number(d.calculationDate.slice(0, 4)) < year).reduce((s, d) => s + d.periodDepreciation, 0)
-    const current = posted.filter((d) => Number(d.calculationDate.slice(0, 4)) === year).reduce((s, d) => s + d.periodDepreciation, 0)
-    return {
-      id: a.id, kodeBarang: a.code, namaBarang: a.name, tanggalPembelian: a.purchaseDate, jumlahBarang: a.quantity,
-      hargaSatuan: a.unitPrice, jumlahHargaPembelian: a.acquisitionCost, taksiranUmurTahun: a.usefulLifeMonths / 12,
-      akumulasiPenyusutanTahunLalu: prior, penyusutanTahunBerjalan: current, jumlahAkumulasiPenyusutan: prior + current,
-      nilaiBuku: a.acquisitionCost - prior - current,
-    }
-  })
+  return `AST-${String(highest + 1).padStart(4, "0")}`;
 }

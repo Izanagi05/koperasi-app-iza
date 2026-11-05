@@ -40,10 +40,10 @@ export const asetApi = {
 
       if (query?.search) params.set("search", query.search);
       if (query?.status) params.set("status", query.status);
-
-      return await apiRequest<FixedAsset[]>(
+ const response =  await apiRequest<FixedAsset[]>(
         `/inventaris-aset${params.toString() ? `?${params.toString()}` : ""}`,
       );
+      return response.data?.data
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data aset.");
     }
@@ -102,10 +102,10 @@ export const asetApi = {
       }
 
       if (query?.status) params.set("status", query.status);
-
-      return await apiRequest<AssetDepreciation[]>(
+      const response = await apiRequest<AssetDepreciation[]>(
         `/penyusutan-aset${params.toString() ? `?${params.toString()}` : ""}`,
       );
+      return response.data?.data; 
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data penyusutan aset.");
     }
