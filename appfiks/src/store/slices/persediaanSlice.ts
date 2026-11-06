@@ -1,10 +1,8 @@
-
 import {
   createAsyncThunk,
   createSlice,
   type PayloadAction,
 } from "@reduxjs/toolkit";
-
 import type {
   MerchandiseCategory,
   MerchandiseItem,
@@ -12,7 +10,6 @@ import type {
   MerchandiseSale,
   PersediaanMovement,
 } from "../../types/cooperative-modules";
-
 import {
   persediaanApi,
   type SavePersediaanCategoryDto,
@@ -29,6 +26,13 @@ import {
 type PersediaanThunkConfig = {
   rejectValue: string;
 };
+
+// force: true = abaikan cache dan ambil ulang dari server.
+interface FetchOptions {
+  force?: boolean;
+}
+
+type FetchArg<T> = T & FetchOptions;
 
 interface UpdatePersediaanItemDto {
   id: string;
@@ -47,18 +51,43 @@ function getErrorMessage(error: unknown): string {
     : "Terjadi kesalahan saat memproses data stok barang.";
 }
 
+// Ambil state persediaan di dalam condition (getState bertipe unknown).
+function getStockState(getState: () => unknown): PersediaanState {
+  return (getState() as { persediaan: PersediaanState }).persediaan;
+}
+
+function isForced(arg: unknown): boolean {
+  return Boolean((arg as FetchOptions | undefined)?.force);
+}
+
+// Pisahkan opsi force dari query agar tidak ikut terkirim ke API.
+function splitQuery<T extends object>(arg: FetchArg<T> | void): T | undefined {
+  const { force, ...params } = (arg ?? {}) as FetchArg<T>;
+  void force;
+  return Object.keys(params).length > 0 ? (params as unknown as T) : undefined;
+}
+
 // STOCK CATEGORIES
 export const fetchPersediaanCategories = createAsyncThunk<
   MerchandiseCategory[],
-  void,
+  FetchOptions | void,
   PersediaanThunkConfig
->("persediaan/fetchCategories", async (_, { rejectWithValue }) => {
-  try {
-    return await persediaanApi.categories();
-  } catch (error) {
-    return rejectWithValue(getErrorMessage(error));
-  }
-});
+>(
+  "persediaan/fetchCategories",
+  async (_, { rejectWithValue }) => {
+    try {
+      return await persediaanApi.categories();
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      const state = getStockState(getState);
+      return isForced(arg) || !(state.categoriesLoaded || state.loadingCategories);
+    },
+  },
+);
 
 export const savePersediaanCategory = createAsyncThunk<
   MerchandiseCategory,
@@ -75,15 +104,24 @@ export const savePersediaanCategory = createAsyncThunk<
 // STOCK ITEMS
 export const fetchPersediaanItems = createAsyncThunk<
   MerchandiseItem[],
-  PersediaanItemListQuery | void,
+  FetchArg<PersediaanItemListQuery> | void,
   PersediaanThunkConfig
->("persediaan/fetchItems", async (query, { rejectWithValue }) => {
-  try {
-    return await persediaanApi.listItems(query || undefined);
-  } catch (error) {
-    return rejectWithValue(getErrorMessage(error));
-  }
-});
+>(
+  "persediaan/fetchItems",
+  async (query, { rejectWithValue }) => {
+    try {
+      return await persediaanApi.listItems(splitQuery(query));
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      const state = getStockState(getState);
+      return isForced(arg) || !(state.itemsLoaded || state.loadingItems);
+    },
+  },
+);
 
 export const createPersediaanItem = createAsyncThunk<
   MerchandiseItem,
@@ -124,15 +162,24 @@ export const adjustPersediaanItem = createAsyncThunk<
 // STOCK PURCHASES
 export const fetchPersediaanPurchases = createAsyncThunk<
   MerchandisePurchase[],
-  PersediaanPurchaseListQuery | void,
+  FetchArg<PersediaanPurchaseListQuery> | void,
   PersediaanThunkConfig
->("persediaan/fetchPurchases", async (query, { rejectWithValue }) => {
-  try {
-    return await persediaanApi.purchases(query || undefined);
-  } catch (error) {
-    return rejectWithValue(getErrorMessage(error));
-  }
-});
+>(
+  "persediaan/fetchPurchases",
+  async (query, { rejectWithValue }) => {
+    try {
+      return await persediaanApi.purchases(splitQuery(query));
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      const state = getStockState(getState);
+      return isForced(arg) || !(state.purchasesLoaded || state.loadingPurchases);
+    },
+  },
+);
 
 export const createPersediaanPurchase = createAsyncThunk<
   MerchandisePurchase,
@@ -185,15 +232,24 @@ export const cancelPersediaanPurchase = createAsyncThunk<
 // STOCK SALES
 export const fetchPersediaanSales = createAsyncThunk<
   MerchandiseSale[],
-  PersediaanSaleListQuery | void,
+  FetchArg<PersediaanSaleListQuery> | void,
   PersediaanThunkConfig
->("persediaan/fetchSales", async (query, { rejectWithValue }) => {
-  try {
-    return await persediaanApi.sales(query || undefined);
-  } catch (error) {
-    return rejectWithValue(getErrorMessage(error));
-  }
-});
+>(
+  "persediaan/fetchSales",
+  async (query, { rejectWithValue }) => {
+    try {
+      return await persediaanApi.sales(splitQuery(query));
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      const state = getStockState(getState);
+      return isForced(arg) || !(state.salesLoaded || state.loadingSales);
+    },
+  },
+);
 
 export const createPersediaanSale = createAsyncThunk<
   MerchandiseSale,
@@ -246,20 +302,29 @@ export const cancelPersediaanSale = createAsyncThunk<
 // STOCK MOVEMENTS
 export const fetchPersediaanMovements = createAsyncThunk<
   PersediaanMovement[],
-  PersediaanMovementQuery | void,
+  FetchArg<PersediaanMovementQuery> | void,
   PersediaanThunkConfig
->("persediaan/fetchMovements", async (query, { rejectWithValue }) => {
-  try {
-    return await persediaanApi.movements(query || undefined);
-  } catch (error) {
-    return rejectWithValue(getErrorMessage(error));
-  }
-});
+>(
+  "persediaan/fetchMovements",
+  async (query, { rejectWithValue }) => {
+    try {
+      return await persediaanApi.movements(splitQuery(query));
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      const state = getStockState(getState);
+      return isForced(arg) || !(state.movementsLoaded || state.loadingMovements);
+    },
+  },
+);
 
 // MONTHLY STOCK RECAP
 export const fetchMonthlyPersediaanRecap = createAsyncThunk<
   MonthlyPersediaanRecapResult,
-  { year: number; month: number },
+  { year: number; month: number } & FetchOptions,
   PersediaanThunkConfig
 >(
   "persediaan/fetchMonthlyRecap",
@@ -276,6 +341,17 @@ export const fetchMonthlyPersediaanRecap = createAsyncThunk<
       return rejectWithValue(getErrorMessage(error));
     }
   },
+  {
+    // Cache per bulan: hanya ambil ulang jika tahun/bulan berbeda dari yang tersimpan.
+    condition: (arg, { getState }) => {
+      const state = getStockState(getState);
+      return (
+        isForced(arg) ||
+        state.monthlyRecapYear !== arg.year ||
+        state.monthlyRecapMonth !== arg.month
+      );
+    },
+  },
 );
 
 // STATE
@@ -285,30 +361,31 @@ interface PersediaanState {
   purchases: MerchandisePurchase[];
   sales: MerchandiseSale[];
   movements: PersediaanMovement[];
-
   monthlyRecap: MonthlyPersediaanRecapRow[];
   monthlyRecapYear: number | null;
   monthlyRecapMonth: number | null;
 
+  // Penanda data sudah pernah berhasil diambil (dasar cache per halaman).
+  categoriesLoaded: boolean;
+  itemsLoaded: boolean;
+  purchasesLoaded: boolean;
+  salesLoaded: boolean;
+  movementsLoaded: boolean;
+
   loadingCategories: boolean;
   loadingSaveCategory: boolean;
-
   loadingItems: boolean;
   loadingCreateItem: boolean;
   loadingUpdateItem: boolean;
-
   loadingPurchases: boolean;
   loadingCreatePurchase: boolean;
   loadingReceivePurchase: boolean;
   loadingPostPurchase: boolean;
-
   loadingSales: boolean;
   loadingCreateSale: boolean;
   loadingPostSale: boolean;
-
   loadingMovements: boolean;
   loadingMonthlyRecap: boolean;
-
   error: string | null;
 }
 
@@ -318,37 +395,44 @@ const initialState: PersediaanState = {
   purchases: [],
   sales: [],
   movements: [],
-
   monthlyRecap: [],
   monthlyRecapYear: null,
   monthlyRecapMonth: null,
 
+  categoriesLoaded: false,
+  itemsLoaded: false,
+  purchasesLoaded: false,
+  salesLoaded: false,
+  movementsLoaded: false,
+
   loadingCategories: false,
   loadingSaveCategory: false,
-
   loadingItems: false,
   loadingCreateItem: false,
   loadingUpdateItem: false,
-
   loadingPurchases: false,
   loadingCreatePurchase: false,
   loadingReceivePurchase: false,
   loadingPostPurchase: false,
-
   loadingSales: false,
   loadingCreateSale: false,
   loadingPostSale: false,
-
   loadingMovements: false,
   loadingMonthlyRecap: false,
-
   error: null,
 };
+
+// Stok/HPP berubah di server -> data turunan harus diambil ulang saat halamannya dibuka lagi.
+function invalidateStockData(state: PersediaanState) {
+  state.itemsLoaded = false;
+  state.movementsLoaded = false;
+  state.monthlyRecapYear = null;
+  state.monthlyRecapMonth = null;
+}
 
 const persediaanSlice = createSlice({
   name: "persediaan",
   initialState,
-
   reducers: {
     categorySaved: (state, action: PayloadAction<MerchandiseCategory>) => {
       const index = state.categories.findIndex((item) => item.id === action.payload.id);
@@ -405,6 +489,17 @@ const persediaanSlice = createSlice({
       state.monthlyRecapYear = null;
       state.monthlyRecapMonth = null;
     },
+
+    // Panggil saat logout / ganti user agar halaman mengambil data baru.
+    invalidatePersediaanCache: (state) => {
+      state.categoriesLoaded = false;
+      state.itemsLoaded = false;
+      state.purchasesLoaded = false;
+      state.salesLoaded = false;
+      state.movementsLoaded = false;
+      state.monthlyRecapYear = null;
+      state.monthlyRecapMonth = null;
+    },
   },
 
   extraReducers: (builder) => {
@@ -416,12 +511,15 @@ const persediaanSlice = createSlice({
       })
       .addCase(fetchPersediaanCategories.fulfilled, (state, action) => {
         state.loadingCategories = false;
+        state.categoriesLoaded = true;
         state.categories = action.payload;
       })
       .addCase(fetchPersediaanCategories.rejected, (state, action) => {
         state.loadingCategories = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal mengambil kategori barang.";
+          action.payload ??
+          action.error.message ??
+          "Gagal mengambil kategori barang.";
       })
 
       // SAVE CATEGORY
@@ -445,7 +543,9 @@ const persediaanSlice = createSlice({
       .addCase(savePersediaanCategory.rejected, (state, action) => {
         state.loadingSaveCategory = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal menyimpan kategori barang.";
+          action.payload ??
+          action.error.message ??
+          "Gagal menyimpan kategori barang.";
       })
 
       // FETCH ITEMS
@@ -455,12 +555,15 @@ const persediaanSlice = createSlice({
       })
       .addCase(fetchPersediaanItems.fulfilled, (state, action) => {
         state.loadingItems = false;
+        state.itemsLoaded = true;
         state.items = action.payload;
       })
       .addCase(fetchPersediaanItems.rejected, (state, action) => {
         state.loadingItems = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal mengambil data stok barang.";
+          action.payload ??
+          action.error.message ??
+          "Gagal mengambil data stok barang.";
       })
 
       // CREATE ITEM
@@ -471,11 +574,17 @@ const persediaanSlice = createSlice({
       .addCase(createPersediaanItem.fulfilled, (state, action) => {
         state.loadingCreateItem = false;
         state.items.unshift(action.payload);
+        // HPP awal bisa membentuk mutasi stok awal di server.
+        state.movementsLoaded = false;
+        state.monthlyRecapYear = null;
+        state.monthlyRecapMonth = null;
       })
       .addCase(createPersediaanItem.rejected, (state, action) => {
         state.loadingCreateItem = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal menambahkan barang.";
+          action.payload ??
+          action.error.message ??
+          "Gagal menambahkan barang.";
       })
 
       // UPDATE ITEM
@@ -497,17 +606,28 @@ const persediaanSlice = createSlice({
       .addCase(updatePersediaanItem.rejected, (state, action) => {
         state.loadingUpdateItem = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal memperbarui barang.";
+          action.payload ??
+          action.error.message ??
+          "Gagal memperbarui barang.";
       })
+
       .addCase(adjustPersediaanItem.fulfilled, (state, action) => {
         const index = state.items.findIndex(
           (item) => item.id === action.payload.id,
         );
+
         if (index !== -1) state.items[index] = action.payload;
+
+        // Opname menambah mutasi penyesuaian di server.
+        state.movementsLoaded = false;
+        state.monthlyRecapYear = null;
+        state.monthlyRecapMonth = null;
       })
       .addCase(adjustPersediaanItem.rejected, (state, action) => {
         state.error =
-          action.payload ?? action.error.message ?? "Gagal menyesuaikan stok.";
+          action.payload ??
+          action.error.message ??
+          "Gagal menyesuaikan stok.";
       })
 
       // FETCH PURCHASES
@@ -517,12 +637,15 @@ const persediaanSlice = createSlice({
       })
       .addCase(fetchPersediaanPurchases.fulfilled, (state, action) => {
         state.loadingPurchases = false;
+        state.purchasesLoaded = true;
         state.purchases = action.payload;
       })
       .addCase(fetchPersediaanPurchases.rejected, (state, action) => {
         state.loadingPurchases = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal mengambil pembelian barang.";
+          action.payload ??
+          action.error.message ??
+          "Gagal mengambil pembelian barang.";
       })
 
       // CREATE PURCHASE
@@ -537,7 +660,9 @@ const persediaanSlice = createSlice({
       .addCase(createPersediaanPurchase.rejected, (state, action) => {
         state.loadingCreatePurchase = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal membuat pembelian barang.";
+          action.payload ??
+          action.error.message ??
+          "Gagal membuat pembelian barang.";
       })
 
       // RECEIVE PURCHASE
@@ -557,11 +682,16 @@ const persediaanSlice = createSlice({
         } else {
           state.purchases.unshift(action.payload);
         }
+
+        // Stok & HPP barang berubah.
+        invalidateStockData(state);
       })
       .addCase(receivePersediaanPurchase.rejected, (state, action) => {
         state.loadingReceivePurchase = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal menerima barang pembelian.";
+          action.payload ??
+          action.error.message ??
+          "Gagal menerima barang pembelian.";
       })
 
       // POST PURCHASE
@@ -585,14 +715,20 @@ const persediaanSlice = createSlice({
       .addCase(postPersediaanPurchase.rejected, (state, action) => {
         state.loadingPostPurchase = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal memposting pembelian barang.";
+          action.payload ??
+          action.error.message ??
+          "Gagal memposting pembelian barang.";
       })
+
       .addCase(cancelPersediaanPurchase.fulfilled, (state, action) => {
         const index = state.purchases.findIndex((item) => item.id === action.payload.id);
         if (index !== -1) state.purchases[index] = action.payload;
       })
       .addCase(cancelPersediaanPurchase.rejected, (state, action) => {
-        state.error = action.payload ?? action.error.message ?? "Gagal membatalkan pembelian.";
+        state.error =
+          action.payload ??
+          action.error.message ??
+          "Gagal membatalkan pembelian.";
       })
 
       // FETCH SALES
@@ -602,12 +738,15 @@ const persediaanSlice = createSlice({
       })
       .addCase(fetchPersediaanSales.fulfilled, (state, action) => {
         state.loadingSales = false;
+        state.salesLoaded = true;
         state.sales = action.payload;
       })
       .addCase(fetchPersediaanSales.rejected, (state, action) => {
         state.loadingSales = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal mengambil penjualan barang.";
+          action.payload ??
+          action.error.message ??
+          "Gagal mengambil penjualan barang.";
       })
 
       // CREATE SALE
@@ -622,7 +761,9 @@ const persediaanSlice = createSlice({
       .addCase(createPersediaanSale.rejected, (state, action) => {
         state.loadingCreateSale = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal membuat penjualan barang.";
+          action.payload ??
+          action.error.message ??
+          "Gagal membuat penjualan barang.";
       })
 
       // POST SALE
@@ -646,21 +787,34 @@ const persediaanSlice = createSlice({
       .addCase(postPersediaanSale.rejected, (state, action) => {
         state.loadingPostSale = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal memposting penjualan barang.";
+          action.payload ??
+          action.error.message ??
+          "Gagal memposting penjualan barang.";
       })
+
       .addCase(completePersediaanSale.fulfilled, (state, action) => {
         const index = state.sales.findIndex((item) => item.id === action.payload.id);
         if (index !== -1) state.sales[index] = action.payload;
+
+        // Barang diserahkan -> stok berkurang.
+        invalidateStockData(state);
       })
       .addCase(completePersediaanSale.rejected, (state, action) => {
-        state.error = action.payload ?? action.error.message ?? "Gagal menyerahkan barang.";
+        state.error =
+          action.payload ??
+          action.error.message ??
+          "Gagal menyerahkan barang.";
       })
+
       .addCase(cancelPersediaanSale.fulfilled, (state, action) => {
         const index = state.sales.findIndex((item) => item.id === action.payload.id);
         if (index !== -1) state.sales[index] = action.payload;
       })
       .addCase(cancelPersediaanSale.rejected, (state, action) => {
-        state.error = action.payload ?? action.error.message ?? "Gagal membatalkan penjualan.";
+        state.error =
+          action.payload ??
+          action.error.message ??
+          "Gagal membatalkan penjualan.";
       })
 
       // FETCH STOCK MOVEMENTS
@@ -670,12 +824,15 @@ const persediaanSlice = createSlice({
       })
       .addCase(fetchPersediaanMovements.fulfilled, (state, action) => {
         state.loadingMovements = false;
+        state.movementsLoaded = true;
         state.movements = action.payload;
       })
       .addCase(fetchPersediaanMovements.rejected, (state, action) => {
         state.loadingMovements = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal mengambil pergerakan stok.";
+          action.payload ??
+          action.error.message ??
+          "Gagal mengambil pergerakan stok.";
       })
 
       // FETCH MONTHLY RECAP
@@ -692,16 +849,20 @@ const persediaanSlice = createSlice({
       .addCase(fetchMonthlyPersediaanRecap.rejected, (state, action) => {
         state.loadingMonthlyRecap = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal mengambil rekap stok bulanan.";
+          action.payload ??
+          action.error.message ??
+          "Gagal mengambil rekap stok bulanan.";
       });
   },
 });
+
 export const persediaanActions = persediaanSlice.actions;
 
 export const {
   updateStockItemLocal: updatePersediaanItemLocal,
   clearStockError: clearPersediaanError,
   clearMonthlyStockRecap: clearMonthlyPersediaanRecap,
+  invalidatePersediaanCache,
 } = persediaanSlice.actions;
 
 export default persediaanSlice.reducer;

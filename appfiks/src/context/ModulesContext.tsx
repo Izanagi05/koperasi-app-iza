@@ -9,7 +9,7 @@ import type { OpsCtx } from '../services/ops/context'
 import * as akuntansiOps from '../services/ops/accountingOps'
 import * as keuanganOps from '../services/ops/financeOps'
 import * as persediaanOps from '../services/ops/stockOps'
-import * as assetOps from '../services/ops/assetOps'
+import * as inventarisOps from '../services/operasional/inventaris'
 import * as shuOps from '../services/ops/shuOps'
 import * as masterOps from '../services/ops/masterOps'
 import * as engine from '../services/accountingEngine'
@@ -46,7 +46,7 @@ export function useModules() {
       accounting: bind(akuntansiOps, ctx),
       finance: bind(keuanganOps, ctx),
       stock: bind(persediaanOps, ctx),
-      asset: bind(assetOps, ctx),
+      aset: inventarisOps,
       shu: bind(shuOps, ctx),
       referensi: bind(masterOps, ctx),
     }
@@ -65,7 +65,7 @@ export function useModules() {
     accounting: akuntansi,
     finance: keuangan,
     stock: persediaan,
-    inventory: aset,
+    inventaris: aset,
     shu,
     konten,
     referensi,

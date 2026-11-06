@@ -131,7 +131,7 @@ export const ROUTES = {
     },
     inventarisKantor: {
       root: "/admin/inventaris-kantor",
-      detail: "/admin/inventaris-kantor/:id",
+      rincian: "/admin/inventaris-kantor/:id",
       penyusutan: "/admin/inventaris-kantor/penyusutan",
       laporan: "/admin/inventaris-kantor/laporan",
     },

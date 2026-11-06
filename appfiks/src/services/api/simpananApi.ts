@@ -1,4 +1,3 @@
-
 import type { SimpananTransaksi, SimpananType } from "../../types";
 import type {
   SimpananAccount,
@@ -171,9 +170,10 @@ export const simpananApi = {
         params.set("activeOnly", String(query.activeOnly));
       }
 
-      return await apiRequest<SimpananRule[]>(
+      const response = await apiRequest<{ data: SimpananRule[] }>(
         `/savings/rules${params.toString() ? `?${params.toString()}` : ""}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil aturan simpanan.");
     }
@@ -183,7 +183,7 @@ export const simpananApi = {
     data: SaveSimpananRuleDto,
   ): Promise<SimpananRule> => {
     try {
-      return await apiRequest<SimpananRule>(
+      const response = await apiRequest<{ data: SimpananRule }>(
         data.id
           ? `/savings/rules/${encodeURIComponent(data.id)}`
           : "/savings/rules",
@@ -192,6 +192,7 @@ export const simpananApi = {
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyimpan aturan simpanan.");
     }

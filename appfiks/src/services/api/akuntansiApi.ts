@@ -1,4 +1,3 @@
-
 import type {
   AkuntansiAccount,
   AkuntansiPeriod,
@@ -101,7 +100,10 @@ export const akuntansiApi = {
   // ACCOUNTING PERIODS
   periods: async (): Promise<AkuntansiPeriod[]> => {
     try {
-      return await apiRequest<AkuntansiPeriod[]>("/accounting/periods");
+      const response = await apiRequest<{ data: AkuntansiPeriod[] }>(
+        "/accounting/periods",
+      );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil periode akuntansi.");
     }
@@ -111,10 +113,14 @@ export const akuntansiApi = {
     data: CreateAkuntansiPeriodDto,
   ): Promise<AkuntansiPeriod> => {
     try {
-      return await apiRequest<AkuntansiPeriod>("/accounting/periods", {
-        method: "POST",
-        body: data,
-      });
+      const response = await apiRequest<{ data: AkuntansiPeriod }>(
+        "/accounting/periods",
+        {
+          method: "POST",
+          body: data,
+        },
+      );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membuat periode akuntansi.");
     }
@@ -125,10 +131,11 @@ export const akuntansiApi = {
     data: Partial<CreateAkuntansiPeriodDto>,
   ): Promise<AkuntansiPeriod> => {
     try {
-      return await apiRequest<AkuntansiPeriod>(
+      const response = await apiRequest<{ data: AkuntansiPeriod }>(
         `/accounting/periods/${encodeURIComponent(id)}`,
         { method: "PATCH", body: data },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memperbarui periode akuntansi.");
     }
@@ -136,10 +143,11 @@ export const akuntansiApi = {
 
   closePeriod: async (id: string, lock = false): Promise<AkuntansiPeriod> => {
     try {
-      return await apiRequest<AkuntansiPeriod>(
+      const response = await apiRequest<{ data: AkuntansiPeriod }>(
         `/accounting/periods/${encodeURIComponent(id)}/close`,
         { method: "POST", body: { lock } },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menutup periode akuntansi.");
     }
@@ -147,10 +155,11 @@ export const akuntansiApi = {
 
   reopenPeriod: async (id: string): Promise<AkuntansiPeriod> => {
     try {
-      return await apiRequest<AkuntansiPeriod>(
+      const response = await apiRequest<{ data: AkuntansiPeriod }>(
         `/accounting/periods/${encodeURIComponent(id)}/reopen`,
         { method: "POST" },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membuka kembali periode akuntansi.");
     }
@@ -161,10 +170,11 @@ export const akuntansiApi = {
     balances: Array<{ accountId: string; debit: number; credit: number }>,
   ): Promise<GeneralJournal> => {
     try {
-      return await apiRequest<GeneralJournal>(
+      const response = await apiRequest<{ data: GeneralJournal }>(
         `/accounting/periods/${encodeURIComponent(periodId)}/opening-balances`,
         { method: "PUT", body: { balances } },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyimpan saldo awal.");
     }
@@ -184,9 +194,10 @@ export const akuntansiApi = {
         params.set("activeOnly", String(query.activeOnly));
       }
 
-      return await apiRequest<AkuntansiAccount[]>(
+      const response = await apiRequest<{ data: AkuntansiAccount[] }>(
         `/accounting/accounts${params.toString() ? `?${params.toString()}` : ""}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil daftar akun akuntansi.");
     }
@@ -196,7 +207,7 @@ export const akuntansiApi = {
     data: SaveAkuntansiAccountDto,
   ): Promise<AkuntansiAccount> => {
     try {
-      return await apiRequest<AkuntansiAccount>(
+      const response = await apiRequest<{ data: AkuntansiAccount }>(
         data.id
           ? `/accounting/accounts/${encodeURIComponent(data.id)}`
           : "/accounting/accounts",
@@ -205,6 +216,7 @@ export const akuntansiApi = {
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyimpan akun akuntansi.");
     }
@@ -222,9 +234,10 @@ export const akuntansiApi = {
       if (query?.status) params.set("status", query.status);
       if (query?.periodId) params.set("periodId", query.periodId);
 
-      return await apiRequest<GeneralJournal[]>(
+      const response = await apiRequest<{ data: GeneralJournal[] }>(
         `/accounting/journals${params.toString() ? `?${params.toString()}` : ""}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil jurnal umum.");
     }
@@ -232,9 +245,10 @@ export const akuntansiApi = {
 
   getJournal: async (id: string): Promise<GeneralJournal> => {
     try {
-      return await apiRequest<GeneralJournal>(
+      const response = await apiRequest<{ data: GeneralJournal }>(
         `/accounting/journals/${encodeURIComponent(id)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil detail jurnal.");
     }
@@ -244,10 +258,14 @@ export const akuntansiApi = {
     data: CreateGeneralJournalDto,
   ): Promise<GeneralJournal> => {
     try {
-      return await apiRequest<GeneralJournal>("/accounting/journals", {
-        method: "POST",
-        body: data,
-      });
+      const response = await apiRequest<{ data: GeneralJournal }>(
+        "/accounting/journals",
+        {
+          method: "POST",
+          body: data,
+        },
+      );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membuat jurnal umum.");
     }
@@ -258,13 +276,14 @@ export const akuntansiApi = {
     data: UpdateGeneralJournalDto,
   ): Promise<GeneralJournal> => {
     try {
-      return await apiRequest<GeneralJournal>(
+      const response = await apiRequest<{ data: GeneralJournal }>(
         `/accounting/journals/${encodeURIComponent(id)}`,
         {
           method: "PATCH",
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memperbarui jurnal umum.");
     }
@@ -272,12 +291,13 @@ export const akuntansiApi = {
 
   postJournal: async (id: string): Promise<GeneralJournal> => {
     try {
-      return await apiRequest<GeneralJournal>(
+      const response = await apiRequest<{ data: GeneralJournal }>(
         `/accounting/journals/${encodeURIComponent(id)}/post`,
         {
           method: "POST",
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memposting jurnal umum.");
     }
@@ -288,13 +308,14 @@ export const akuntansiApi = {
     reason: string,
   ): Promise<GeneralJournal> => {
     try {
-      return await apiRequest<GeneralJournal>(
+      const response = await apiRequest<{ data: GeneralJournal }>(
         `/accounting/journals/${encodeURIComponent(id)}/cancel`,
         {
           method: "POST",
           body: { reason },
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membatalkan jurnal umum.");
     }
@@ -303,9 +324,10 @@ export const akuntansiApi = {
   // TRIAL BALANCE
   trialBalance: async (date: string): Promise<TrialBalanceReport> => {
     try {
-      return await apiRequest<TrialBalanceReport>(
+      const response = await apiRequest<{ data: TrialBalanceReport }>(
         `/reports/trial-balance?date=${encodeURIComponent(date)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil laporan neraca saldo.");
     }
@@ -314,9 +336,10 @@ export const akuntansiApi = {
   // PROFIT AND LOSS / PHU
   profitAndLoss: async (year: number): Promise<ProfitAndLossStatement> => {
     try {
-      return await apiRequest<ProfitAndLossStatement>(
+      const response = await apiRequest<{ data: ProfitAndLossStatement }>(
         `/reports/phu?year=${encodeURIComponent(String(year))}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil laporan PHU.");
     }
@@ -325,9 +348,10 @@ export const akuntansiApi = {
   // BALANCE SHEET
   balanceSheet: async (date: string): Promise<BalanceSheet> => {
     try {
-      return await apiRequest<BalanceSheet>(
+      const response = await apiRequest<{ data: BalanceSheet }>(
         `/reports/neraca?date=${encodeURIComponent(date)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil laporan neraca.");
     }
@@ -344,9 +368,10 @@ export const akuntansiApi = {
       if (query?.from) params.set("from", query.from);
       if (query?.to) params.set("to", query.to);
 
-      return await apiRequest<AccountLedgerReport>(
+      const response = await apiRequest<{ data: AccountLedgerReport }>(
         `/accounting/accounts/${encodeURIComponent(accountId)}/ledger${params.toString() ? `?${params.toString()}` : ""}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil buku besar akun.");
     }
@@ -377,10 +402,14 @@ export const akuntansiApi = {
     data: CreateAkunKasBankDto,
   ): Promise<AkunKasBank> => {
     try {
-      return await apiRequest<AkunKasBank>("/akun-kas-bank", {
-        method: "POST",
-        body: data,
-      });
+      const response = await apiRequest<{ data: AkunKasBank }>(
+        "/akun-kas-bank",
+        {
+          method: "POST",
+          body: data,
+        },
+      );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membuat akun kas bank.");
     }
@@ -391,13 +420,14 @@ export const akuntansiApi = {
     data: UpdateAkunKasBankDto,
   ): Promise<AkunKasBank> => {
     try {
-      return await apiRequest<AkunKasBank>(
+      const response = await apiRequest<{ data: AkunKasBank }>(
         `/akun-kas-bank/${encodeURIComponent(String(id))}`,
         {
           method: "PUT",
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memperbarui akun kas bank.");
     }

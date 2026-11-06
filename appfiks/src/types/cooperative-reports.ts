@@ -14,7 +14,7 @@ export interface AnggotaShuRow {
   totalShu: number
 }
 
-export interface AsetItem {
+export interface BarisLaporanAset {
   id: string
   kodeBarang: string
   namaBarang: string

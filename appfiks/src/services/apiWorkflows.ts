@@ -4,7 +4,7 @@
  * not thunks and not middleware.
  */
 import type { AppDispatch } from '../store'
-import { fetchAssets as fetchAssetsThunk } from '../store/slices/asetSlice'
+import { ambilDataInventaris as ambilDataInventarisThunk } from '../store/slices/inventarisSlice'
 import { fetchPersediaanItems as fetchPersediaanItemsThunk } from '../store/slices/persediaanSlice'
 import {
   fetchAkuntansiAccounts as fetchAkuntansiAccountsThunk,
@@ -46,8 +46,8 @@ export async function requestAndStore<T>(
   }
 }
 
-export const fetchAsetAssets = (dispatch: AppDispatch, query?: Parameters<typeof fetchAssetsThunk>[0]) =>
-  dispatch(fetchAssetsThunk(query)).unwrap()
+export const ambilInventarisMelaluiAlurApi = (dispatch: AppDispatch, kueri?: Parameters<typeof ambilDataInventarisThunk>[0]) =>
+  dispatch(ambilDataInventarisThunk(kueri)).unwrap()
 
 export const fetchPersediaanItems = (dispatch: AppDispatch, query?: Parameters<typeof fetchPersediaanItemsThunk>[0]) =>
   dispatch(fetchPersediaanItemsThunk(query)).unwrap()

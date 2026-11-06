@@ -1,4 +1,3 @@
-
 import type { Pinjaman } from "../../types";
 import { apiRequest } from "./client";
 import type {
@@ -65,10 +64,11 @@ export const pinjamanApi = {
 
   apply: async (data: CreatePinjamanApplicationDto): Promise<Pinjaman> => {
     try {
-      return await apiRequest<Pinjaman>("/pinjaman", {
+      const response = await apiRequest<{ data: Pinjaman }>("/pinjaman", {
         method: "POST",
         body: data,
       });
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengajukan pinjaman.");
     }
@@ -76,13 +76,14 @@ export const pinjamanApi = {
 
   review: async (pinjamanId: string, notes?: string): Promise<Pinjaman> => {
     try {
-      return await apiRequest<Pinjaman>(
+      const response = await apiRequest<{ data: Pinjaman }>(
         "/persetujuan-pinjaman",
         {
           method: "POST",
           body: { id_pinjaman: pinjamanId, notes },
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal melakukan review pinjaman.");
     }
@@ -90,13 +91,14 @@ export const pinjamanApi = {
 
   approve: async (pinjamanId: string, notes?: string): Promise<Pinjaman> => {
     try {
-      return await apiRequest<Pinjaman>(
+      const response = await apiRequest<{ data: Pinjaman }>(
         "/persetujuan-pinjaman",
         {
           method: "POST",
           body: { id_pinjaman: pinjamanId, notes },
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyetujui pinjaman.");
     }
@@ -107,13 +109,14 @@ export const pinjamanApi = {
     data: { date: string; accountId?: string },
   ): Promise<Pinjaman> => {
     try {
-      return await apiRequest<Pinjaman>(
+      const response = await apiRequest<{ data: Pinjaman }>(
         "/pencairan-pinjaman",
         {
           method: "POST",
           body: { ...data, id_pinjaman: pinjamanId },
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mencairkan pinjaman.");
     }
@@ -129,13 +132,14 @@ export const pinjamanApi = {
     },
   ): Promise<Pinjaman> => {
     try {
-      return await apiRequest<Pinjaman>(
+      const response = await apiRequest<{ data: Pinjaman }>(
         "/pembayaran-pinjaman",
         {
           method: "POST",
           body: { ...data, id_pinjaman: pinjamanId },
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memproses pembayaran angsuran.");
     }
@@ -143,13 +147,14 @@ export const pinjamanApi = {
 
   extend: async (pinjamanId: string, notes?: string): Promise<Pinjaman> => {
     try {
-      return await apiRequest<Pinjaman>(
+      const response = await apiRequest<{ data: Pinjaman }>(
         `/pinjaman/${encodeURIComponent(pinjamanId)}`,
         {
           method: "PATCH",
           body: { notes },
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memperpanjang pinjaman.");
     }
@@ -159,9 +164,10 @@ export const pinjamanApi = {
     activeOnly = true,
   ): Promise<PinjamanProduct[]> => {
     try {
-      return await apiRequest<PinjamanProduct[]>(
+      const response = await apiRequest<{ data: PinjamanProduct[] }>(
         `/jenis-pinjaman?activeOnly=${activeOnly}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil produk pinjaman.");
     }
@@ -171,7 +177,7 @@ export const pinjamanApi = {
     data: SavePinjamanProductDto,
   ): Promise<PinjamanProduct> => {
     try {
-      return await apiRequest<PinjamanProduct>(
+      const response = await apiRequest<{ data: PinjamanProduct }>(
         data.id
           ? `/jenis-pinjaman/${encodeURIComponent(data.id)}`
           : "/jenis-pinjaman",
@@ -180,6 +186,7 @@ export const pinjamanApi = {
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyimpan produk pinjaman.");
     }
@@ -200,9 +207,10 @@ export const pinjamanApi = {
         params.set("activeOnly", String(query.activeOnly));
       }
 
-      return await apiRequest<PinjamanRule[]>(
+      const response = await apiRequest<{ data: PinjamanRule[] }>(
         `/loan-rules${params.toString() ? `?${params.toString()}` : ""}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil aturan pinjaman.");
     }
@@ -210,7 +218,7 @@ export const pinjamanApi = {
 
   saveRule: async (data: SavePinjamanRuleDto): Promise<PinjamanRule> => {
     try {
-      return await apiRequest<PinjamanRule>(
+      const response = await apiRequest<{ data: PinjamanRule }>(
         data.id
           ? `/loan-rules/${encodeURIComponent(data.id)}`
           : "/loan-rules",
@@ -219,6 +227,7 @@ export const pinjamanApi = {
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyimpan aturan pinjaman.");
     }
@@ -228,9 +237,10 @@ export const pinjamanApi = {
     pinjamanProductId: string,
   ): Promise<PinjamanApprovalStep[]> => {
     try {
-      return await apiRequest<PinjamanApprovalStep[]>(
+      const response = await apiRequest<{ data: PinjamanApprovalStep[] }>(
         `/persetujuan-pinjaman?jenis_pinjaman=${encodeURIComponent(pinjamanProductId)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil alur persetujuan pinjaman.");
     }
@@ -240,9 +250,10 @@ export const pinjamanApi = {
     pinjamanId: string,
   ): Promise<PinjamanApprovalRecord[]> => {
     try {
-      return await apiRequest<PinjamanApprovalRecord[]>(
+      const response = await apiRequest<{ data: PinjamanApprovalRecord[] }>(
         `/persetujuan-pinjaman?pinjaman_id=${encodeURIComponent(pinjamanId)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil riwayat persetujuan pinjaman.");
     }
@@ -252,9 +263,10 @@ export const pinjamanApi = {
     pinjamanId: string,
   ): Promise<PinjamanDisbursement[]> => {
     try {
-      return await apiRequest<PinjamanDisbursement[]>(
+      const response = await apiRequest<{ data: PinjamanDisbursement[] }>(
         `/pencairan-pinjaman?pinjaman_id=${encodeURIComponent(pinjamanId)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data pencairan pinjaman.");
     }
@@ -264,9 +276,10 @@ export const pinjamanApi = {
     paymentId: string,
   ): Promise<PinjamanPaymentDetail[]> => {
     try {
-      return await apiRequest<PinjamanPaymentDetail[]>(
+      const response = await apiRequest<{ data: PinjamanPaymentDetail[] }>(
         `/detail-pembayaran-pinjaman?id_pembayaran_pinjaman=${encodeURIComponent(paymentId)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil detail pembayaran pinjaman.");
     }

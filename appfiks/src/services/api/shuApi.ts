@@ -1,4 +1,3 @@
-
 import type {
   AnggotaShuRow,
   ShuDistributionRow,
@@ -88,9 +87,10 @@ export const shuApi = {
   // SHU SCHEMES
   schemes: async (year?: number): Promise<ShuScheme[]> => {
     try {
-      return await apiRequest<ShuScheme[]>(
+      const response = await apiRequest<{ data: ShuScheme[] }>(
         `/skema-shu${year ? `?tahun=${year}` : ""}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil skema SHU.");
     }
@@ -100,10 +100,11 @@ export const shuApi = {
     data: CreateShuSchemeDto,
   ): Promise<ShuScheme> => {
     try {
-      return await apiRequest<ShuScheme>("/skema-shu", {
+      const response = await apiRequest<{ data: ShuScheme }>("/skema-shu", {
         method: "POST",
         body: data,
       });
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membuat skema SHU.");
     }
@@ -114,13 +115,14 @@ export const shuApi = {
     data: Partial<ShuScheme>,
   ): Promise<ShuScheme> => {
     try {
-      return await apiRequest<ShuScheme>(
+      const response = await apiRequest<{ data: ShuScheme }>(
         `/skema-shu/${encodeURIComponent(id)}`,
         {
           method: "PATCH",
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memperbarui skema SHU.");
     }
@@ -128,13 +130,14 @@ export const shuApi = {
 
   approveScheme: async (id: string): Promise<ShuScheme> => {
     try {
-      return await apiRequest<ShuScheme>(
+      const response = await apiRequest<{ data: ShuScheme }>(
         `/skema-shu/${encodeURIComponent(id)}`,
         {
           method: "PATCH",
           body: { status: "APPROVED" },
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyetujui skema SHU.");
     }
@@ -144,9 +147,10 @@ export const shuApi = {
     schemeId: string,
   ): Promise<ShuSchemeComponent[]> => {
     try {
-      return await apiRequest<ShuSchemeComponent[]>(
+      const response = await apiRequest<{ data: ShuSchemeComponent[] }>(
         `/komponen-skema-shu?id_skema_shu=${encodeURIComponent(schemeId)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil komponen skema SHU.");
     }
@@ -156,7 +160,7 @@ export const shuApi = {
     data: SaveShuSchemeComponentDto,
   ): Promise<ShuSchemeComponent> => {
     try {
-      return await apiRequest<ShuSchemeComponent>(
+      const response = await apiRequest<{ data: ShuSchemeComponent }>(
         data.id
           ? `/komponen-skema-shu/${encodeURIComponent(data.id)}`
           : "/komponen-skema-shu",
@@ -165,6 +169,7 @@ export const shuApi = {
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyimpan komponen skema SHU.");
     }
@@ -184,10 +189,11 @@ export const shuApi = {
     schemeId: string,
   ): Promise<ShuSchemeValidation> => {
     try {
-      return await apiRequest<ShuSchemeValidation>(
+      const response = await apiRequest<{ data: ShuSchemeValidation }>(
         `/skema-shu/${encodeURIComponent(schemeId)}`,
         {},
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memvalidasi skema SHU.");
     }
@@ -196,9 +202,10 @@ export const shuApi = {
   // SHU PERIODS
   periods: async (year?: number): Promise<ShuPeriod[]> => {
     try {
-      return await apiRequest<ShuPeriod[]>(
+      const response = await apiRequest<{ data: ShuPeriod[] }>(
         `/periode-shu${year ? `?tahun=${year}` : ""}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil periode SHU.");
     }
@@ -206,10 +213,11 @@ export const shuApi = {
 
   createPeriod: async (akuntansiPeriodId: string): Promise<ShuPeriod> => {
     try {
-      return await apiRequest<ShuPeriod>("/periode-shu", {
+      const response = await apiRequest<{ data: ShuPeriod }>("/periode-shu", {
         method: "POST",
         body: { accountingPeriodId: akuntansiPeriodId },
       });
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membuka periode SHU.");
     }
@@ -220,10 +228,11 @@ export const shuApi = {
     meeting: { number: string; date: string },
   ): Promise<ShuPeriod> => {
     try {
-      return await apiRequest<ShuPeriod>(
+      const response = await apiRequest<{ data: ShuPeriod }>(
         `/periode-shu/${encodeURIComponent(id)}`,
         { method: "PATCH", body: meeting },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menutup periode SHU.");
     }
@@ -234,9 +243,10 @@ export const shuApi = {
     periodId: string,
   ): Promise<ShuCalculation[]> => {
     try {
-      return await apiRequest<ShuCalculation[]>(
+      const response = await apiRequest<{ data: ShuCalculation[] }>(
         `/hasil-alokasi-shu?id_periode_shu=${encodeURIComponent(periodId)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil perhitungan SHU.");
     }
@@ -244,9 +254,10 @@ export const shuApi = {
 
   memberBases: async (year: number): Promise<ShuAnggotaBasis[]> => {
     try {
-      return await apiRequest<ShuAnggotaBasis[]>(
+      const response = await apiRequest<{ data: ShuAnggotaBasis[] }>(
         `/hasil-alokasi-shu?tahun=${encodeURIComponent(String(year))}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil basis anggota untuk SHU.");
     }
@@ -254,9 +265,10 @@ export const shuApi = {
 
   latestMemberBases: async (): Promise<ShuAnggotaBasis[]> => {
     try {
-      return await apiRequest<ShuAnggotaBasis[]>(
+      const response = await apiRequest<{ data: ShuAnggotaBasis[] }>(
         "/hasil-alokasi-shu",
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil basis dari perhitungan SHU terakhir.");
     }
@@ -266,10 +278,14 @@ export const shuApi = {
     data: CalculateShuDto,
   ): Promise<ShuCalculation> => {
     try {
-      return await apiRequest<ShuCalculation>("/hasil-alokasi-shu", {
-        method: "POST",
-        body: data,
-      });
+      const response = await apiRequest<{ data: ShuCalculation }>(
+        "/hasil-alokasi-shu",
+        {
+          method: "POST",
+          body: data,
+        },
+      );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menghitung SHU.");
     }
@@ -280,13 +296,14 @@ export const shuApi = {
     notes?: string,
   ): Promise<ShuCalculation> => {
     try {
-      return await apiRequest<ShuCalculation>(
+      const response = await apiRequest<{ data: ShuCalculation }>(
         `/hasil-alokasi-shu/${encodeURIComponent(id)}`,
         {
           method: "PATCH",
           body: { notes },
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal melakukan review perhitungan SHU.");
     }
@@ -297,13 +314,14 @@ export const shuApi = {
     notes?: string,
   ): Promise<ShuCalculation> => {
     try {
-      return await apiRequest<ShuCalculation>(
+      const response = await apiRequest<{ data: ShuCalculation }>(
         `/hasil-alokasi-shu/${encodeURIComponent(id)}`,
         {
           method: "PATCH",
           body: { notes },
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyetujui perhitungan SHU.");
     }
@@ -311,10 +329,11 @@ export const shuApi = {
 
   cancelCalculation: async (id: string): Promise<ShuCalculation> => {
     try {
-      return await apiRequest<ShuCalculation>(
+      const response = await apiRequest<{ data: ShuCalculation }>(
         `/hasil-alokasi-shu/${encodeURIComponent(id)}`,
         { method: "DELETE" },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membatalkan perhitungan SHU.");
     }
@@ -325,9 +344,10 @@ export const shuApi = {
     calculationId: string,
   ): Promise<ShuAllocation[]> => {
     try {
-      return await apiRequest<ShuAllocation[]>(
+      const response = await apiRequest<{ data: ShuAllocation[] }>(
         `/hasil-alokasi-shu?id_hasil_alokasi=${encodeURIComponent(calculationId)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil alokasi SHU.");
     }
@@ -337,9 +357,10 @@ export const shuApi = {
     calculationId: string,
   ): Promise<ShuRecipient[]> => {
     try {
-      return await apiRequest<ShuRecipient[]>(
+      const response = await apiRequest<{ data: ShuRecipient[] }>(
         `/hasil-shu-penerima?id_hasil_alokasi=${encodeURIComponent(calculationId)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil penerima SHU.");
     }
@@ -349,9 +370,10 @@ export const shuApi = {
     recipientId: string,
   ): Promise<ShuRecipientComponent[]> => {
     try {
-      return await apiRequest<ShuRecipientComponent[]>(
+      const response = await apiRequest<{ data: ShuRecipientComponent[] }>(
         `/detail-hasil-shu?id_hasil_shu_penerima=${encodeURIComponent(recipientId)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil rincian SHU penerima.");
     }
@@ -362,9 +384,10 @@ export const shuApi = {
     recipientId: string,
   ): Promise<ShuDeduction[]> => {
     try {
-      return await apiRequest<ShuDeduction[]>(
+      const response = await apiRequest<{ data: ShuDeduction[] }>(
         `/detail-hasil-shu?id_hasil_shu_penerima=${encodeURIComponent(recipientId)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil potongan SHU.");
     }
@@ -374,9 +397,10 @@ export const shuApi = {
     activeOnly = true,
   ): Promise<ShuDeductionRule[]> => {
     try {
-      return await apiRequest<ShuDeductionRule[]>(
+      const response = await apiRequest<{ data: ShuDeductionRule[] }>(
         `/shu/deduction-rules?activeOnly=${activeOnly}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil aturan potongan SHU.");
     }
@@ -386,7 +410,7 @@ export const shuApi = {
     data: SaveShuDeductionRuleDto,
   ): Promise<ShuDeductionRule> => {
     try {
-      return await apiRequest<ShuDeductionRule>(
+      const response = await apiRequest<{ data: ShuDeductionRule }>(
         data.id
           ? `/shu/deduction-rules/${encodeURIComponent(data.id)}`
           : "/shu/deduction-rules",
@@ -395,6 +419,7 @@ export const shuApi = {
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyimpan aturan potongan SHU.");
     }
@@ -403,9 +428,10 @@ export const shuApi = {
   // SHU PAYMENTS
   payments: async (recipientId: string): Promise<ShuPayment[]> => {
     try {
-      return await apiRequest<ShuPayment[]>(
+      const response = await apiRequest<{ data: ShuPayment[] }>(
         `/pembayaran-shu?id_hasil_shu_penerima=${encodeURIComponent(recipientId)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil pembayaran SHU.");
     }
@@ -416,13 +442,14 @@ export const shuApi = {
     data: PayShuRecipientDto,
   ): Promise<ShuPayment> => {
     try {
-      return await apiRequest<ShuPayment>(
+      const response = await apiRequest<{ data: ShuPayment }>(
         "/pembayaran-shu",
         {
           method: "POST",
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memproses pembayaran SHU.");
     }
@@ -433,9 +460,10 @@ export const shuApi = {
     year: number,
   ): Promise<AnggotaShuRow[]> => {
     try {
-      return await apiRequest<AnggotaShuRow[]>(
+      const response = await apiRequest<{ data: AnggotaShuRow[] }>(
         `/reports/shu/members?year=${year}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil laporan SHU anggota.");
     }
@@ -445,9 +473,10 @@ export const shuApi = {
     year: number,
   ): Promise<ShuDistributionRow[]> => {
     try {
-      return await apiRequest<ShuDistributionRow[]>(
+      const response = await apiRequest<{ data: ShuDistributionRow[] }>(
         `/reports/shu/distribution-rules?year=${year}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil aturan distribusi SHU.");
     }
@@ -458,13 +487,14 @@ export const shuApi = {
     rows: ShuDistributionRow[],
   ): Promise<ShuDistributionRow[]> => {
     try {
-      return await apiRequest<ShuDistributionRow[]>(
+      const response = await apiRequest<{ data: ShuDistributionRow[] }>(
         `/reports/shu/distribution-rules?year=${year}`,
         {
           method: "PUT",
           body: { rows },
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyimpan aturan distribusi SHU.");
     }

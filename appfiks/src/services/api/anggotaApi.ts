@@ -1,4 +1,3 @@
-
 import type { Anggota } from "../../types";
 import type {
   AnggotaDocument,
@@ -86,9 +85,10 @@ export const anggotaApi = {
 
   get: async (anggotaId: string): Promise<Anggota> => {
     try {
-      return await apiRequest<Anggota>(
+      const response = await apiRequest<{ data: Anggota }>(
         `/anggota/${encodeURIComponent(anggotaId)}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil detail anggota.");
     }
@@ -96,10 +96,11 @@ export const anggotaApi = {
 
   create: async (data: CreateAnggotaDto): Promise<Anggota> => {
     try {
-      return await apiRequest<Anggota>("/anggota", {
+      const response = await apiRequest<{ data: Anggota }>("/anggota", {
         method: "POST",
         body: data,
       });
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menambahkan anggota.");
     }
@@ -110,13 +111,14 @@ export const anggotaApi = {
     data: Partial<Anggota>,
   ): Promise<Anggota> => {
     try {
-      return await apiRequest<Anggota>(
+      const response = await apiRequest<{ data: Anggota }>(
         "/anggota/update",
         {
           method: "PATCH",
           body: { ...data, id_anggota: anggotaId },
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memperbarui data anggota.");
     }
@@ -127,13 +129,14 @@ export const anggotaApi = {
     notes?: string,
   ): Promise<Anggota> => {
     try {
-      return await apiRequest<Anggota>(
+      const response = await apiRequest<{ data: Anggota }>(
         `/anggota/verifikasiAnggota`,
         {
           method: "PATCH",
           body: {id_anggota: anggotaId, notes},
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memverifikasi anggota.");
     }
@@ -144,13 +147,14 @@ export const anggotaApi = {
     payment: { receiptNumber: string; date: string },
   ): Promise<Anggota> => {
     try {
-      return await apiRequest<Anggota>(
+      const response = await apiRequest<{ data: Anggota }>(
         `/anggota/${encodeURIComponent(anggotaId)}/activation`,
         {
           method: "POST",
           body: payment,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengaktifkan keanggotaan.");
     }
@@ -158,9 +162,10 @@ export const anggotaApi = {
 
   documents: async (anggotaId: string): Promise<AnggotaDocument[]> => {
     try {
-      return await apiRequest<AnggotaDocument[]>(
+      const response = await apiRequest<{ data: AnggotaDocument[] }>(
         `/anggota/${encodeURIComponent(anggotaId)}/documents`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil dokumen anggota.");
     }
@@ -171,13 +176,14 @@ export const anggotaApi = {
     data: FormData,
   ): Promise<AnggotaDocument> => {
     try {
-      return await apiRequest<AnggotaDocument>(
+      const response = await apiRequest<{ data: AnggotaDocument }>(
         `/anggota/${encodeURIComponent(anggotaId)}/documents`,
         {
           method: "POST",
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengunggah dokumen anggota.");
     }
@@ -192,13 +198,14 @@ export const anggotaApi = {
     },
   ): Promise<AnggotaDocument> => {
     try {
-      return await apiRequest<AnggotaDocument>(
+      const response = await apiRequest<{ data: AnggotaDocument }>(
         `/anggota/${encodeURIComponent(anggotaId)}/documents/${encodeURIComponent(documentId)}/verification`,
         {
           method: "POST",
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memverifikasi dokumen anggota.");
     }
@@ -208,9 +215,10 @@ export const anggotaApi = {
     anggotaId: string,
   ): Promise<KeanggotaanVerificationRecord[]> => {
     try {
-      return await apiRequest<KeanggotaanVerificationRecord[]>(
-        `/anggota/${encodeURIComponent(anggotaId)}/verifications`,
-      );
+      const response = await apiRequest<{
+        data: KeanggotaanVerificationRecord[];
+      }>(`/anggota/${encodeURIComponent(anggotaId)}/verifications`);
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil riwayat verifikasi anggota.");
     }
@@ -220,9 +228,10 @@ export const anggotaApi = {
     anggotaId: string,
   ): Promise<AnggotaStatusHistory[]> => {
     try {
-      return await apiRequest<AnggotaStatusHistory[]>(
+      const response = await apiRequest<{ data: AnggotaStatusHistory[] }>(
         `/anggota/${encodeURIComponent(anggotaId)}/status-history`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil riwayat status anggota.");
     }

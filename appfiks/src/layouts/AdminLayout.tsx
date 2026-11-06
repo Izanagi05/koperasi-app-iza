@@ -33,10 +33,10 @@ import {
   fetchPersediaanSales,
 } from "@/store/slices/persediaanSlice";
 import {
-  fetchAssets,
-  fetchDepreciations,
-  fetchAsetRegisterReport,
-} from "@/store/slices/asetSlice";
+  ambilDataInventaris,
+  ambilDataPenyusutanInventaris,
+  ambilLaporanRegisterInventaris,
+} from "@/store/slices/inventarisSlice";
 import {
   fetchAkuntansiAccounts,
   fetchAkuntansiPeriods,
@@ -77,8 +77,8 @@ export default function AdminLayout() {
             : path.includes("/persediaan/penjualan") ? "stock-sales"
             : path.includes("/persediaan/laporan") ? "stock-report"
               : path.includes("/persediaan") ? "stock"
-                : path.includes("/inventaris-kantor/laporan") ? "inventory-report"
-                  : path.includes("/inventaris-kantor") ? "inventory"
+                : path.includes("/inventaris-kantor/laporan") ? "laporan-inventaris"
+                  : path.includes("/inventaris-kantor") ? "inventaris"
                     : path.includes("/akuntansi/neraca-saldo") ? "trial-balance"
                       : path.includes("/akuntansi") ? "accounting"
                         : path.includes("/laporan/phu") ? "report-phu"
@@ -132,13 +132,15 @@ export default function AdminLayout() {
       void dispatch(fetchPersediaanPurchases());
       void dispatch(fetchPersediaanSales());
       void dispatch(fetchPersediaanMovements());
-    } else if (group === "inventory") {
-      void dispatch(fetchAssets());
-      void dispatch(fetchDepreciations());
-    } else if (group === "inventory-report") {
-      void dispatch(fetchAssets());
-      void dispatch(fetchDepreciations());
-      void dispatch(fetchAsetRegisterReport(year));
+    } else if (group === "inventaris") {
+      void dispatch(fetchAkuntansiPeriods());
+      void dispatch(ambilDataInventaris());
+      void dispatch(ambilDataPenyusutanInventaris());
+    } else if (group === "laporan-inventaris") {
+      void dispatch(fetchAkuntansiPeriods());
+      void dispatch(ambilDataInventaris());
+      void dispatch(ambilDataPenyusutanInventaris());
+      void dispatch(ambilLaporanRegisterInventaris(year));
     } else if (group === "accounting") {
       void dispatch(fetchAkuntansiPeriods());
       void dispatch(fetchAkuntansiAccounts());

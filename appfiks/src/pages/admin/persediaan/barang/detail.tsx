@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ROUTES } from "@/config/routes";
 import { useModules } from "@/context/ModulesContext";
@@ -7,14 +8,29 @@ import PageHeader, { Card } from "@/components/common/PageHeader";
 import DataTable, { type Column } from "@/components/common/DataTable";
 import { fmtDate, rp } from "@/utils/format";
 import type { PersediaanMovement } from "@/types/cooperative-modules";
+import { useAppDispatch } from "@/store/hooks";
+import { fetchPersediaanCategories, fetchPersediaanItems, fetchPersediaanMovements } from "@/store/slices/persediaanSlice";
 
 const TYPE: Record<string, string> = { OPENING_STOCK: "Stok Awal", PURCHASE_IN: "Pembelian", SALE_OUT: "Penjualan", ADJUSTMENT: "Penyesuaian", RETURN_IN: "Retur Masuk", RETURN_OUT: "Retur Keluar" };
 
 export default function AdminPersediaanBarangDetailPage() {
   const { id } = useParams();
+  const dispatch = useAppDispatch();
   const { persediaan } = useModules();
+
+  useEffect(() => {
+    void dispatch(fetchPersediaanCategories());
+    void dispatch(fetchPersediaanItems());
+    void dispatch(fetchPersediaanMovements());
+  }, [dispatch]);
+
   const item = persediaan.items.find((i) => i.id === id);
-  if (!item) return <EmptyState title="Barang Tidak Ditemukan" action={<Link to={ROUTES.admin.persediaan.barang.root} className="text-[#0B6B4F] font-semibold text-sm">← Daftar barang</Link>} />;
+  if (!item) {
+    if (persediaan.loadingItems || (!persediaan.itemsLoaded && !persediaan.error)) {
+      return <div className="py-10 text-center text-sm text-gray-500">Memuat data barang...</div>;
+    }
+    return <EmptyState title="Barang Tidak Ditemukan" action={<Link to={ROUTES.admin.persediaan.barang.root} className="text-[#0B6B4F] font-semibold text-sm">← Daftar barang</Link>} />;
+  }
 
   const mv = persediaan.movements.filter((m) => m.itemId === item.id).slice().sort((a, b) => a.date.localeCompare(b.date));
   let run = 0;

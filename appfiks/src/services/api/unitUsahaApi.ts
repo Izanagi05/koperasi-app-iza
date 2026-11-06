@@ -1,4 +1,3 @@
-
 import type {
   MerchandiseCategory,
   MerchandiseItem,
@@ -87,7 +86,8 @@ export const persediaanApi = {
   // STOCK CATEGORIES
   categories: async (): Promise<MerchandiseCategory[]> => {
     try {
-      return await apiRequest<MerchandiseCategory[]>("/kategori-barang");
+      const response = await apiRequest<MerchandiseCategory[]>("/kategori-barang");
+      return response.data?.data
     } catch (error) {
       handleServiceError(error, "Gagal mengambil kategori barang.");
     }
@@ -97,7 +97,7 @@ export const persediaanApi = {
     data: SavePersediaanCategoryDto,
   ): Promise<MerchandiseCategory> => {
     try {
-      return await apiRequest<MerchandiseCategory>(
+      const response = await apiRequest<{ data: MerchandiseCategory }>(
         data.id
           ? `/kategori-barang/${encodeURIComponent(data.id)}`
           : "/kategori-barang",
@@ -106,6 +106,7 @@ export const persediaanApi = {
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyimpan kategori barang.");
     }
@@ -124,10 +125,10 @@ export const persediaanApi = {
       if (query?.lowStockOnly !== undefined) {
         params.set("lowStockOnly", String(query.lowStockOnly));
       }
-
-      return await apiRequest<MerchandiseItem[]>(
+      const response = await apiRequest<MerchandiseItem[]>(
         `/barang${params.toString() ? `?${params.toString()}` : ""}`,
       );
+      return response?.data.data
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data stok barang.");
     }
@@ -137,10 +138,11 @@ export const persediaanApi = {
     data: CreatePersediaanItemDto,
   ): Promise<MerchandiseItem> => {
     try {
-      return await apiRequest<MerchandiseItem>("/barang", {
+      const response = await apiRequest<{ data: MerchandiseItem }>("/barang", {
         method: "POST",
         body: data,
       });
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menambahkan barang.");
     }
@@ -151,13 +153,14 @@ export const persediaanApi = {
     data: Partial<MerchandiseItem>,
   ): Promise<MerchandiseItem> => {
     try {
-      return await apiRequest<MerchandiseItem>(
+      const response = await apiRequest<{ data: MerchandiseItem }>(
         `/barang/${encodeURIComponent(id)}`,
         {
           method: "PATCH",
           body: data,
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memperbarui data barang.");
     }
@@ -168,10 +171,11 @@ export const persediaanApi = {
     data: { quantity: number; notes: string },
   ): Promise<MerchandiseItem> => {
     try {
-      return await apiRequest<MerchandiseItem>(
+      const response = await apiRequest<{ data: MerchandiseItem }>(
         `/barang/${encodeURIComponent(id)}`,
         { method: "PATCH", body: data },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyesuaikan stok barang.");
     }
@@ -187,10 +191,11 @@ export const persediaanApi = {
       if (query?.from) params.set("from", query.from);
       if (query?.to) params.set("to", query.to);
       if (query?.status) params.set("status", query.status);
-
-      return await apiRequest<MerchandisePurchase[]>(
+      const response =  await apiRequest<MerchandisePurchase[]>(
         `/pembelian-barang${params.toString() ? `?${params.toString()}` : ""}`,
       );
+        
+      return response.data?.data
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data pembelian barang.");
     }
@@ -200,10 +205,14 @@ export const persediaanApi = {
     data: CreatePersediaanPurchaseDto,
   ): Promise<MerchandisePurchase> => {
     try {
-      return await apiRequest<MerchandisePurchase>("/pembelian-barang", {
-        method: "POST",
-        body: data,
-      });
+      const response = await apiRequest<{ data: MerchandisePurchase }>(
+        "/pembelian-barang",
+        {
+          method: "POST",
+          body: data,
+        },
+      );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membuat pembelian barang.");
     }
@@ -211,10 +220,11 @@ export const persediaanApi = {
 
   receivePurchase: async (id: string): Promise<MerchandisePurchase> => {
     try {
-      return await apiRequest<MerchandisePurchase>(
+      const response = await apiRequest<{ data: MerchandisePurchase }>(
         `/pembelian-barang/${encodeURIComponent(id)}`,
         { method: "PATCH", body: { status: "RECEIVED" } },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menerima barang pembelian.");
     }
@@ -225,13 +235,14 @@ export const persediaanApi = {
     cashBankAccountId: string,
   ): Promise<MerchandisePurchase> => {
     try {
-      return await apiRequest<MerchandisePurchase>(
+      const response = await apiRequest<{ data: MerchandisePurchase }>(
         `/pembelian-barang/${encodeURIComponent(id)}`,
         {
           method: "PATCH",
           body: { status: "POSTED", id_akun_kas_bank: cashBankAccountId },
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memposting pembelian barang.");
     }
@@ -239,10 +250,11 @@ export const persediaanApi = {
 
   cancelPurchase: async (id: string): Promise<MerchandisePurchase> => {
     try {
-      return await apiRequest<MerchandisePurchase>(
+      const response = await apiRequest<{ data: MerchandisePurchase }>(
         `/pembelian-barang/${encodeURIComponent(id)}`,
         { method: "DELETE" },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membatalkan pembelian barang.");
     }
@@ -260,9 +272,10 @@ export const persediaanApi = {
       if (query?.status) params.set("status", query.status);
       if (query?.memberId) params.set("memberId", query.memberId);
 
-      return await apiRequest<MerchandiseSale[]>(
+      const response = await apiRequest<{ data: MerchandiseSale[] }>(
         `/penjualan-barang${params.toString() ? `?${params.toString()}` : ""}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data penjualan barang.");
     }
@@ -272,10 +285,14 @@ export const persediaanApi = {
     data: CreatePersediaanSaleDto,
   ): Promise<MerchandiseSale> => {
     try {
-      return await apiRequest<MerchandiseSale>("/penjualan-barang", {
-        method: "POST",
-        body: data,
-      });
+      const response = await apiRequest<{ data: MerchandiseSale }>(
+        "/penjualan-barang",
+        {
+          method: "POST",
+          body: data,
+        },
+      );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membuat penjualan barang.");
     }
@@ -286,13 +303,14 @@ export const persediaanApi = {
     cashBankAccountId: string,
   ): Promise<MerchandiseSale> => {
     try {
-      return await apiRequest<MerchandiseSale>(
+      const response = await apiRequest<{ data: MerchandiseSale }>(
         `/penjualan-barang/${encodeURIComponent(id)}`,
         {
           method: "PATCH",
           body: { status: "POSTED", id_akun_kas_bank: cashBankAccountId },
         },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memposting penjualan barang.");
     }
@@ -300,10 +318,11 @@ export const persediaanApi = {
 
   completeSale: async (id: string): Promise<MerchandiseSale> => {
     try {
-      return await apiRequest<MerchandiseSale>(
+      const response = await apiRequest<{ data: MerchandiseSale }>(
         `/penjualan-barang/${encodeURIComponent(id)}`,
         { method: "PATCH", body: { status: "COMPLETED" } },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyerahkan barang penjualan.");
     }
@@ -311,10 +330,11 @@ export const persediaanApi = {
 
   cancelSale: async (id: string): Promise<MerchandiseSale> => {
     try {
-      return await apiRequest<MerchandiseSale>(
+      const response = await apiRequest<{ data: MerchandiseSale }>(
         `/penjualan-barang/${encodeURIComponent(id)}`,
         { method: "DELETE" },
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membatalkan penjualan barang.");
     }
@@ -331,9 +351,10 @@ export const persediaanApi = {
       if (query?.from) params.set("from", query.from);
       if (query?.to) params.set("to", query.to);
 
-      return await apiRequest<PersediaanMovement[]>(
+      const response = await apiRequest<{ data: PersediaanMovement[] }>(
         `/stock/movements${params.toString() ? `?${params.toString()}` : ""}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil pergerakan stok barang.");
     }
@@ -345,9 +366,10 @@ export const persediaanApi = {
     month: number,
   ): Promise<MonthlyPersediaanRecapRow[]> => {
     try {
-      return await apiRequest<MonthlyPersediaanRecapRow[]>(
+      const response = await apiRequest<{ data: MonthlyPersediaanRecapRow[] }>(
         `/stock/reports/monthly-recap?year=${encodeURIComponent(String(year))}&month=${encodeURIComponent(String(month))}`,
       );
+      return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil rekap stok bulanan.");
     }

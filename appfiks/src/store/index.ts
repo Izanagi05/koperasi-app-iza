@@ -1,7 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import autentikasiReducer from './slices/autentikasiSlice'
 import koperasiReducer from './slices/koperasiSlice'
-import asetReducer from './slices/asetSlice'
+import inventarisReducer from './slices/inventarisSlice'
 import persediaanReducer from './slices/persediaanSlice'
 import akuntansiReducer from './slices/akuntansiSlice'
 import shuReducer from './slices/shuSlice'
@@ -18,7 +18,7 @@ export const store = configureStore({
   reducer: {
     autentikasi: autentikasiReducer,
     koperasi: koperasiReducer,
-    aset: asetReducer,
+    aset: inventarisReducer,
     persediaan: persediaanReducer,
     akuntansi: akuntansiReducer,
     shu: shuReducer,

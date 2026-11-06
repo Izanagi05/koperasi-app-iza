@@ -9,10 +9,10 @@
 import type {
   AkuntansiAccount,
   AkuntansiPeriod,
-  AssetDepreciation,
+  PenyusutanAset,
   CashBankAccount,
   KeuanganTransaksi,
-  FixedAsset,
+  AsetTetap,
   GeneralJournal,
   JournalLine,
   MerchandiseCategory,
@@ -394,7 +394,7 @@ export const SEED_JOURNALS: GeneralJournal[] = journals.slice().sort((a, b) => a
 export const SEED_FINANCE_TX: KeuanganTransaksi[] = keuangan.slice().sort((a, b) => b.date.localeCompare(a.date))
 export const SEED_EXPENSES: OperatingExpense[] = expenses.slice().reverse()
 
-export const SEED_ASSETS: FixedAsset[] = [
+export const SEED_ASET_TETAP: AsetTetap[] = [
   {
     id: 'AST-001', code: 'INV-001', name: 'Komputer Kantor (PC)', purchaseDate: '2024-01-15', quantity: 1,
     unitPrice: 1_200_000, acquisitionCost: 1_200_000, residualValue: 0, usefulLifeMonths: 72,
@@ -403,7 +403,7 @@ export const SEED_ASSETS: FixedAsset[] = [
     openingAccumulatedDepreciation: 400_000, location: 'Sekretariat', responsiblePerson: 'Ahmad Fauzi, S.Kom.',
   },
 ]
-export const SEED_DEPRECIATIONS: AssetDepreciation[] = [
+export const SEED_PENYUSUTAN_ASET: PenyusutanAset[] = [
   {
     id: 'DEP-2026-001', assetId: 'AST-001', accountingPeriodId: PERIOD_2026, calculationDate: '2026-12-31',
     acquisitionCostSnapshot: 1_200_000, openingAccumulatedDepreciation: 400_000, periodDepreciation: 200_000,

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/config/routes";
 import { useModules } from "@/context/ModulesContext";
@@ -13,7 +12,10 @@ import { useNotice } from "@/hooks/useNotice";
 import { rp } from "@/utils/format";
 import type { MerchandiseItem } from "@/types/cooperative-modules";
 import { useAppDispatch } from "@/store/hooks";
-import { adjustPersediaanItem, createPersediaanItem, updatePersediaanItem } from "@/store/slices/persediaanSlice";
+import { useEffect, useState } from "react";
+
+// (2) import slice
+import { adjustPersediaanItem, createPersediaanItem, fetchPersediaanCategories, fetchPersediaanItems, updatePersediaanItem } from "@/store/slices/persediaanSlice";
 
 type Form = { id?: string; code: string; categoryId: string; name: string; unit: string; minimumStock: number; sellingPrice: number; averageCost: number; isActive: boolean };
 const blank = (): Form => ({ code: "", categoryId: "", name: "", unit: "kg", minimumStock: 0, sellingPrice: 0, averageCost: 0, isActive: true });
@@ -27,7 +29,10 @@ export default function AdminPersediaanBarangIndexPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [adjust, setAdjust] = useState<{ item: MerchandiseItem; qty: number; notes: string } | null>(null);
   const [error, setError] = useState("");
-
+useEffect(() => {
+  void dispatch(fetchPersediaanCategories());
+  void dispatch(fetchPersediaanItems());
+}, [dispatch]);
   const catName = (id?: string) => persediaan.categories.find((c) => c.id === id)?.name ?? "-";
   const columns: Column<MerchandiseItem>[] = [
     { key: "c", header: "Kode", render: (i) => <span className="font-mono font-semibold text-[#0B6B4F]">{i.code}</span> },

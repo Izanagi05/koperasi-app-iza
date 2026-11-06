@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useModules } from "@/context/ModulesContext";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -10,7 +10,7 @@ import { Field, FormError, TextInput } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";
 import type { MerchandiseCategory } from "@/types/cooperative-modules";
 import { useAppDispatch } from "@/store/hooks";
-import { savePersediaanCategory } from "@/store/slices/persediaanSlice";
+import { fetchPersediaanCategories, fetchPersediaanItems, savePersediaanCategory } from "@/store/slices/persediaanSlice";
 
 const blank = (): Omit<MerchandiseCategory, "id"> & { id?: string } => ({ code: "", name: "", description: "", isActive: true });
 
@@ -21,6 +21,11 @@ export default function AdminPersediaanKategoriPage() {
   const [notice, notify] = useNotice();
   const [form, setForm] = useState<ReturnType<typeof blank> | null>(null);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    void dispatch(fetchPersediaanCategories());
+    void dispatch(fetchPersediaanItems());
+  }, [dispatch]);
 
   const columns: Column<MerchandiseCategory>[] = [
     { key: "c", header: "Kode", render: (c) => <span className="font-mono font-semibold text-[#0B6B4F]">{c.code}</span> },
@@ -48,6 +53,7 @@ export default function AdminPersediaanKategoriPage() {
       <PageHeader title="Kategori Barang" description="Pengelompokan barang dagangan." actions={canEdit && <Button size="sm" onClick={() => { setError(""); setForm(blank()); }} className="flex items-center gap-1.5"><IconPlus size={16} />Tambah Kategori</Button>} />
       {notice}
       <Card><DataTable rows={persediaan.categories} columns={columns} rowKey={(c) => c.id} searchText={(c) => `${c.code} ${c.name}`} /></Card>
+
       <Modal isOpen={!!form} onClose={() => setForm(null)} title={form?.id ? "Ubah Kategori" : "Tambah Kategori"} maxWidth="sm">
         {form && (<div className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-3"><Field label="Kode"><TextInput value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field><Field label="Nama"><TextInput value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field></div>

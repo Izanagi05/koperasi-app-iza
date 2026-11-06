@@ -130,7 +130,7 @@ export interface PersediaanMovement {
   notes?: string
 }
 
-export interface FixedAsset {
+export interface AsetTetap {
   id: string
   code: string
   name: string
@@ -151,7 +151,7 @@ export interface FixedAsset {
   responsiblePerson?: string
 }
 
-export interface AssetDepreciation {
+export interface PenyusutanAset {
   id: string
   assetId: string
   accountingPeriodId: string
