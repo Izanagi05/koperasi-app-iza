@@ -1,3 +1,4 @@
+
 import { Badge } from "@/components/ui/Badge";
 import { IconSimpanan } from "@/components/ui/Icons";
 
@@ -15,6 +16,61 @@ export interface SavingsTypeOption {
   code: string;
   name: string;
   standardAmount: number;
+}
+
+/**
+ * Struktur relasi jenis simpanan dari Laravel.
+ */
+interface SavingsMutationApiType {
+  id_jenis_simpanan: number;
+  kode: string;
+  nama: string;
+  deskripsi?: string | null;
+  nominal_standar: string | number | null;
+}
+
+/**
+ * Struktur relasi simpanan dari Laravel.
+ */
+interface SavingsMutationApiSavings {
+  id_simpanan: number;
+  id_anggota: number;
+  id_jenis_simpanan: number;
+  nomor_rekening_simpanan: string;
+  target_simpanan: string | null;
+  tanggal_dibuka: string;
+  status: string;
+  jenis_simpanan?: SavingsMutationApiType | null;
+}
+
+/**
+ * Struktur relasi anggota dari Laravel.
+ */
+interface SavingsMutationApiMember {
+  id_anggota: number;
+  id_pengguna?: number;
+  nomor_anggota: string;
+  nama_lengkap: string;
+}
+
+/**
+ * Struktur JSON transaksi simpanan dari Laravel.
+ */
+export interface SavingsMutationApiItem {
+  id_transaksi_simpanan: number;
+  id_simpanan: number;
+  id_anggota: number;
+  nominal: string | number;
+  tanggal_pembayaran: string;
+  metode_pembayaran: string;
+  periode: string | null;
+  status: string;
+  id_transaksi_keuangan: number | null;
+  dicatat_oleh: number | null;
+  catatan: string | null;
+
+  simpanan?: SavingsMutationApiSavings | null;
+  anggota?: SavingsMutationApiMember | null;
 }
 
 /**
@@ -45,9 +101,53 @@ export interface SavingsMutationRow {
  * Props komponen tabel simpanan.
  */
 interface SimpananMutationTableProps {
-  transactions: SavingsMutationRow[];
+  transactions: SavingsMutationApiItem[];
   savingsTypes: SavingsTypeOption[];
   loading?: boolean;
+}
+
+/**
+ * Mapping JSON Laravel ke struktur baris tabel.
+ */
+function mapSavingsMutation(
+  item: SavingsMutationApiItem,
+): SavingsMutationRow {
+  const savings = item.simpanan;
+  const savingsType = savings?.jenis_simpanan;
+  const member = item.anggota;
+
+  return {
+    id: item.id_transaksi_simpanan,
+
+    savingsAccountId: item.id_simpanan,
+    memberId: item.id_anggota,
+
+    memberName: member?.nama_lengkap ?? "-",
+    memberNumber: member?.nomor_anggota ?? "-",
+
+    savingsAccountNumber:
+      savings?.nomor_rekening_simpanan ?? "-",
+
+    typeId: String(
+      savingsType?.id_jenis_simpanan ??
+        savings?.id_jenis_simpanan ??
+        "",
+    ),
+
+    typeCode: savingsType?.kode ?? "-",
+    typeName: savingsType?.nama ?? "-",
+
+    amount: Number(item.nominal ?? 0),
+
+    transactionDate: item.tanggal_pembayaran ?? "",
+    period: item.periode ?? "",
+    paymentMethod: item.metode_pembayaran ?? "",
+
+    status: item.status ?? "menunggu",
+
+    recordedBy: item.dicatat_oleh ?? null,
+    notes: item.catatan ?? "",
+  };
 }
 
 /**
@@ -120,21 +220,19 @@ function formatLabel(value: string) {
  */
 function getStatusLabel(status: string) {
   switch (status?.toLowerCase()) {
+    case "menunggu":
+    case "menunggu_verifikasi":
+    case "pending":
+      return "Belum Diverifikasi";
+
+    case "diterima":
+      return "Diterima";
+
     case "terverifikasi":
       return "Terverifikasi";
 
-    case "menunggu_verifikasi":
-      return "Menunggu Verifikasi";
-
-    case "menunggu":
-    case "pending":
-      return "Menunggu";
-
     case "ditolak":
       return "Ditolak";
-
-    case "dibatalkan":
-      return "Dibatalkan";
 
     default:
       return formatLabel(status);
@@ -146,13 +244,16 @@ function getStatusLabel(status: string) {
  */
 function getStatusClass(status: string) {
   switch (status?.toLowerCase()) {
+    case "diterima":
     case "terverifikasi":
       return "bg-emerald-50 text-emerald-700 border-emerald-200";
 
     case "ditolak":
-    case "dibatalkan":
       return "bg-rose-50 text-rose-700 border-rose-200";
 
+    case "menunggu":
+    case "menunggu_verifikasi":
+    case "pending":
     default:
       return "bg-amber-50 text-amber-700 border-amber-200";
   }
@@ -164,24 +265,34 @@ export function SimpananMutationTable({
   loading = false,
 }: SimpananMutationTableProps) {
   /**
-   * Filter utama: semua jenis simpanan.
+   * Mapping data API ke format tabel.
+   */
+  const rows = transactions.map(mapSavingsMutation);
+
+  /**
+   * Filter jenis simpanan.
+   *
+   * Label disesuaikan dengan tampilan temanmu.
    */
   const filters: BaseTableFilter[] = [
     {
       value: "ALL",
       label: "Semua",
-      count: transactions.length,
+      count: rows.length,
       all: true,
     },
 
-    /**
-     * Filter jenis simpanan dinamis
-     * berdasarkan MasterState.savingsTypes.
-     */
     ...savingsTypes.map((type) => ({
       value: type.id,
-      label: type.name,
-      count: transactions.filter(
+      label:
+        type.code === "POKOK"
+          ? "Pokok"
+          : type.code === "WAJIB"
+            ? "Wajib"
+            : type.code === "SUKARELA"
+              ? "Sukarela"
+              : type.name,
+      count: rows.filter(
         (transaction) =>
           transaction.typeId === type.id,
       ).length,
@@ -288,7 +399,7 @@ export function SimpananMutationTable({
 
     {
       key: "status",
-      header: "Status",
+      header: "Status Verifikasi",
       render: (transaction) => (
         <span
           className={`inline-flex items-center rounded-full border px-2 py-1 text-[10px] font-semibold whitespace-nowrap ${getStatusClass(
@@ -314,8 +425,9 @@ export function SimpananMutationTable({
 
   return (
     <BaseTable<SavingsMutationRow>
-      title="Catatan Mutasi Simpanan"
-      data={transactions}
+      title="Buku Mutasi Simpanan Anda"
+      description="Catatan mutasi setor simpanan pokok, simpanan wajib, dan simpanan sukarela."
+      data={rows}
       columns={columns}
       rowKey={(transaction) => transaction.id}
 
@@ -333,11 +445,12 @@ export function SimpananMutationTable({
           transaction.period,
           transaction.paymentMethod,
           transaction.status,
+          getStatusLabel(transaction.status),
           transaction.notes,
           String(transaction.recordedBy ?? ""),
         ].join(" ")
       }
-      searchPlaceholder="Cari anggota / transaksi..."
+      searchPlaceholder="Cari no. bukti / catatan..."
 
       /**
        * Filter jenis simpanan.
@@ -346,6 +459,13 @@ export function SimpananMutationTable({
       getFilterValue={(transaction) =>
         transaction.typeId
       }
+
+      /**
+       * Layout search dan filter sejajar dengan judul.
+       */
+      toolbarLayout="inline"
+      showFilterCount={false}
+      showTotalCount={false}
 
       /**
        * Tampilan ketika kosong atau loading.

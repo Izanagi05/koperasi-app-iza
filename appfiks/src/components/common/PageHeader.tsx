@@ -11,7 +11,7 @@ export default function PageHeader({
 }) {
   return (
     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#DCE3DE] shadow-xs print:hidden">
-      <div>
+      <div>p
         <h1 className="text-2xl font-bold text-[#17211C] tracking-tight">{title}</h1>
         {description && (
           <p className="text-xs sm:text-sm text-[#526158] mt-0.5">{description}</p>

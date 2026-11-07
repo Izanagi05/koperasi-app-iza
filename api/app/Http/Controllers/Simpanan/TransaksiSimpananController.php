@@ -16,7 +16,7 @@ class TransaksiSimpananController extends Controller
     {
         try {
             $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
-            $items = TransaksiSimpanan::query()->orderBy('id_transaksi_simpanan', 'desc')->paginate($perPage);
+            $items = TransaksiSimpanan::query()->orderBy('id_transaksi_simpanan', 'desc')->with('simpanan.jenisSimpanan', 'anggota')->paginate($perPage);
             return $this->success('Data transaksi simpanan berhasil diambil.', $items);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
@@ -35,7 +35,7 @@ class TransaksiSimpananController extends Controller
                 'tanggal_pembayaran' => ['required', 'date'],
                 'metode_pembayaran' => ['required', 'string'],
                 'periode' => ['nullable', 'string', 'max:7'],
-                'status' => ['sometimes', 'string'],
+                'status' => ['sometimes', 'string', Rule::in(['menunggu', 'diterima', 'ditolak'])],
                 'id_transaksi_keuangan' => ['nullable', 'integer', 'exists:transaksi_keuangan,id_transaksi_keuangan'],
                 'dicatat_oleh' => ['required', 'integer', 'exists:users,id'],
                 'catatan' => ['nullable', 'string'],

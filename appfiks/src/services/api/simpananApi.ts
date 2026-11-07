@@ -72,7 +72,7 @@ export const simpananApi = {
       const response = await apiRequest<
         ApiResponse<ApiPaginatedData<SimpananTransaksi[]>>
       >(
-        `/simpanan${params.toString() ? `?${params.toString()}` : ""}`,
+        `/transaksi-simpanan${params.toString() ? `?${params.toString()}` : ""}`,
       );
       const transaksi = response.data?.data;
 
@@ -97,7 +97,7 @@ export const simpananApi = {
           body: data,
         },
       );
-      const transaksi = response.data;
+      const transaksi = response.data?.data;
 
       if (transaksi === undefined) {
         throw new Error("Respons data transaksi simpanan dari server tidak valid.");

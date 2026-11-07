@@ -44,8 +44,43 @@ class KoperasiDemoSeeder extends Seeder
             $this->seedSystemSettings($users);
         });
 
+        // Seeder memasukkan id manual, sehingga sequence PostgreSQL tidak ikut naik.
+        // Sinkronkan semua sequence SETELAH semua data masuk.
+        $this->syncSequences();
+
         $this->command?->info('Koperasi demo data seeded successfully.');
         $this->command?->line('Demo login accounts use the password: Password123!');
+    }
+
+    /**
+     * Menyamakan semua sequence auto increment PostgreSQL dengan MAX(id) tiap tabel.
+     * Otomatis mencari semua kolom yang memakai nextval(), jadi tabel baru ikut tertangani.
+     */
+    private function syncSequences(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            return;
+        }
+
+        $columns = DB::select("
+            SELECT table_name, column_name
+            FROM information_schema.columns
+            WHERE table_schema = current_schema()
+              AND column_default LIKE 'nextval%'
+        ");
+
+        foreach ($columns as $c) {
+            $table = $c->table_name;
+            $column = $c->column_name;
+
+            DB::statement("
+                SELECT setval(
+                    pg_get_serial_sequence('\"{$table}\"', '{$column}'),
+                    COALESCE((SELECT MAX(\"{$column}\") FROM \"{$table}\"), 1),
+                    EXISTS (SELECT 1 FROM \"{$table}\")
+                )
+            ");
+        }
     }
 
     private function put(string $table, array $keys, array $row): void
@@ -364,6 +399,7 @@ class KoperasiDemoSeeder extends Seeder
             [15, 'PAJAK', 'Pajak', 'keluar', 'BEBAN', 'pajak', true, true, 'Pembayaran pajak koperasi.'],
             [16, 'SEWA_TEMPAT', 'Sewa Tempat', 'keluar', 'BEBAN', 'sewa', true, true, 'Biaya sewa kantor atau gudang.'],
             [17, 'MUTASI_KAS_BANK', 'Mutasi Kas ke Bank', 'mutasi', 'NERACA', null, false, true, 'Pemindahan dana antar akun kas dan bank.'],
+            [18, 'PENARIKAN_SIMPANAN', 'Penarikan Simpanan Anggota', 'keluar', 'NERACA', null, false, true, 'Pengeluaran kas atau bank untuk penarikan simpanan anggota.'],
         ];
 
         foreach ($rows as [$id, $kode, $nama, $arah, $kelompok, $pos, $verifikasi, $aktif, $deskripsi]) {
@@ -428,90 +464,517 @@ class KoperasiDemoSeeder extends Seeder
         }
     }
 
-    private function buildSavingsTransactions(array $users): array
-    {
-        $rows = [];
-        $id = 1;
-        $activeMembers = array_merge(range(1, 12), range(16, 19));
+  private function buildSavingsTransactions(array $users): array
+{
+    $rows = [];
+    $id = 1;
+    $activeMembers = array_merge(range(1, 12), range(16, 19));
 
+    $statusByPeriod = [
+        '2026-02' => [
+            3 => 'menunggu',
+            6 => 'ditolak',
+            9 => 'menunggu',
+        ],
+        '2026-03' => [
+            2 => 'ditolak',
+            7 => 'menunggu',
+            11 => 'ditolak',
+        ],
+    ];
+
+    // SIMPANAN POKOK: seluruhnya diterima.
+    $index = 0;
+
+    foreach ($activeMembers as $memberId) {
+        $rows[] = [
+            'id_transaksi_simpanan' => $id,
+            'id_simpanan' => ($index * 3) + 1,
+            'id_anggota' => $memberId,
+            'nominal' => '250000.00',
+            'tanggal_pembayaran' => sprintf(
+                '2026-01-%02d',
+                ($memberId % 28) + 1
+            ),
+            'metode_pembayaran' => $memberId % 2 === 0 ? 'transfer' : 'tunai',
+            'periode' => null,
+            'jenis_transaksi' => 'setor',
+            'status' => 'diterima',
+            'id_transaksi_keuangan' => $id,
+            'dicatat_oleh' => $users['bendahara'],
+            'catatan' => 'Setoran awal simpanan pokok anggota.',
+            'created_at' => self::CREATED_AT,
+            'updated_at' => self::UPDATED_AT,
+            '_finance_category' => 1,
+        ];
+
+        $id++;
+        $index++;
+    }
+
+    // SIMPANAN WAJIB: pembayaran Februari dan Maret.
+    foreach (['2026-02', '2026-03'] as $period) {
         $index = 0;
+
         foreach ($activeMembers as $memberId) {
+            $status = $statusByPeriod[$period][$memberId] ?? 'diterima';
+
+            $financeId = $status === 'diterima' ? $id : null;
+
+            $notes = match ($status) {
+                'menunggu' => 'Setoran simpanan wajib menunggu verifikasi bendahara.',
+                'ditolak' => 'Setoran simpanan wajib ditolak karena bukti pembayaran tidak sesuai.',
+                default => 'Setoran simpanan wajib bulan ' . $period . '.',
+            };
+
             $rows[] = [
                 'id_transaksi_simpanan' => $id,
-                'id_simpanan' => ($index * 3) + 1,
+                'id_simpanan' => ($index * 3) + 2,
                 'id_anggota' => $memberId,
-                'nominal' => '250000.00',
-                'tanggal_pembayaran' => sprintf('2026-01-%02d', ($memberId % 28) + 1),
-                'metode_pembayaran' => $memberId % 2 === 0 ? 'transfer' : 'tunai',
-                'periode' => null,
-                'status' => 'terverifikasi',
-                'id_transaksi_keuangan' => $id,
+                'nominal' => '100000.00',
+                'tanggal_pembayaran' => $period . '-' . str_pad(
+                    (string) (($memberId % 20) + 1),
+                    2,
+                    '0',
+                    STR_PAD_LEFT
+                ),
+                'metode_pembayaran' => $memberId % 3 === 0
+                    ? 'QRIS'
+                    : ($memberId % 2 === 0 ? 'transfer' : 'tunai'),
+                'periode' => $period,
+                'jenis_transaksi' => 'setor',
+                'status' => $status,
+                'id_transaksi_keuangan' => $financeId,
                 'dicatat_oleh' => $users['bendahara'],
-                'catatan' => 'Setoran simpanan pokok anggota.',
+                'catatan' => $notes,
                 'created_at' => self::CREATED_AT,
                 'updated_at' => self::UPDATED_AT,
-                '_finance_category' => 1,
+                '_finance_category' => 2,
             ];
+
             $id++;
             $index++;
         }
+    }
 
-        foreach ([2 => '2026-02', 3 => '2026-03'] as $month => $period) {
-            $index = 0;
-            foreach ($activeMembers as $memberId) {
-                $rows[] = [
-                    'id_transaksi_simpanan' => $id,
-                    'id_simpanan' => ($index * 3) + 2,
-                    'id_anggota' => $memberId,
-                    'nominal' => '100000.00',
-                    'tanggal_pembayaran' => $period . '-' . str_pad((string) (($memberId % 20) + 1), 2, '0', STR_PAD_LEFT),
-                    'metode_pembayaran' => $memberId % 3 === 0 ? 'QRIS' : ($memberId % 2 === 0 ? 'transfer' : 'tunai'),
-                    'periode' => $period,
-                    'status' => 'terverifikasi',
-                    'id_transaksi_keuangan' => $id,
-                    'dicatat_oleh' => $users['bendahara'],
-                    'catatan' => 'Setoran simpanan wajib bulan ' . $period . '.',
-                    'created_at' => self::CREATED_AT,
-                    'updated_at' => self::UPDATED_AT,
-                    '_finance_category' => 2,
-                ];
-                $id++;
-                $index++;
-            }
-        }
+    // SIMPANAN SUKARELA: variasi setoran awal.
+    $voluntary = [
+        [
+            'member' => 1,
+            'amount' => '250000.00',
+            'status' => 'diterima',
+            'date' => '2026-04-06',
+            'method' => 'transfer',
+        ],
+        [
+            'member' => 2,
+            'amount' => '500000.00',
+            'status' => 'menunggu',
+            'date' => '2026-04-07',
+            'method' => 'QRIS',
+        ],
+        [
+            'member' => 4,
+            'amount' => '150000.00',
+            'status' => 'ditolak',
+            'date' => '2026-04-09',
+            'method' => 'transfer',
+        ],
+        [
+            'member' => 5,
+            'amount' => '300000.00',
+            'status' => 'diterima',
+            'date' => '2026-04-10',
+            'method' => 'tunai',
+        ],
+        [
+            'member' => 7,
+            'amount' => '400000.00',
+            'status' => 'menunggu',
+            'date' => '2026-04-12',
+            'method' => 'transfer',
+        ],
+        [
+            'member' => 8,
+            'amount' => '200000.00',
+            'status' => 'diterima',
+            'date' => '2026-04-13',
+            'method' => 'QRIS',
+        ],
+        [
+            'member' => 10,
+            'amount' => '750000.00',
+            'status' => 'ditolak',
+            'date' => '2026-04-15',
+            'method' => 'transfer',
+        ],
+        [
+            'member' => 12,
+            'amount' => '350000.00',
+            'status' => 'diterima',
+            'date' => '2026-04-17',
+            'method' => 'tunai',
+        ],
+    ];
 
-        $voluntary = [
-            [1, '250000.00'],
-            [2, '500000.00'],
-            [4, '150000.00'],
-            [5, '300000.00'],
-            [7, '400000.00'],
-            [8, '200000.00'],
-            [10, '750000.00'],
-            [12, '350000.00'],
+    foreach ($voluntary as $transaction) {
+        $memberId = $transaction['member'];
+        $status = $transaction['status'];
+        $index = array_search($memberId, $activeMembers, true);
+
+        $financeId = $status === 'diterima' ? $id : null;
+
+        $rows[] = [
+            'id_transaksi_simpanan' => $id,
+            'id_simpanan' => ($index * 3) + 3,
+            'id_anggota' => $memberId,
+            'nominal' => $transaction['amount'],
+            'tanggal_pembayaran' => $transaction['date'],
+            'metode_pembayaran' => $transaction['method'],
+            'periode' => '2026-04',
+            'jenis_transaksi' => 'setor',
+            'status' => $status,
+            'id_transaksi_keuangan' => $financeId,
+            'dicatat_oleh' => $users['bendahara'],
+            'catatan' => match ($status) {
+                'menunggu' => 'Setoran sukarela menunggu verifikasi bendahara.',
+                'ditolak' => 'Setoran sukarela ditolak karena bukti pembayaran tidak valid.',
+                default => 'Setoran tambahan simpanan sukarela.',
+            },
+            'created_at' => self::CREATED_AT,
+            'updated_at' => self::UPDATED_AT,
+            '_finance_category' => 3,
         ];
-        foreach ($voluntary as [$memberId, $nominal]) {
-            $index = array_search($memberId, $activeMembers, true);
-            $rows[] = [
-                'id_transaksi_simpanan' => $id,
-                'id_simpanan' => ($index * 3) + 3,
-                'id_anggota' => $memberId,
-                'nominal' => $nominal,
-                'tanggal_pembayaran' => sprintf('2026-04-%02d', $memberId + 5),
-                'metode_pembayaran' => $memberId % 2 === 0 ? 'transfer' : 'tunai',
-                'periode' => '2026-04',
-                'status' => 'terverifikasi',
-                'id_transaksi_keuangan' => $id,
-                'dicatat_oleh' => $users['bendahara'],
-                'catatan' => 'Setoran tambahan sukarela.',
-                'created_at' => self::CREATED_AT,
-                'updated_at' => self::UPDATED_AT,
-                '_finance_category' => 3,
-            ];
-            $id++;
+
+        $id++;
+    }
+
+    // SETORAN TAMBAHAN SUKARELA.
+    // Setoran ini menjadi saldo yang tersedia untuk skenario penarikan.
+    // ID transaksi keuangan dimulai dari 103 karena data keuangan demo
+    // yang sudah ada menggunakan ID sampai 102.
+    $additionalDeposits = [
+        [
+            'member' => 3,
+            'amount' => '175000.00',
+            'date' => '2026-04-18',
+            'method' => 'transfer',
+        ],
+        [
+            'member' => 6,
+            'amount' => '225000.00',
+            'date' => '2026-04-19',
+            'method' => 'tunai',
+        ],
+        [
+            'member' => 9,
+            'amount' => '125000.00',
+            'date' => '2026-04-20',
+            'method' => 'QRIS',
+        ],
+        [
+            'member' => 11,
+            'amount' => '400000.00',
+            'date' => '2026-04-21',
+            'method' => 'transfer',
+        ],
+    ];
+
+    $financeId = 103;
+
+    foreach ($additionalDeposits as $transaction) {
+        $memberId = $transaction['member'];
+        $index = array_search($memberId, $activeMembers, true);
+
+        $rows[] = [
+            'id_transaksi_simpanan' => $id,
+            'id_simpanan' => ($index * 3) + 3,
+            'id_anggota' => $memberId,
+            'nominal' => $transaction['amount'],
+            'tanggal_pembayaran' => $transaction['date'],
+            'metode_pembayaran' => $transaction['method'],
+            'periode' => '2026-04',
+            'jenis_transaksi' => 'setor',
+            'status' => 'diterima',
+            'id_transaksi_keuangan' => $financeId,
+            'dicatat_oleh' => $users['bendahara'],
+            'catatan' => 'Setoran tambahan simpanan sukarela.',
+            'created_at' => self::CREATED_AT,
+            'updated_at' => self::UPDATED_AT,
+            '_finance_category' => 3,
+        ];
+
+        $id++;
+        $financeId++;
+    }
+
+    // PENARIKAN SUKARELA.
+    // Setiap penarikan diterima tidak melebihi saldo hasil setoran sebelumnya.
+    $withdrawals = [
+        [
+            'member' => 1,
+            'amount' => '50000.00',
+            'date' => '2026-04-20',
+            'method' => 'transfer',
+            'status' => 'diterima',
+            'finance_id' => 107,
+            'note' => 'Penarikan sebagian saldo sukarela untuk kebutuhan pribadi.',
+        ],
+        [
+            'member' => 5,
+            'amount' => '100000.00',
+            'date' => '2026-04-18',
+            'method' => 'tunai',
+            'status' => 'diterima',
+            'finance_id' => 108,
+            'note' => 'Penarikan sebagian simpanan sukarela.',
+        ],
+        [
+            'member' => 8,
+            'amount' => '50000.00',
+            'date' => '2026-04-22',
+            'method' => 'transfer',
+            'status' => 'diterima',
+            'finance_id' => 109,
+            'note' => 'Penarikan sebagian saldo sukarela.',
+        ],
+        [
+            'member' => 12,
+            'amount' => '150000.00',
+            'date' => '2026-04-26',
+            'method' => 'tunai',
+            'status' => 'diterima',
+            'finance_id' => 110,
+            'note' => 'Penarikan untuk kebutuhan anggota.',
+        ],
+        [
+            'member' => 1,
+            'amount' => '25000.00',
+            'date' => '2026-04-27',
+            'method' => 'transfer',
+            'status' => 'diterima',
+            'finance_id' => 111,
+            'note' => 'Penarikan kedua dari saldo sukarela.',
+        ],
+        [
+            'member' => 5,
+            'amount' => '150000.00',
+            'date' => '2026-04-27',
+            'method' => 'tunai',
+            'status' => 'diterima',
+            'finance_id' => 112,
+            'note' => 'Penarikan lanjutan dari saldo sukarela.',
+        ],
+        [
+            'member' => 3,
+            'amount' => '25000.00',
+            'date' => '2026-04-22',
+            'method' => 'transfer',
+            'status' => 'menunggu',
+            'finance_id' => null,
+            'note' => 'Permintaan penarikan menunggu verifikasi bendahara.',
+        ],
+        [
+            'member' => 6,
+            'amount' => '50000.00',
+            'date' => '2026-04-24',
+            'method' => 'transfer',
+            'status' => 'ditolak',
+            'finance_id' => null,
+            'note' => 'Penarikan ditolak setelah pemeriksaan pengajuan.',
+        ],
+    ];
+
+    foreach ($withdrawals as $transaction) {
+        $memberId = $transaction['member'];
+        $index = array_search($memberId, $activeMembers, true);
+
+        $rows[] = [
+            'id_transaksi_simpanan' => $id,
+            'id_simpanan' => ($index * 3) + 3,
+            'id_anggota' => $memberId,
+            'nominal' => $transaction['amount'],
+            'tanggal_pembayaran' => $transaction['date'],
+            'metode_pembayaran' => $transaction['method'],
+            'periode' => '2026-04',
+            'jenis_transaksi' => 'tarik',
+            'status' => $transaction['status'],
+            'id_transaksi_keuangan' => $transaction['finance_id'],
+            'dicatat_oleh' => $users['bendahara'],
+            'catatan' => $transaction['note'],
+            'created_at' => self::CREATED_AT,
+            'updated_at' => self::UPDATED_AT,
+            '_finance_category' => 18,
+        ];
+
+        $id++;
+    }
+
+    return $rows;
+}
+
+    private function seedFinancialTransactions(
+        array $users,
+        array $savingsTransactions,
+        array $loanPlan,
+        array $businessPlan
+    ): void {
+        // TRANSAKSI SIMPANAN
+        foreach ($savingsTransactions as $row) {
+            if (
+                $row['status'] !== 'diterima' ||
+                $row['id_transaksi_keuangan'] === null
+            ) {
+                continue;
+            }
+
+            $financeId = (int) $row['id_transaksi_keuangan'];
+
+            $this->writeFinancialTransaction(
+                $financeId,
+                (int) $row['_finance_category'],
+                $row['nominal'],
+                $row['tanggal_pembayaran'],
+                null,
+                $financeId % 3 === 0 ? 2 : 1,
+                'transaksi_simpanan',
+                (int) $row['id_transaksi_simpanan'],
+                $row['catatan'],
+                $users['bendahara'],
+                $row['metode_pembayaran']
+            );
         }
 
-        return $rows;
+        // PENCAIRAN PINJAMAN
+        foreach ($loanPlan['disbursements'] as $row) {
+            $this->writeFinancialTransaction(
+                (int) $row['id_transaksi_keuangan'],
+                4,
+                $row['nominal'],
+                $row['tanggal_pencairan'],
+                2,
+                null,
+                'pencairan_pinjaman',
+                (int) $row['id_pencairan'],
+                'Pencairan pinjaman ' . $row['id_pinjaman'],
+                $users['bendahara'],
+                $row['metode_pembayaran']
+            );
+        }
+
+        // PEMBAYARAN ANGSURAN PINJAMAN
+        foreach ($loanPlan['payments'] as $payment) {
+            if ($payment['id_transaksi_keuangan'] === null) {
+                continue;
+            }
+
+            $this->writeFinancialTransaction(
+                (int) $payment['id_transaksi_keuangan'],
+                5,
+                $payment['nominal'],
+                $payment['tanggal_pembayaran'],
+                null,
+                1,
+                'pembayaran_pinjaman',
+                (int) $payment['id_pembayaran_pinjaman'],
+                'Penerimaan pembayaran pinjaman ' . $payment['nomor_kwitansi'],
+                $users['bendahara'],
+                $payment['metode_pembayaran']
+            );
+        }
+
+        // PEMBELIAN BARANG
+        foreach ($businessPlan['purchaseOrders'] as $purchaseId => $row) {
+            $this->writeFinancialTransaction(
+                (int) $row['id_transaksi_keuangan'],
+                9,
+                $row['total_pembelian'],
+                $row['tanggal_pembelian'],
+                1,
+                null,
+                'pembelian_barang',
+                (int) $purchaseId,
+                'Pembelian persediaan ' . $row['nomor_pembelian'],
+                $users['bendahara'],
+                'transfer'
+            );
+        }
+
+        // PENJUALAN BARANG
+        foreach ($businessPlan['sales'] as $saleId => $row) {
+            $this->writeFinancialTransaction(
+                (int) $row['id_transaksi_keuangan'],
+                8,
+                $row['total_penjualan'],
+                $row['tanggal_penjualan'],
+                null,
+                $saleId % 3 === 0 ? 2 : 1,
+                'penjualan_barang',
+                (int) $saleId,
+                'Penerimaan penjualan ' . $row['nomor_penjualan'],
+                $users['bendahara'],
+                $saleId % 2 === 0 ? 'QRIS' : 'tunai'
+            );
+        }
+
+        // PEMBAYARAN SHU
+        $shuPayments = [
+            [91, 1500000.00, '2026-08-10', 1],
+            [92, 1250000.00, '2026-08-12', 2],
+            [93, 2000000.00, '2026-08-15', 3],
+            [94, 1750000.00, '2026-08-18', 4],
+            [95, 800000.00, '2026-08-20', 5],
+        ];
+
+        foreach ($shuPayments as [$financeId, $amount, $date, $payoutId]) {
+            $this->writeFinancialTransaction(
+                $financeId,
+                13,
+                number_format($amount, 2, '.', ''),
+                $date,
+                2,
+                null,
+                'pembayaran_shu',
+                $payoutId,
+                'Pembayaran sebagian SHU penerima ' . $payoutId,
+                $users['bendahara'],
+                $payoutId % 2 === 0 ? 'transfer' : 'tunai'
+            );
+        }
+
+        // TRANSAKSI OPERASIONAL
+        $operationalTransactions = [
+            [96, 10, '950000.00', '2026-06-03', 1, null, 'Pembelian alat tulis kantor.'],
+            [97, 11, '600000.00', '2026-06-17', 1, null, 'Transportasi kunjungan anggota.'],
+            [98, 12, '175000.00', '2026-07-01', null, 2, 'Pendapatan bunga rekening bank.'],
+            [99, 14, '75000.00', '2026-07-02', 2, null, 'Administrasi rekening bulanan.'],
+            [100, 16, '2500000.00', '2026-07-05', 1, null, 'Pembayaran sewa kantor koperasi.'],
+            [101, 15, '1300000.00', '2026-07-10', 2, null, 'Pembayaran pajak masa.'],
+            [102, 17, '5000000.00', '2026-07-15', 1, 2, 'Mutasi dana kas ke rekening BRI.'],
+        ];
+
+        foreach ($operationalTransactions as [
+            $id,
+            $category,
+            $amount,
+            $date,
+            $from,
+            $to,
+            $description
+        ]) {
+            $this->writeFinancialTransaction(
+                $id,
+                $category,
+                $amount,
+                $date,
+                $from,
+                $to,
+                null,
+                null,
+                $description,
+                $users['bendahara']
+            );
+        }
     }
 
     private function buildLoanPlan(array $users): array
@@ -862,139 +1325,6 @@ class KoperasiDemoSeeder extends Seeder
         return compact('categories', 'products', 'purchaseOrders', 'purchaseDetailRows', 'sales', 'saleDetailRows', 'stocks');
     }
 
-    private function seedFinancialTransactions(array $users, array $savingsTransactions, array $loanPlan, array $businessPlan): void
-    {
-        foreach ($savingsTransactions as $row) {
-            $financeId = (int) $row['id_transaksi_keuangan'];
-            $this->writeFinancialTransaction(
-                $financeId,
-                (int) $row['_finance_category'],
-                $row['nominal'],
-                $row['tanggal_pembayaran'],
-                null,
-                $financeId % 3 === 0 ? 2 : 1,
-                'transaksi_simpanan',
-                (int) $row['id_transaksi_simpanan'],
-                $row['catatan'],
-                $users['bendahara'],
-                $row['metode_pembayaran']
-            );
-        }
-
-        foreach ($loanPlan['disbursements'] as $row) {
-            $this->writeFinancialTransaction(
-                (int) $row['id_transaksi_keuangan'],
-                4,
-                $row['nominal'],
-                $row['tanggal_pencairan'],
-                2,
-                null,
-                'pencairan_pinjaman',
-                (int) $row['id_pencairan'],
-                'Pencairan pinjaman ' . $row['id_pinjaman'],
-                $users['bendahara'],
-                $row['metode_pembayaran']
-            );
-        }
-
-        foreach ($loanPlan['payments'] as $payment) {
-            if ($payment['id_transaksi_keuangan'] === null) {
-                continue;
-            }
-            $this->writeFinancialTransaction(
-                (int) $payment['id_transaksi_keuangan'],
-                5,
-                $payment['nominal'],
-                $payment['tanggal_pembayaran'],
-                null,
-                1,
-                'pembayaran_pinjaman',
-                (int) $payment['id_pembayaran_pinjaman'],
-                'Penerimaan pembayaran pinjaman ' . $payment['nomor_kwitansi'],
-                $users['bendahara'],
-                $payment['metode_pembayaran']
-            );
-        }
-
-        foreach ($businessPlan['purchaseOrders'] as $purchaseId => $row) {
-            $this->writeFinancialTransaction(
-                (int) $row['id_transaksi_keuangan'],
-                9,
-                $row['total_pembelian'],
-                $row['tanggal_pembelian'],
-                1,
-                null,
-                'pembelian_barang',
-                (int) $purchaseId,
-                'Pembelian persediaan ' . $row['nomor_pembelian'],
-                $users['bendahara'],
-                'transfer'
-            );
-        }
-
-        foreach ($businessPlan['sales'] as $saleId => $row) {
-            $this->writeFinancialTransaction(
-                (int) $row['id_transaksi_keuangan'],
-                8,
-                $row['total_penjualan'],
-                $row['tanggal_penjualan'],
-                null,
-                $saleId % 3 === 0 ? 2 : 1,
-                'penjualan_barang',
-                (int) $saleId,
-                'Penerimaan penjualan ' . $row['nomor_penjualan'],
-                $users['bendahara'],
-                ($saleId % 2 === 0 ? 'QRIS' : 'tunai')
-            );
-        }
-
-        $shuPayments = [
-            [91, 1500000.00, '2026-08-10', 1],
-            [92, 1250000.00, '2026-08-12', 2],
-            [93, 2000000.00, '2026-08-15', 3],
-            [94, 1750000.00, '2026-08-18', 4],
-            [95, 800000.00, '2026-08-20', 5],
-        ];
-        foreach ($shuPayments as [$financeId, $amount, $date, $payoutId]) {
-            $this->writeFinancialTransaction(
-                $financeId,
-                13,
-                number_format($amount, 2, '.', ''),
-                $date,
-                2,
-                null,
-                'pembayaran_shu',
-                $payoutId,
-                'Pembayaran sebagian SHU penerima ' . $payoutId,
-                $users['bendahara'],
-                $payoutId % 2 === 0 ? 'transfer' : 'tunai'
-            );
-        }
-
-        $operationalTransactions = [
-            [96, 10, '950000.00', '2026-06-03', 1, null, 'Pembelian alat tulis kantor.'],
-            [97, 11, '600000.00', '2026-06-17', 1, null, 'Transportasi kunjungan anggota.'],
-            [98, 12, '175000.00', '2026-07-01', null, 2, 'Pendapatan bunga rekening bank.'],
-            [99, 14, '75000.00', '2026-07-02', 2, null, 'Administrasi rekening bulanan.'],
-            [100, 16, '2500000.00', '2026-07-05', 1, null, 'Pembayaran sewa kantor koperasi.'],
-            [101, 15, '1300000.00', '2026-07-10', 2, null, 'Pembayaran pajak masa.'],
-            [102, 17, '5000000.00', '2026-07-15', 1, 2, 'Mutasi dana kas ke rekening BRI.'],
-        ];
-        foreach ($operationalTransactions as [$id, $category, $amount, $date, $from, $to, $description]) {
-            $this->writeFinancialTransaction(
-                $id,
-                $category,
-                $amount,
-                $date,
-                $from,
-                $to,
-                null,
-                null,
-                $description,
-                $users['bendahara']
-            );
-        }
-    }
 
     private function writeFinancialTransaction(
         int $id,

@@ -6,10 +6,25 @@ import type {
 } from "../../types/cooperative-modules";
 import { apiRequest } from "./client";
 
-export type CreateAnggotaDto = Omit<
-  Anggota,
-  "id" | "memberNumber" | "status" | "registrationDate" | "simpananPokokPaid"
->;
+export interface CreateAnggotaDto {
+  nomor_anggota: string;
+  nama_lengkap: string;
+  nik: string;
+  foto_ktp?: string | null;
+  tempat_lahir: string;
+  tanggal_lahir: string;
+  jenis_kelamin: string;
+  alamat: string;
+  nomor_telepon: string;
+  email?: string | null;
+  pekerjaan?: string | null;
+  nama_perusahaan?: string | null;
+  jabatan?: string | null;
+  alamat_pekerjaan?: string | null;
+  nama: string;
+  email_pengguna: string;
+  password: string;
+}
 
 export interface UpdateAnggotaDto {
   memberId: string;
@@ -51,6 +66,42 @@ export interface AnggotaListQuery {
   limit?: number;
 }
 
+export interface AkunAnggotaDto {
+  nama: string;
+  email: string;
+  password: string;
+}
+
+export interface TambahAnggotaLamaDto {
+  id_pengguna?: number | null;
+  nomor_anggota: string;
+  nama_lengkap: string;
+  nik: string;
+  foto_ktp?: string | null;
+  tempat_lahir: string;
+  tanggal_lahir: string;
+  jenis_kelamin: string;
+  alamat: string;
+  nomor_telepon: string;
+  email?: string | null;
+  pekerjaan?: string | null;
+  nama_perusahaan?: string | null;
+  jabatan?: string | null;
+  alamat_pekerjaan?: string | null;
+  status_keanggotaan?: string;
+  diaktifkan_pada?: string | null;
+  akun?: AkunAnggotaDto | null;
+  simpanan: {
+    id_jenis_simpanan: number;
+    nominal: number;
+    tanggal_pembayaran: string;
+    metode_pembayaran?: string | null;
+    periode?: string | null;
+    target_simpanan?: number | null;
+    catatan?: string | null;
+  }[];
+}
+
 function handleServiceError(error: unknown, fallback: string): never {
   if (error instanceof Error) {
     throw error;
@@ -68,9 +119,11 @@ export const anggotaApi = {
       if (query?.status) params.set("status", query.status);
       if (query?.page) params.set("page", String(query.page));
       if (query?.limit) params.set("limit", String(query.limit));
+
       const response = await apiRequest<ApiResponse<Anggota[]>>(
         `/anggota${params.toString() ? `?${params.toString()}` : ""}`,
       );
+
       const anggota = response.data?.data;
 
       if (anggota === undefined) {
@@ -88,6 +141,7 @@ export const anggotaApi = {
       const response = await apiRequest<{ data: Anggota }>(
         `/anggota/${encodeURIComponent(anggotaId)}`,
       );
+
       return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil detail anggota.");
@@ -96,13 +150,35 @@ export const anggotaApi = {
 
   create: async (data: CreateAnggotaDto): Promise<Anggota> => {
     try {
-      const response = await apiRequest<{ data: Anggota }>("/anggota", {
-        method: "POST",
-        body: data,
-      });
+      const response = await apiRequest<{ data: Anggota }>(
+        "/anggota/store",
+        {
+          method: "POST",
+          body: data,
+        },
+      );
+
       return response.data;
     } catch (error) {
-      handleServiceError(error, "Gagal menambahkan anggota.");
+      handleServiceError(error, "Gagal menambahkan anggota baru.");
+    }
+  },
+
+  tambahAnggotaLama: async (
+    data: TambahAnggotaLamaDto,
+  ): Promise<Anggota> => {
+    try {
+      const response = await apiRequest<{ data: Anggota }>(
+        "/anggota/tambahAnggotaLama",
+        {
+          method: "POST",
+          body: data,
+        },
+      );
+
+      return response.data;
+    } catch (error) {
+      handleServiceError(error, "Gagal menambahkan anggota lama.");
     }
   },
 
@@ -115,9 +191,13 @@ export const anggotaApi = {
         "/anggota/update",
         {
           method: "PATCH",
-          body: { ...data, id_anggota: anggotaId },
+          body: {
+            ...data,
+            id_anggota: anggotaId,
+          },
         },
       );
+
       return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memperbarui data anggota.");
@@ -130,12 +210,16 @@ export const anggotaApi = {
   ): Promise<Anggota> => {
     try {
       const response = await apiRequest<{ data: Anggota }>(
-        `/anggota/verifikasiAnggota`,
+        "/anggota/verifikasiAnggota",
         {
           method: "PATCH",
-          body: {id_anggota: anggotaId, notes},
+          body: {
+            id_anggota: anggotaId,
+            notes,
+          },
         },
       );
+
       return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memverifikasi anggota.");
@@ -154,6 +238,7 @@ export const anggotaApi = {
           body: payment,
         },
       );
+
       return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengaktifkan keanggotaan.");
@@ -165,6 +250,7 @@ export const anggotaApi = {
       const response = await apiRequest<{ data: AnggotaDocument[] }>(
         `/anggota/${encodeURIComponent(anggotaId)}/documents`,
       );
+
       return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil dokumen anggota.");
@@ -183,6 +269,7 @@ export const anggotaApi = {
           body: data,
         },
       );
+
       return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengunggah dokumen anggota.");
@@ -205,6 +292,7 @@ export const anggotaApi = {
           body: data,
         },
       );
+
       return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memverifikasi dokumen anggota.");
@@ -218,6 +306,7 @@ export const anggotaApi = {
       const response = await apiRequest<{
         data: KeanggotaanVerificationRecord[];
       }>(`/anggota/${encodeURIComponent(anggotaId)}/verifications`);
+
       return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil riwayat verifikasi anggota.");
@@ -228,9 +317,10 @@ export const anggotaApi = {
     anggotaId: string,
   ): Promise<AnggotaStatusHistory[]> => {
     try {
-      const response = await apiRequest<{ data: AnggotaStatusHistory[] }>(
-        `/anggota/${encodeURIComponent(anggotaId)}/status-history`,
-      );
+      const response = await apiRequest<{
+        data: AnggotaStatusHistory[];
+      }>(`/anggota/${encodeURIComponent(anggotaId)}/status-history`);
+
       return response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil riwayat status anggota.");

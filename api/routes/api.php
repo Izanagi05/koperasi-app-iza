@@ -97,6 +97,8 @@ Route::delete('pengaturan-sistem/{id_pengaturan}', [PengaturanSistemController::
 Route::get('anggota', [AnggotaController::class, 'index']);
 Route::post('anggota', [AnggotaController::class, 'store']);
 Route::get('anggota/{id_anggota}', [AnggotaController::class, 'show']);
+Route::post('anggota/store', [AnggotaController::class, 'store']);
+Route::post('anggota/tambahAnggotaLama', [AnggotaController::class, 'tambahAnggotaLama']);
 Route::put('anggota/update', [AnggotaController::class, 'update']);
 Route::patch('anggota/verifikasiAnggota', [AnggotaController::class, 'verifikasiOlehSekretarisBendahara']);
 Route::patch('anggota/update', [AnggotaController::class, 'update']);

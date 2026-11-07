@@ -1,4 +1,3 @@
-
 import {
   createAsyncThunk,
   createSlice,
@@ -20,6 +19,7 @@ import {
   type VerifyAnggotaDto,
   type ActivateAnggotaDto,
   type VerifyAnggotaDocumentDto,
+  type TambahAnggotaLamaDto,
 } from "../../services/api/anggotaApi";
 
 interface ThunkConfig {
@@ -39,7 +39,6 @@ export const fetchAnggota = createAsyncThunk<
   ThunkConfig
 >("anggota/fetchMembers", async (query, { rejectWithValue }) => {
   try {
-    
     return await anggotaApi.list(query || undefined);
   } catch (error) {
     return rejectWithValue(getErrorMessage(error));
@@ -60,6 +59,7 @@ export const fetchAnggotaDetail = createAsyncThunk<
 });
 
 // CREATE MEMBER
+// CREATE MEMBER
 export const createAnggota = createAsyncThunk<
   Anggota,
   CreateAnggotaDto,
@@ -72,31 +72,50 @@ export const createAnggota = createAsyncThunk<
   }
 });
 
+// CREATE LEGACY MEMBER
+export const tambahAnggotaLama = createAsyncThunk<
+  Anggota,
+  TambahAnggotaLamaDto,
+  ThunkConfig
+>("anggota/tambahAnggotaLama", async (data, { rejectWithValue }) => {
+  try {
+    return await anggotaApi.tambahAnggotaLama(data);
+  } catch (error) {
+    return rejectWithValue(getErrorMessage(error));
+  }
+});
+
 // UPDATE MEMBER
 export const updateAnggota = createAsyncThunk<
   Anggota,
   UpdateAnggotaDto,
   ThunkConfig
->("anggota/updateMember", async ({ memberId: anggotaId, data }, { rejectWithValue }) => {
-  try {
-    return await anggotaApi.update(anggotaId, data);
-  } catch (error) {
-    return rejectWithValue(getErrorMessage(error));
-  }
-});
+>(
+  "anggota/updateMember",
+  async ({ memberId: anggotaId, data }, { rejectWithValue }) => {
+    try {
+      return await anggotaApi.update(anggotaId, data);
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+);
 
 // VERIFY MEMBERSHIP
 export const verifyAnggota = createAsyncThunk<
   Anggota,
   VerifyAnggotaDto,
   ThunkConfig
->("anggota/verifyMember", async ({ memberId: anggotaId, notes }, { rejectWithValue }) => {
-  try {
-    return await anggotaApi.verify(anggotaId, notes);
-  } catch (error) {
-    return rejectWithValue(getErrorMessage(error));
-  }
-});
+>(
+  "anggota/verifyMember",
+  async ({ memberId: anggotaId, notes }, { rejectWithValue }) => {
+    try {
+      return await anggotaApi.verify(anggotaId, notes);
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+);
 
 // ACTIVATE MEMBER AFTER BASIC SAVINGS
 export const activateAnggotaAfterBasicSimpanan = createAsyncThunk<
@@ -180,13 +199,16 @@ export const fetchAnggotaStatusHistory = createAsyncThunk<
   AnggotaStatusHistory[],
   string,
   ThunkConfig
->("anggota/fetchMemberStatusHistory", async (anggotaId, { rejectWithValue }) => {
-  try {
-    return await anggotaApi.statusHistory(anggotaId);
-  } catch (error) {
-    return rejectWithValue(getErrorMessage(error));
-  }
-});
+>(
+  "anggota/fetchMemberStatusHistory",
+  async (anggotaId, { rejectWithValue }) => {
+    try {
+      return await anggotaApi.statusHistory(anggotaId);
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+);
 
 interface AnggotaState {
   allItems: Anggota[];
@@ -203,6 +225,7 @@ interface AnggotaState {
   loadingAll: boolean;
   loadingDetail: boolean;
   loadingCreate: boolean;
+  loadingCreateLegacy: boolean;
   loadingUpdate: boolean;
   loadingVerify: boolean;
   loadingActivation: boolean;
@@ -230,6 +253,7 @@ const initialState: AnggotaState = {
   loadingAll: false,
   loadingDetail: false,
   loadingCreate: false,
+  loadingCreateLegacy: false,
   loadingUpdate: false,
   loadingVerify: false,
   loadingActivation: false,
@@ -245,6 +269,7 @@ const initialState: AnggotaState = {
 const anggotaSlice = createSlice({
   name: "anggota",
   initialState,
+
   reducers: {
     setMember: (state, action: PayloadAction<Anggota | null>) => {
       state.currentMemberEdit = action.payload;
@@ -284,20 +309,14 @@ const anggotaSlice = createSlice({
       }
     },
 
-    removeMemberLocal: (
-      state,
-      action: PayloadAction<string | number>,
-    ) => {
+    removeMemberLocal: (state, action: PayloadAction<string | number>) => {
       const deletedId = String(action.payload);
 
       state.allItems = state.allItems.filter(
         (anggota) => String(anggota.id) !== deletedId,
       );
 
-      if (
-        state.detailMember &&
-        String(state.detailMember.id) === deletedId
-      ) {
+      if (state.detailMember && String(state.detailMember.id) === deletedId) {
         state.detailMember = null;
       }
 
@@ -335,7 +354,9 @@ const anggotaSlice = createSlice({
       .addCase(fetchAnggota.rejected, (state, action) => {
         state.loadingAll = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal mengambil data anggota.";
+          action.payload ??
+          action.error.message ??
+          "Gagal mengambil data anggota.";
       })
 
       // FETCH MEMBER DETAIL
@@ -351,9 +372,12 @@ const anggotaSlice = createSlice({
       .addCase(fetchAnggotaDetail.rejected, (state, action) => {
         state.loadingDetail = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal mengambil detail anggota.";
+          action.payload ??
+          action.error.message ??
+          "Gagal mengambil detail anggota.";
       })
 
+      // CREATE MEMBER
       // CREATE MEMBER
       .addCase(createAnggota.pending, (state) => {
         state.loadingCreate = true;
@@ -361,14 +385,56 @@ const anggotaSlice = createSlice({
       })
       .addCase(createAnggota.fulfilled, (state, action) => {
         state.loadingCreate = false;
-        state.allItems.unshift(action.payload);
+
+        const index = state.allItems.findIndex(
+          (anggota) => String(anggota.id) === String(action.payload.id),
+        );
+
+        if (index === -1) {
+          state.allItems.unshift(action.payload);
+        } else {
+          state.allItems[index] = action.payload;
+        }
+
         state.detailMember = action.payload;
+        state.currentMemberEdit = action.payload;
         state.editedMember = null;
       })
       .addCase(createAnggota.rejected, (state, action) => {
         state.loadingCreate = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal menambahkan anggota.";
+          action.payload ??
+          action.error.message ??
+          "Gagal menambahkan anggota.";
+      })
+      // CREATE LEGACY MEMBER
+      .addCase(tambahAnggotaLama.pending, (state) => {
+        state.loadingCreateLegacy = true;
+        state.error = null;
+      })
+      .addCase(tambahAnggotaLama.fulfilled, (state, action) => {
+        state.loadingCreateLegacy = false;
+
+        const index = state.allItems.findIndex(
+          (anggota) => String(anggota.id) === String(action.payload.id),
+        );
+
+        if (index === -1) {
+          state.allItems.unshift(action.payload);
+        } else {
+          state.allItems[index] = action.payload;
+        }
+
+        state.detailMember = action.payload;
+        state.currentMemberEdit = action.payload;
+        state.editedMember = null;
+      })
+      .addCase(tambahAnggotaLama.rejected, (state, action) => {
+        state.loadingCreateLegacy = false;
+        state.error =
+          action.payload ??
+          action.error.message ??
+          "Gagal menambahkan anggota lama.";
       })
 
       // UPDATE MEMBER
@@ -400,7 +466,9 @@ const anggotaSlice = createSlice({
       .addCase(updateAnggota.rejected, (state, action) => {
         state.loadingUpdate = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal memperbarui data anggota.";
+          action.payload ??
+          action.error.message ??
+          "Gagal memperbarui data anggota.";
       })
 
       // VERIFY MEMBERSHIP
@@ -429,7 +497,9 @@ const anggotaSlice = createSlice({
       .addCase(verifyAnggota.rejected, (state, action) => {
         state.loadingVerify = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal memverifikasi anggota.";
+          action.payload ??
+          action.error.message ??
+          "Gagal memverifikasi anggota.";
       })
 
       // ACTIVATE MEMBER
@@ -458,7 +528,9 @@ const anggotaSlice = createSlice({
       .addCase(activateAnggotaAfterBasicSimpanan.rejected, (state, action) => {
         state.loadingActivation = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal mengaktifkan anggota.";
+          action.payload ??
+          action.error.message ??
+          "Gagal mengaktifkan anggota.";
       })
 
       // FETCH MEMBER DOCUMENTS
@@ -474,7 +546,9 @@ const anggotaSlice = createSlice({
       .addCase(fetchAnggotaDocuments.rejected, (state, action) => {
         state.loadingDocuments = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal mengambil dokumen anggota.";
+          action.payload ??
+          action.error.message ??
+          "Gagal mengambil dokumen anggota.";
       })
 
       // UPLOAD MEMBER DOCUMENT
@@ -485,14 +559,21 @@ const anggotaSlice = createSlice({
       .addCase(uploadAnggotaDocument.fulfilled, (state, action) => {
         state.loadingUploadDocument = false;
         state.documents.unshift(action.payload);
+
         const anggotaId = action.meta.arg.memberId;
         const anggotaDocuments = state.documentsByMemberId[anggotaId] ?? [];
-        state.documentsByMemberId[anggotaId] = [action.payload, ...anggotaDocuments];
+
+        state.documentsByMemberId[anggotaId] = [
+          action.payload,
+          ...anggotaDocuments,
+        ];
       })
       .addCase(uploadAnggotaDocument.rejected, (state, action) => {
         state.loadingUploadDocument = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal mengunggah dokumen anggota.";
+          action.payload ??
+          action.error.message ??
+          "Gagal mengunggah dokumen anggota.";
       })
 
       // VERIFY MEMBER DOCUMENT
@@ -511,11 +592,14 @@ const anggotaSlice = createSlice({
         if (index !== -1) {
           state.documents[index] = action.payload;
         }
+
         const anggotaId = action.meta.arg.memberId;
         const anggotaDocuments = state.documentsByMemberId[anggotaId] ?? [];
+
         const anggotaDocumentIndex = anggotaDocuments.findIndex(
           (document) => String(document.id) === String(documentId),
         );
+
         if (anggotaDocumentIndex !== -1) {
           anggotaDocuments[anggotaDocumentIndex] = action.payload;
         }
@@ -523,7 +607,9 @@ const anggotaSlice = createSlice({
       .addCase(verifyAnggotaDocument.rejected, (state, action) => {
         state.loadingVerifyDocument = false;
         state.error =
-          action.payload ?? action.error.message ?? "Gagal memverifikasi dokumen anggota.";
+          action.payload ??
+          action.error.message ??
+          "Gagal memverifikasi dokumen anggota.";
       })
 
       // FETCH VERIFICATION HISTORY
@@ -531,17 +617,23 @@ const anggotaSlice = createSlice({
         state.loadingVerificationHistory = true;
         state.error = null;
       })
-      .addCase(fetchKeanggotaanVerificationHistory.fulfilled, (state, action) => {
-        state.loadingVerificationHistory = false;
-        state.verificationHistory = action.payload;
-      })
-      .addCase(fetchKeanggotaanVerificationHistory.rejected, (state, action) => {
-        state.loadingVerificationHistory = false;
-        state.error =
-          action.payload ??
-          action.error.message ??
-          "Gagal mengambil riwayat verifikasi anggota.";
-      })
+      .addCase(
+        fetchKeanggotaanVerificationHistory.fulfilled,
+        (state, action) => {
+          state.loadingVerificationHistory = false;
+          state.verificationHistory = action.payload;
+        },
+      )
+      .addCase(
+        fetchKeanggotaanVerificationHistory.rejected,
+        (state, action) => {
+          state.loadingVerificationHistory = false;
+          state.error =
+            action.payload ??
+            action.error.message ??
+            "Gagal mengambil riwayat verifikasi anggota.";
+        },
+      )
 
       // FETCH STATUS HISTORY
       .addCase(fetchAnggotaStatusHistory.pending, (state) => {

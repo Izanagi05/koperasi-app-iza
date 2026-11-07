@@ -47,8 +47,8 @@ export default function LoginPage(): React.JSX.Element {
     identifier: string
     password: string
   }>({
-    identifier: '',
-    password: '',
+    identifier: 'ketua@koperasi.test',
+    password: 'Password123!',
   })
 
   const [error, setError] = useState<string>('')
@@ -204,7 +204,7 @@ export default function LoginPage(): React.JSX.Element {
                     id="login-identifier"
                     name="identifier"
                     type="text"
-                    autoComplete="username"
+                    autoComplete="username" 
                     value={form.identifier}
                     onChange={(
                       event: React.ChangeEvent<HTMLInputElement>

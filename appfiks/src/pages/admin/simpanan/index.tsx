@@ -22,55 +22,9 @@ import { useNotice } from "@/hooks/useNotice";
 
 import {
   SimpananMutationTable,
-  type SavingsMutationRow,
+  type SavingsMutationApiItem,
   type SavingsTypeOption,
 } from "@/components/savings/SimpananMutationTable";
-
-/**
- * Struktur transaksi simpanan dari backend.
- */
-interface BackendSavingsTransaction {
-  id_transaksi_simpanan: number;
-  id_simpanan: number;
-  id_anggota: number;
-  nominal: string | number;
-  tanggal_pembayaran: string;
-  metode_pembayaran: string;
-  periode: string | null;
-  status: string;
-  id_transaksi_keuangan: number | null;
-  dicatat_oleh: number | null;
-  catatan: string | null;
-}
-
-/**
- * Struktur rekening simpanan dari backend.
- */
-interface BackendSavingsAccount {
-  id_simpanan: number;
-  id_anggota: number;
-  id_jenis_simpanan: number;
-  nomor_rekening_simpanan: string;
-  target_simpanan: string | number | null;
-  tanggal_dibuka: string;
-  status: string;
-
-  anggota?: {
-    id_anggota: number;
-    nomor_anggota: string;
-    nama_lengkap: string;
-    status_keanggotaan?: string;
-  };
-
-  jenis_simpanan?: {
-    id_jenis_simpanan: number;
-    kode: string;
-    nama: string;
-    nominal_standar: string | number;
-  };
-
-  transaksi?: BackendSavingsTransaction[];
-}
 
 /**
  * Representasi anggota untuk pilihan pada modal.
@@ -125,12 +79,15 @@ function extractArray(value: unknown): unknown[] {
 }
 
 /**
- * Normalisasi rekening simpanan.
+ * Normalisasi transaksi simpanan dari Redux.
+ *
+ * Data utama berasal dari transaksi_simpanan,
+ * dengan relasi simpanan.jenis_simpanan dan anggota.
  */
-function extractSavingsAccounts(
+function extractSavingsTransactions(
   value: unknown,
-): BackendSavingsAccount[] {
-  return extractArray(value) as BackendSavingsAccount[];
+): SavingsMutationApiItem[] {
+  return extractArray(value) as SavingsMutationApiItem[];
 }
 
 /**
@@ -183,14 +140,35 @@ function extractSavingsTypes(
         id: String(id),
         code: String(code ?? "").toUpperCase(),
         name: String(name ?? "Jenis Simpanan"),
-        standardAmount:
-          Number(standardAmount) || 0,
+        standardAmount: Number(standardAmount) || 0,
       };
     })
     .filter(
       (item): item is SavingsTypeOption =>
         item !== null,
     );
+}
+
+/**
+ * Mengambil ID jenis simpanan dari transaksi.
+ */
+function getSavingsTypeId(
+  transaction: SavingsMutationApiItem,
+): string {
+  return String(
+    transaction.simpanan?.jenis_simpanan?.id_jenis_simpanan ??
+      transaction.simpanan?.id_jenis_simpanan ??
+      "",
+  );
+}
+
+/**
+ * Memastikan transaksi sudah diterima.
+ */
+function isVerifiedTransaction(status: string): boolean {
+  return ["diterima", "terverifikasi"].includes(
+    status?.toLowerCase(),
+  );
 }
 
 /**
@@ -218,7 +196,7 @@ export default function AdminSimpananIndexPage() {
   );
 
   /**
-   * Data rekening simpanan beserta transaksinya.
+   * Data transaksi simpanan.
    */
   const simpananRaw = useAppSelector(
     (state) => state.simpanan.allItems,
@@ -262,8 +240,8 @@ export default function AdminSimpananIndexPage() {
    */
   const anggota = extractMembers(anggotaRaw);
 
-  const simpanan =
-    extractSavingsAccounts(simpananRaw);
+  const mutasiSimpanan =
+    extractSavingsTransactions(simpananRaw);
 
   const savingsTypes =
     extractSavingsTypes(savingsTypesRaw);
@@ -304,101 +282,14 @@ export default function AdminSimpananIndexPage() {
     );
 
   /**
-   * Flatten rekening simpanan menjadi transaksi.
+   * Hanya transaksi yang sudah diterima
+   * yang dihitung sebagai simpanan terkumpul.
    *
-   * Satu rekening simpanan dapat mempunyai
-   * banyak transaksi.
-   *
-   * Setiap transaksi menjadi satu baris mutasi.
-   */
-  const mutasiSimpanan: SavingsMutationRow[] =
-    simpanan.flatMap((account) => {
-      const transactions =
-        account.transaksi ?? [];
-
-      const masterType = savingsTypes.find(
-        (type) =>
-          type.id ===
-          String(account.id_jenis_simpanan),
-      );
-
-      return transactions.map((transaction) => {
-        const accountType =
-          account.jenis_simpanan;
-
-        const typeId = String(
-          account.id_jenis_simpanan ??
-            accountType?.id_jenis_simpanan ??
-            "",
-        );
-
-        const typeCode =
-          masterType?.code ??
-          accountType?.kode?.toUpperCase() ??
-          "LAINNYA";
-
-        const typeName =
-          masterType?.name ??
-          accountType?.nama ??
-          "Jenis Simpanan Tidak Diketahui";
-
-        return {
-          id: transaction.id_transaksi_simpanan,
-
-          savingsAccountId: account.id_simpanan,
-
-          memberId:
-            account.anggota?.id_anggota ??
-            account.id_anggota,
-
-          memberName:
-            account.anggota?.nama_lengkap ??
-            `Anggota #${account.id_anggota}`,
-
-          memberNumber:
-            account.anggota?.nomor_anggota ??
-            "-",
-
-          savingsAccountNumber:
-            account.nomor_rekening_simpanan ??
-            "-",
-
-          typeId,
-          typeCode,
-          typeName,
-
-          amount:
-            Number(transaction.nominal) || 0,
-
-          transactionDate:
-            transaction.tanggal_pembayaran ?? "",
-
-          period:
-            transaction.periode ?? "",
-
-          paymentMethod:
-            transaction.metode_pembayaran ?? "",
-
-          status:
-            transaction.status ?? "",
-
-          recordedBy:
-            transaction.dicatat_oleh ?? null,
-
-          notes:
-            transaction.catatan ?? "",
-        };
-      });
-    });
-
-  /**
-   * Hanya transaksi terverifikasi yang dihitung
-   * sebagai simpanan yang sudah diterima.
+   * Transaksi menunggu dan ditolak tidak dihitung.
    */
   const verifiedMutasi = mutasiSimpanan.filter(
     (transaction) =>
-      transaction.status.toLowerCase() ===
-      "terverifikasi",
+      isVerifiedTransaction(transaction.status),
   );
 
   /**
@@ -406,7 +297,7 @@ export default function AdminSimpananIndexPage() {
    */
   const totalSimpanan = verifiedMutasi.reduce(
     (sum, transaction) =>
-      sum + transaction.amount,
+      sum + (Number(transaction.nominal) || 0),
     0,
   );
 
@@ -414,19 +305,17 @@ export default function AdminSimpananIndexPage() {
    * Ringkasan nominal setiap jenis simpanan.
    *
    * Semua kategori berasal dari MasterState.
-   * Tidak ada kategori POKOK/WAJIB yang di-hardcode
-   * untuk ringkasan ini.
    */
   const savingsTypeSummaries = savingsTypes.map(
     (type) => {
       const transactions = verifiedMutasi.filter(
         (transaction) =>
-          transaction.typeId === type.id,
+          getSavingsTypeId(transaction) === type.id,
       );
 
       const totalAmount = transactions.reduce(
         (sum, transaction) =>
-          sum + transaction.amount,
+          sum + (Number(transaction.nominal) || 0),
         0,
       );
 
@@ -440,12 +329,6 @@ export default function AdminSimpananIndexPage() {
 
   /**
    * Nominal Simpanan Wajib untuk modal pencatatan.
-   *
-   * Mengambil nominal standar dari MasterState.
-   * Tetap menggunakan COOPERATIVE_RULES sebagai fallback.
-   *
-   * Modal yang tersedia saat ini memang khusus
-   * untuk pencatatan Simpanan Wajib.
    */
   const monthlySavingsAmount =
     savingsTypes.find(
@@ -487,7 +370,6 @@ export default function AdminSimpananIndexPage() {
       ).unwrap();
 
       void dispatch(fetchCashTransaksi());
-
       void dispatch(fetchKeuanganOverview());
 
       setIsDepositModalOpen(false);
@@ -549,22 +431,20 @@ export default function AdminSimpananIndexPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-        {/* Total seluruh simpanan */}
         <StatCard
           label="Total Simpanan Terkumpul"
           value={`Rp${formatCurrency(totalSimpanan)}`}
-          subValue="Akumulasi seluruh transaksi terverifikasi"
+          subValue="Akumulasi seluruh transaksi diterima"
           variant="highlight"
           icon={<IconSimpanan size={22} />}
         />
 
-        {/* Ringkasan setiap jenis simpanan dari master */}
         {savingsTypeSummaries.map((type) => (
           <StatCard
             key={type.id}
             label={`Total ${type.name}`}
             value={`Rp${formatCurrency(type.totalAmount)}`}
-            subValue={`${type.transactionCount} transaksi terverifikasi`}
+            subValue={`${type.transactionCount} transaksi diterima`}
             icon={<IconSimpanan size={22} />}
           />
         ))}
@@ -680,7 +560,7 @@ export default function AdminSimpananIndexPage() {
             </div>
 
             <div className="border-t border-[#DCE3DE] pt-1.5 flex justify-between font-bold text-sm text-[#17211C]">
-              <span>Total Setoran Diterima:</span>
+              <span>Total Setoran:</span>
 
               <span className="text-[#0B6B4F] tabular-nums">
                 Rp

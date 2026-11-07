@@ -1,3 +1,4 @@
+
 import { useId, useState, type ReactNode } from "react";
 
 /**
@@ -65,9 +66,23 @@ export interface BaseTableProps<T> {
 
   /**
    * Menentukan filter awal.
-   * Contoh: "pending", "active", atau "ALL".
    */
   defaultFilterValue?: string;
+
+  /**
+   * Mengatur layout toolbar.
+   */
+  toolbarLayout?: "default" | "inline";
+
+  /**
+   * Menampilkan jumlah data pada filter.
+   */
+  showFilterCount?: boolean;
+
+  /**
+   * Menampilkan jumlah data pada judul.
+   */
+  showTotalCount?: boolean;
 
   actions?: BaseTableAction<T>[];
   actionHeader?: string;
@@ -146,6 +161,10 @@ export function BaseTable<T>({
   filters,
   getFilterValue,
   defaultFilterValue,
+
+  toolbarLayout = "default",
+  showFilterCount = true,
+  showTotalCount = true,
 
   actions,
   actionHeader = "Aksi",
@@ -331,75 +350,165 @@ export function BaseTable<T>({
     <div
       className={`bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-4 ${className}`}
     >
-      {/* Header */}
-      {(title || description || headerAction) && (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      {/* Header dan Toolbar Inline */}
+      {toolbarLayout === "inline" ? (
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-[#F0F3EF] pb-4">
+          {/* Judul */}
           <div>
             {title && (
               <h2 className="text-base font-bold text-[#17211C]">
-                {title} ({totalItems})
+                {title}
+                {showTotalCount && ` (${totalItems})`}
               </h2>
             )}
 
             {description && (
-              <p className="text-xs text-[#7A857F] mt-1">
+              <p className="text-xs text-[#526158]">
                 {description}
               </p>
             )}
           </div>
 
-          {headerAction}
-        </div>
-      )}
+          {/* Search dan Filter */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            {/* Search */}
+            {searchableText && (
+              <div className="relative">
+                <svg
+                  className="absolute left-3 top-2.5 text-[#7A857F]"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                </svg>
 
-      {/* Toolbar */}
-      {(searchableText || filters?.length) && (
-        <div className="flex flex-col gap-3">
-          {/* Pencarian */}
-          {searchableText && (
-            <div className="flex justify-end">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(event) =>
-                  handleSearch(event.target.value)
-                }
-                placeholder={searchPlaceholder}
-                className="w-full sm:w-64 px-3 py-2 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#0B6B4F] focus:outline-none bg-[#F8FAF7]"
-              />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(event) =>
+                    handleSearch(event.target.value)
+                  }
+                  placeholder={searchPlaceholder}
+                  className="pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#075D20] focus:outline-none w-full sm:w-48"
+                />
+              </div>
+            )}
+
+            {/* Filter */}
+            {filters && filters.length > 0 && (
+              <div className="inline-flex items-center rounded-xl border border-[#DCE3DE] p-0.5 text-xs bg-[#F8FAF7] overflow-x-auto">
+                {filters.map((filter) => {
+                  const isActive =
+                    selectedFilter === filter.value;
+
+                  return (
+                    <button
+                      key={filter.value}
+                      type="button"
+                      onClick={() =>
+                        handleFilter(filter.value)
+                      }
+                      className={`px-3 py-1 rounded-lg cursor-pointer transition-all whitespace-nowrap ${
+                        isActive
+                          ? "bg-white font-semibold text-[#17211C] shadow-2xs"
+                          : "text-[#7A857F]"
+                      }`}
+                    >
+                      {filter.label}
+
+                      {showFilterCount &&
+                        filter.count !== undefined &&
+                        ` (${filter.count})`}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {headerAction}
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Header Default */}
+          {(title || description || headerAction) && (
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div>
+                {title && (
+                  <h2 className="text-base font-bold text-[#17211C]">
+                    {title}
+                    {showTotalCount && ` (${totalItems})`}
+                  </h2>
+                )}
+
+                {description && (
+                  <p className="text-xs text-[#7A857F] mt-1">
+                    {description}
+                  </p>
+                )}
+              </div>
+
+              {headerAction}
             </div>
           )}
 
-          {/* Filter */}
-          {filters && filters.length > 0 && (
-            <div className="flex items-center gap-1 bg-[#F8FAF7] p-1 rounded-xl border border-[#DCE3DE] text-xs overflow-x-auto w-full">
-              {filters.map((filter) => {
-                const isActive =
-                  selectedFilter === filter.value;
-
-                return (
-                  <button
-                    key={filter.value}
-                    type="button"
-                    onClick={() =>
-                      handleFilter(filter.value)
+          {/* Toolbar Default */}
+          {(searchableText || filters?.length) && (
+            <div className="flex flex-col gap-3">
+              {/* Pencarian */}
+              {searchableText && (
+                <div className="flex justify-end">
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(event) =>
+                      handleSearch(event.target.value)
                     }
-                    className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors whitespace-nowrap ${
-                      isActive
-                        ? "bg-white text-[#17211C] font-semibold shadow-xs"
-                        : "text-[#526158] hover:text-[#17211C]"
-                    }`}
-                  >
-                    {filter.label}
+                    placeholder={searchPlaceholder}
+                    className="w-full sm:w-64 px-3 py-2 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#0B6B4F] focus:outline-none bg-[#F8FAF7]"
+                  />
+                </div>
+              )}
 
-                    {filter.count !== undefined &&
-                      ` (${filter.count})`}
-                  </button>
-                );
-              })}
+              {/* Filter */}
+              {filters && filters.length > 0 && (
+                <div className="flex items-center gap-1 bg-[#F8FAF7] p-1 rounded-xl border border-[#DCE3DE] text-xs overflow-x-auto w-full">
+                  {filters.map((filter) => {
+                    const isActive =
+                      selectedFilter === filter.value;
+
+                    return (
+                      <button
+                        key={filter.value}
+                        type="button"
+                        onClick={() =>
+                          handleFilter(filter.value)
+                        }
+                        className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                          isActive
+                            ? "bg-white text-[#17211C] font-semibold shadow-xs"
+                            : "text-[#526158] hover:text-[#17211C]"
+                        }`}
+                      >
+                        {filter.label}
+
+                        {showFilterCount &&
+                          filter.count !== undefined &&
+                          ` (${filter.count})`}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
-        </div>
+        </>
       )}
 
       {/* Loading */}
