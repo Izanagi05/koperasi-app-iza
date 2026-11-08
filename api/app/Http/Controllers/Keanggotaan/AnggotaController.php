@@ -16,7 +16,7 @@ use Illuminate\Validation\Rule;
 use Throwable;
 
 class AnggotaController extends Controller
-{  
+{
 
 public function index(Request $request): JsonResponse
 {
@@ -33,25 +33,25 @@ public function index(Request $request): JsonResponse
                 $query->where('jenis_transaksi', 'setor')
                       ->where('status', 'diterima');
             }], 'nominal')
-            
+
             // 2. Dapatkan akumulasi nominal tarik yang sah
             ->withSum(['transaksiSimpanan as total_tarik' => function ($query) {
                 $query->where('jenis_transaksi', 'tarik')
                       ->where('status', 'diterima');
             }], 'nominal')
-            
+
             ->orderBy('id_anggota', 'desc')
-            ->paginate($perPage); 
-        $items->getCollection()->transform(function ($anggota) { 
+            ->paginate($perPage);
+        $items->getCollection()->transform(function ($anggota) {
             $setor = $anggota->total_setor ?? 0;
             $tarik = $anggota->total_tarik ?? 0;
-            $anggota->grand_total_simpanan = $setor - $tarik; 
+            $anggota->grand_total_simpanan = $setor - $tarik;
             unset($anggota->total_setor, $anggota->total_tarik);
             return $anggota;
         });
 
         return $this->success('Data anggota berhasil diambil.', $items);
-        
+
     } catch (ValidationException $e) {
         return $this->failure('Validasi gagal.', $e->errors(), 422);
     } catch (Throwable $e) {
@@ -77,7 +77,7 @@ public function verifikasiOlehSekretarisBendahara(Request $request): JsonRespons
         return $this->exceptionResponse('Gagal mengambil data anggota.', $e);
     }
 }
-   
+
 public function store(Request $request): JsonResponse
 {
     try {
@@ -356,7 +356,18 @@ public function tambahAnggotaLama(Request $request): JsonResponse
             $jumlahTransaksi = 0;
 
             // Gunakan ID admin yang sedang login.
-            $recorderId = auth()->id();
+             $user = auth('api')->user();
+
+            if (!$user instanceof User) {
+                return $this->failure(
+                    'Anda belum login atau sesi tidak valid.',
+                    null,
+                    401
+                );
+            }
+
+            $anggota = $user->anggota;
+            $recorderId = $anggota->id_anggota;
 
             // 6. Buat rekening dan transaksi simpanan.
             foreach ($simpananInputs as $input) {

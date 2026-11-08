@@ -14,8 +14,7 @@ return new class extends Migration
             $table->foreignId('id_penyetuju_satu')->nullable()->constrained('users', 'id')->cascadeOnUpdate()->nullOnDelete();
             $table->foreignId('id_penyetuju_dua')->nullable()->constrained('users', 'id')->cascadeOnUpdate()->nullOnDelete();
             $table->foreignId('id_jenis_pinjaman')->constrained('jenis_pinjaman', 'id_jenis_pinjaman')->cascadeOnUpdate();
-            $table->string('nomor_pengajuan')->unique();
-            $table->string('skema_pembayaran');
+            $table->string('nomor_pengajuan')->unique(); 
             $table->decimal('jumlah_pokok_pengajuan', 18, 2);
             $table->decimal('jumlah_pokok_disetujui', 18, 2)->nullable();
             $table->unsignedSmallInteger('tenor_bulan_diajukan');
@@ -43,6 +42,7 @@ return new class extends Migration
     'lunas',
     'macet'
 ])->default('diajukan');
+$table->enum('skema_pembayaran', ['tetap', 'bebas'])->default('bebas');
             $table->decimal('total_kewajiban', 18, 2)->default(0);
             $table->decimal('sisa_pinjaman', 18, 2)->default(0);
             $table->foreignId('diubah_oleh')->nullable()->constrained('users')->cascadeOnUpdate()->nullOnDelete();

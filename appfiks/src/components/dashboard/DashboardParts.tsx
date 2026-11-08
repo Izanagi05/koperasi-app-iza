@@ -22,11 +22,11 @@ export function TodoCard({ title = "Perlu Tindakan", items }: { title?: string; 
 }
 
 export function RecentLogAudit({ limit = 6 }: { limit?: number }) {
-  const logs = useAppSelector((s) => s.logAudit.records).slice(0, limit);
+  const logs = useAppSelector((s) => s.logAudit.records)?.slice(0, limit);
   return (
     <Card title="Aktivitas Terakhir">
-      {logs.length === 0 ? <p className="text-xs text-[#526158]">Belum ada aktivitas.</p> : (
-        <div className="space-y-2.5">{logs.map((l) => (<div key={l.id} className="text-xs"><div className="text-[#17211C] font-medium">{l.action} • {l.tableName ?? l.module}</div><div className="text-[#7A857F]">{l.userId ?? "Petugas tidak diketahui"} • {l.module} • {fmtDate(l.createdAt)}</div></div>))}</div>
+      {logs?.length === 0 ? <p className="text-xs text-[#526158]">Belum ada aktivitas.</p> : (
+        <div className="space-y-2.5">{logs?.map((l) => (<div key={l.id} className="text-xs"><div className="text-[#17211C] font-medium">{l.action} • {l.tableName ?? l.module}</div><div className="text-[#7A857F]">{l.userId ?? "Petugas tidak diketahui"} • {l.module} • {fmtDate(l.createdAt)}</div></div>))}</div>
       )}
     </Card>
   );

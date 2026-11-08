@@ -143,7 +143,7 @@ export interface InstallmentSchedule {
 }
 
 export interface Pinjaman {
-  id: string
+  id_pinjaman: string
   loanNumber: string // e.g. PJM-2026-001
   memberId: string
   memberName: string

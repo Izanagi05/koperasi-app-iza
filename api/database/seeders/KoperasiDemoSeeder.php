@@ -1388,7 +1388,7 @@ class KoperasiDemoSeeder extends Seeder
                 'id_anggota' => $loan['member'],
                 'id_jenis_pinjaman' => $loan['type'],
                 'nomor_pengajuan' => $loan['nomor'],
-                'skema_pembayaran' => $loan['skema'],
+                'skema_pembayaran' => 'bebas',
                 'jumlah_pokok_pengajuan' => $loan['apply'],
                 'jumlah_pokok_disetujui' => $loan['approved'],
                 'tenor_bulan_diajukan' => $loan['tenor'],

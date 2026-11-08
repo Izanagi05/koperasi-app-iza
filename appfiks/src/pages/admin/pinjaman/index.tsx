@@ -1,11 +1,22 @@
-import { useState } from "react";
+
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 import {
+  fetchAnggota,
+} from "@/store/slices/anggotaSlice";
+
+import {
   approvePinjamanApplication,
+  cancelPinjamanApplication,
+  createPinjamanDariPengurus,
   disbursePinjaman as disbursePinjamanThunk,
   extendPinjamanTerm,
+  fetchPinjaman,
+  fetchPinjamanProducts,
+  rejectPinjamanApplication,
   reviewPinjamanApplication,
 } from "@/store/slices/pinjamanSlice";
 
@@ -29,6 +40,22 @@ import {
 
 import { PinjamanDetailModal } from "@/components/loans/PinjamanDetailModal";
 
+import {
+  PinjamanInputModal,
+  type PinjamanFormState,
+  type PinjamanAnggotaOption,
+  type PinjamanJenisPinjamanOption,
+} from "@/components/loans/PinjamanInputModal";
+
+const initialForm: PinjamanFormState = {
+  id_anggota: "",
+  id_jenis_pinjaman: "",
+  skema_pembayaran: "tetap",
+  jumlah_pokok_pengajuan: "",
+  tenor_bulan_diajukan: "",
+  tujuan: "",
+};
+
 export default function AdminPinjamanIndexPage() {
   const dispatch = useAppDispatch();
 
@@ -36,16 +63,27 @@ export default function AdminPinjamanIndexPage() {
     (state) => state.autentikasi.currentUser,
   );
 
-  /**
-   * Data pinjaman dari Redux.
-   * Backend menggunakan struktur snake_case.
-   */
   const pinjamanRaw = useAppSelector(
     (state) => state.pinjaman.allItems,
   );
 
-  const pinjaman =
-    pinjamanRaw as unknown as PinjamanTableRow[];
+  const anggotaRaw = useAppSelector(
+    (state) => state.anggota.allItems,
+  );
+
+  const anggotaLoading = useAppSelector(
+    (state) => state.anggota.loadingAll,
+  );
+
+  const anggotaError = useAppSelector(
+    (state) => state.anggota.error,
+  );
+
+  const productsRaw = useAppSelector(
+    (state) => state.pinjaman.products,
+  );
+
+  const pinjaman = pinjamanRaw as unknown as PinjamanTableRow[];
 
   const pinjamanLoading = useAppSelector(
     (state) => state.pinjaman.loadingAll,
@@ -55,24 +93,243 @@ export default function AdminPinjamanIndexPage() {
     (state) => state.pinjaman.error,
   );
 
+  // Loading untuk aksi pinjaman selain pembuatan pengajuan.
   const processing = useAppSelector(
     (state) => state.pinjaman.loadingMutation,
   );
 
-  /**
-   * Modal menerima objek lengkap dari baris tabel.
-   */
+  // Loading khusus input pengajuan pinjaman.
+  const processingCreate = useAppSelector(
+    (state) => state.pinjaman.loadingCreate,
+  );
+
   const [selectedPinjaman, setSelectedPinjaman] =
     useState<PinjamanTableRow | null>(null);
 
-  const [isDetailOpen, setIsDetailOpen] =
-    useState(false);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [isInputOpen, setIsInputOpen] = useState(false);
+
+  const [form, setForm] =
+    useState<PinjamanFormState>(initialForm);
+
+  const [formError, setFormError] = useState("");
 
   const [notice, notify] = useNotice();
 
-  /**
-   * Workflow review.
-   */
+  const role = String(
+    currentPengguna?.role ?? "",
+  ).toLowerCase();
+
+  const isPetugas = [
+    "admin",
+    "ketua",
+    "bendahara",
+    "sekretaris",
+  ].includes(role);
+
+  const canCreate =
+    hasPermission(role, "loans.create") || isPetugas;
+
+  const canReview =
+    role === "admin" || role === "bendahara";
+
+  const canApprove =
+    role === "admin" || role === "ketua";
+
+  const canReject =
+    role === "admin" || role === "ketua";
+
+  const canCancel = isPetugas;
+
+  const canDisburse =
+    hasPermission(role, "loans.disburse") ||
+    ["admin", "ketua", "bendahara"].includes(role);
+
+  const canExtend =
+    hasPermission(role, "loans.extend") ||
+    ["admin", "ketua", "bendahara"].includes(role);
+
+  // Data anggota menggunakan kolom asli dari tabel anggota.
+  // Hanya anggota dengan status_keanggotaan "aktif" yang ditampilkan.
+  const anggotaOptions = useMemo<PinjamanAnggotaOption[]>(
+    () => {
+      if (!Array.isArray(anggotaRaw)) return [];
+
+      return (
+        anggotaRaw as unknown as PinjamanAnggotaOption[]
+      ).filter(
+        (anggota) =>
+          anggota.status_keanggotaan === "aktif",
+      );
+    },
+    [anggotaRaw],
+  );
+
+  const jenisPinjamanOptions =
+    useMemo<PinjamanJenisPinjamanOption[]>(
+      () =>
+        productsRaw
+          .map((product) => {
+            const item = product as unknown as Record<
+              string,
+              unknown
+            >;
+
+            return {
+              id: String(
+                item.id_jenis_pinjaman ?? item.id ?? "",
+              ),
+              nama: String(
+                item.nama ?? item.name ?? "",
+              ),
+              minimal: Number(
+                item.minimal_pinjaman ??
+                  item.minimumAmount ??
+                  item.minAmount ??
+                  0,
+              ),
+              maksimal: Number(
+                item.maksimal_pinjaman ??
+                  item.maximumAmount ??
+                  item.maxAmount ??
+                  0,
+              ),
+              biayaAdministrasi: Number(
+                item.biaya_administrasi ??
+                  item.administrationFee ??
+                  0,
+              ),
+              periodeBiaya: Number(
+                item.periode_biaya_bulan ??
+                  item.feePeriodMonths ??
+                  1,
+              ),
+              status: String(item.status ?? ""),
+            };
+          })
+          .filter(
+            (product) =>
+              product.id &&
+              product.nama &&
+              (!product.status ||
+                ["aktif", "active"].includes(
+                  product.status.toLowerCase(),
+                )),
+          ),
+      [productsRaw],
+    );
+
+  useEffect(() => {
+    void dispatch(fetchPinjaman());
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (!isInputOpen) return;
+
+    if (anggotaRaw.length === 0) {
+      void dispatch(
+        fetchAnggota({
+          per_page: 100,
+        } as Parameters<typeof fetchAnggota>[0]),
+      );
+    }
+
+    if (productsRaw.length === 0) {
+      void dispatch(fetchPinjamanProducts(true));
+    }
+  }, [
+    isInputOpen,
+    anggotaRaw.length,
+    productsRaw.length,
+    dispatch,
+  ]);
+
+  const updateForm = (
+    field: keyof PinjamanFormState,
+    value: string,
+  ) => {
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  };
+
+  const resetForm = () => {
+    setForm(initialForm);
+    setFormError("");
+    setIsInputOpen(false);
+  };
+
+  const handleCreatePinjaman = async (
+    event: FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    setFormError("");
+
+    if (!form.id_anggota) {
+      setFormError("Silakan pilih anggota terlebih dahulu.");
+      return;
+    }
+
+    if (!form.id_jenis_pinjaman) {
+      setFormError("Silakan pilih jenis pinjaman.");
+      return;
+    }
+
+    if (
+      !form.jumlah_pokok_pengajuan ||
+      Number(form.jumlah_pokok_pengajuan) <= 0
+    ) {
+      setFormError(
+        "Jumlah pokok pengajuan harus lebih dari nol.",
+      );
+      return;
+    }
+
+    if (
+      !form.tenor_bulan_diajukan ||
+      !Number.isInteger(Number(form.tenor_bulan_diajukan)) ||
+      Number(form.tenor_bulan_diajukan) < 1 ||
+      Number(form.tenor_bulan_diajukan) > 65535
+    ) {
+      setFormError(
+        "Tenor pengajuan harus antara 1–65535 bulan.",
+      );
+      return;
+    }
+
+    try {
+      await dispatch(
+        createPinjamanDariPengurus({
+          id_anggota: Number(form.id_anggota),
+          id_jenis_pinjaman: Number(
+            form.id_jenis_pinjaman,
+          ),
+          skema_pembayaran: form.skema_pembayaran,
+          jumlah_pokok_pengajuan: Number(
+            form.jumlah_pokok_pengajuan,
+          ),
+          tenor_bulan_diajukan: Number(
+            form.tenor_bulan_diajukan,
+          ),
+          tujuan: form.tujuan.trim() || null,
+        }),
+      ).unwrap();
+
+      resetForm();
+
+      notify("Pengajuan pinjaman berhasil ditambahkan.");
+    } catch (error: unknown) {
+      setFormError(
+        typeof error === "string"
+          ? error
+          : error instanceof Error
+            ? error.message
+            : "Gagal membuat pengajuan pinjaman.",
+      );
+    }
+  };
+
   const reviewPinjaman = (pinjamanId: string) =>
     dispatch(
       reviewPinjamanApplication({
@@ -80,24 +337,44 @@ export default function AdminPinjamanIndexPage() {
       }),
     ).unwrap();
 
-  /**
-   * Workflow persetujuan.
-   */
-  const approvePinjaman = (pinjamanId: string) =>
-    dispatch(
+  const approvePinjaman = (pinjamanId: string) => {
+    const loan = pinjaman.find(
+      (item) =>
+        String(item.id_pinjaman) === pinjamanId,
+    );
+
+    return dispatch(
       approvePinjamanApplication({
+        loanId: pinjamanId,
+        jumlah_pokok_disetujui: loan
+          ? Number(loan.jumlah_pokok_pengajuan)
+          : undefined,
+        tenor_bulan_disetujui: loan
+          ? Number(loan.tenor_bulan_diajukan)
+          : undefined,
+      }),
+    ).unwrap();
+  };
+
+  const rejectPinjaman = (pinjamanId: string) =>
+    dispatch(
+      rejectPinjamanApplication({
         loanId: pinjamanId,
       }),
     ).unwrap();
 
-  /**
-   * Workflow pencairan.
-   */
+  const cancelPinjaman = (pinjamanId: string) =>
+    dispatch(
+      cancelPinjamanApplication({
+        loanId: pinjamanId,
+      }),
+    ).unwrap();
+
   const disbursePinjaman = async (pinjamanId: string) => {
     const result = await dispatch(
       disbursePinjamanThunk({
         loanId: pinjamanId,
-        date: new Date().toISOString().slice(0, 10),
+        date: new Date().toLocaleDateString("en-CA"),
       }),
     ).unwrap();
 
@@ -107,9 +384,6 @@ export default function AdminPinjamanIndexPage() {
     return result;
   };
 
-  /**
-   * Workflow perpanjangan.
-   */
   const extendPinjaman = async (pinjamanId: string) => {
     const result = await dispatch(
       extendPinjamanTerm({
@@ -123,9 +397,6 @@ export default function AdminPinjamanIndexPage() {
     return result;
   };
 
-  /**
-   * Handler umum aksi pinjaman.
-   */
   const runPinjamanAction = async (
     action: (pinjamanId: string) => Promise<Pinjaman>,
     pinjamanId: string,
@@ -134,12 +405,9 @@ export default function AdminPinjamanIndexPage() {
     try {
       const result = await action(pinjamanId);
 
-      /**
-       * Perbarui objek modal menggunakan hasil mutasi.
-       * Tidak melakukan GET detail lagi.
-       */
       setSelectedPinjaman((current) =>
-        current && String(current.id_pinjaman) === pinjamanId
+        current &&
+        String(current.id_pinjaman) === pinjamanId
           ? {
               ...current,
               ...(result as unknown as Partial<PinjamanTableRow>),
@@ -160,30 +428,9 @@ export default function AdminPinjamanIndexPage() {
     }
   };
 
-  /**
-   * Permission.
-   */
-  const canReview =
-    hasPermission(currentPengguna.role, "loans.review") ||
-    currentPengguna.role === "ketua";
-
-  const canApprove =
-    hasPermission(currentPengguna.role, "loans.approve") ||
-    currentPengguna.role === "ketua";
-
-  const canDisburse =
-    hasPermission(currentPengguna.role, "loans.disburse") ||
-    currentPengguna.role === "ketua";
-
-  const canExtend =
-    hasPermission(currentPengguna.role, "loans.extend") ||
-    currentPengguna.role === "ketua";
-
-  /**
-   * Menerima seluruh objek pinjaman dari tabel.
-   * Tidak memanggil API detail berdasarkan ID.
-   */
-  const handleOpenDetail = (loan: PinjamanTableRow) => {
+  const handleOpenDetail = (
+    loan: PinjamanTableRow,
+  ) => {
     setSelectedPinjaman(loan);
     setIsDetailOpen(true);
   };
@@ -201,7 +448,6 @@ export default function AdminPinjamanIndexPage() {
     <div className="space-y-6">
       {notice}
 
-      {/* Error */}
       {pinjamanError && (
         <p
           role="alert"
@@ -211,21 +457,36 @@ export default function AdminPinjamanIndexPage() {
         </p>
       )}
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#DCE3DE] shadow-xs">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 bg-white p-6 sm:p-7 rounded-3xl border border-[#DCE3DE] shadow-xs">
         <div>
-          <h1 className="text-2xl font-bold text-[#17211C] tracking-tight">
-            Manajemen Pinjaman Koperasi
+          <h1 className="text-2xl font-black text-[#17211C] tracking-tight">
+            Manajemen Pinjaman
           </h1>
 
-          <p className="text-xs sm:text-sm text-[#526158] mt-0.5">
-            Persetujuan, pencairan dana, pemantauan jadwal
-            angsuran, dan perpanjangan periode tanpa denda.
+          <p className="text-xs sm:text-sm text-[#526158] mt-1">
+            Pengajuan pinjaman, persetujuan, pencairan dana,
+            pemantauan angsuran, dan perpanjangan periode.
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {canCreate && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setFormError("");
+                setIsInputOpen(true);
+              }}
+              className="flex items-center gap-1.5 border-[#075D20] text-[#075D20] hover:bg-[#F0F7F4] h-9 px-3.5 font-bold text-xs shadow-2xs"
+            >
+              <span className="text-base leading-none">+</span>
+              <span>Input Pinjaman</span>
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Aturan Kebijakan */}
       <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2.5">
         <IconShield
           size={18}
@@ -234,25 +495,26 @@ export default function AdminPinjamanIndexPage() {
 
         <span>
           <strong>Aturan Kebijakan Pinjaman:</strong>{" "}
-          Tidak ada denda atau bunga majemuk. Pinjaman
-          menggunakan siklus periode 3 bulanan dan biaya
-          administrasi sesuai ketentuan koperasi.
+          Tidak ada denda keterlambatan. Pinjaman menggunakan
+          skema pembayaran tetap atau bebas, dengan biaya
+          administrasi sesuai jenis dan periode pinjaman.
         </span>
       </div>
 
-      {/* Tabel Pinjaman */}
       <PinjamanTable
         data={pinjaman}
         loading={pinjamanLoading}
         canReview={canReview}
         canApprove={canApprove}
+        canReject={canReject}
+        canCancel={canCancel}
         canDisburse={canDisburse}
         canExtend={canExtend}
         onReview={(loan) =>
           void runPinjamanAction(
             reviewPinjaman,
             String(loan.id_pinjaman),
-            "Pengajuan pinjaman berhasil ditinjau.",
+            "Persetujuan pertama berhasil dicatat.",
           )
         }
         onApprove={(loan) =>
@@ -260,6 +522,20 @@ export default function AdminPinjamanIndexPage() {
             approvePinjaman,
             String(loan.id_pinjaman),
             "Pinjaman berhasil disetujui.",
+          )
+        }
+        onReject={(loan) =>
+          void runPinjamanAction(
+            rejectPinjaman,
+            String(loan.id_pinjaman),
+            "Pengajuan pinjaman berhasil ditolak.",
+          )
+        }
+        onCancel={(loan) =>
+          void runPinjamanAction(
+            cancelPinjaman,
+            String(loan.id_pinjaman),
+            "Pengajuan pinjaman berhasil dibatalkan.",
           )
         }
         onDisburse={(loan) =>
@@ -279,7 +555,6 @@ export default function AdminPinjamanIndexPage() {
         onDetail={handleOpenDetail}
       />
 
-      {/* Modal Detail */}
       <PinjamanDetailModal
         isOpen={isDetailOpen}
         pinjaman={selectedPinjaman}
@@ -293,7 +568,7 @@ export default function AdminPinjamanIndexPage() {
           void runPinjamanAction(
             reviewPinjaman,
             selectedPinjamanId,
-            "Pengajuan pinjaman berhasil ditinjau.",
+            "Persetujuan pertama berhasil dicatat.",
           )
         }
         onApprove={() =>
@@ -317,6 +592,21 @@ export default function AdminPinjamanIndexPage() {
             "Pinjaman berhasil diperpanjang.",
           )
         }
+      />
+
+      <PinjamanInputModal
+        isOpen={isInputOpen}
+        processing={processingCreate}
+        anggotaOptions={anggotaOptions}
+        anggotaLoading={anggotaLoading}
+        anggotaError={anggotaError ?? null}
+        jenisPinjamanOptions={jenisPinjamanOptions}
+        productsCount={productsRaw.length}
+        form={form}
+        formError={formError}
+        onChange={updateForm}
+        onSubmit={handleCreatePinjaman}
+        onClose={resetForm}
       />
     </div>
   );

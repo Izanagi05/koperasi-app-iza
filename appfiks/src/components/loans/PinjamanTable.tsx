@@ -1,4 +1,6 @@
+
 import { Badge } from "@/components/ui/Badge";
+
 import {
   IconPinjaman,
   IconSearch,
@@ -12,9 +14,6 @@ import {
   type BaseTableFilter,
 } from "@/components/ui/BaseTable";
 
-/**
- * Struktur data periode pinjaman.
- */
 export interface PinjamanPeriodRow {
   id_periode_pinjaman: number;
   id_pinjaman: number;
@@ -24,52 +23,53 @@ export interface PinjamanPeriodRow {
   saldo_awal: string | number;
   biaya_administrasi: string | number;
   status_biaya: string;
-  saldo_akhir: string | number;
+  saldo_akhir: string | number | null;
   status: string;
   angsuran?: PinjamanInstallmentRow[];
 }
 
-/**
- * Struktur angsuran.
- */
 export interface PinjamanInstallmentRow {
-  id_angsuran_pinjaman: number | string;
+  id_angsuran: number | string;
   nomor_angsuran?: number;
-  bulan_ke?: number;
   tanggal_jatuh_tempo?: string;
-  nominal_angsuran?: string | number;
   jumlah_pokok?: string | number;
-  nominal?: string | number;
+  jumlah_jasa?: string | number;
+  jumlah_biaya_administrasi?: string | number;
+  total_tagihan?: string | number;
+  jumlah_dibayar?: string | number;
+  sisa_tagihan?: string | number;
   status: string;
-  pembayaran?: PinjamanPaymentRow[];
 }
 
-/**
- * Struktur detail alokasi pembayaran.
- */
 export interface PinjamanPaymentAllocation {
-  id_detail_pembayaran_pinjaman?: number;
-  jenis_alokasi?: string;
+  id_detail_pembayaran?: number;
+  jenis_komponen?: string;
   nominal?: string | number;
-  keterangan?: string;
+  catatan?: string | null;
 }
 
-/**
- * Struktur pembayaran.
- */
 export interface PinjamanPaymentRow {
   id_pembayaran_pinjaman: number | string;
+  id_pinjaman?: number;
+  id_angsuran?: number | null;
+  nominal?: string | number;
   tanggal_pembayaran?: string;
-  nominal_diterima?: string | number;
   metode_pembayaran?: string;
+  nomor_kwitansi?: string;
   status?: string;
-  dicatat_oleh?: number | null;
+  dicatat_oleh?: number;
+  diverifikasi_oleh?: number | null;
+  diverifikasi_pada?: string | null;
   detail_pembayaran?: PinjamanPaymentAllocation[];
 }
 
-/**
- * Struktur pinjaman berdasarkan JSON backend.
- */
+export interface PinjamanAnggotaRow {
+  id_anggota: number;
+  nomor_anggota: string;
+  nama_lengkap: string;
+  status_keanggotaan: string;
+}
+
 export interface PinjamanTableRow {
   id_pinjaman: number | string;
   id_anggota: number;
@@ -79,7 +79,7 @@ export interface PinjamanTableRow {
   id_penyetuju_dua?: number | null;
 
   nomor_pengajuan: string;
-  skema_pembayaran: string;
+  skema_pembayaran: "tetap" | "bebas" | string;
 
   jumlah_pokok_pengajuan: string | number;
   jumlah_pokok_disetujui: string | number | null;
@@ -87,7 +87,7 @@ export interface PinjamanTableRow {
   tenor_bulan_diajukan: number;
   tenor_bulan_disetujui: number | null;
 
-  tujuan: string;
+  tujuan?: string | null;
   status: string;
 
   total_kewajiban: string | number;
@@ -104,49 +104,46 @@ export interface PinjamanTableRow {
   waktu_penyetujuan_satu?: string | null;
   waktu_penyetujuan_dua?: string | null;
 
-  anggota?: {
-    id_anggota: number;
-    nomor_anggota: string;
-    nama_lengkap: string;
-    status_keanggotaan: string;
-  };
+  created_at?: string;
+  updated_at?: string;
+
+  anggota?: PinjamanAnggotaRow;
 
   jenis_pinjaman?: {
     id_jenis_pinjaman: number;
     nama: string;
+    minimal_pinjaman?: string | number;
+    maksimal_pinjaman?: string | number;
+    biaya_administrasi?: string | number;
+    periode_biaya_bulan?: number;
   };
 
   periode?: PinjamanPeriodRow[];
   pembayaran?: PinjamanPaymentRow[];
 
-  /**
-   * Opsional jika backend menyediakan penanda kapitalisasi SP.
-   */
   is_kapitalisasi_sp?: boolean;
 }
 
-/**
- * Props tabel.
- */
 interface PinjamanTableProps {
   data: PinjamanTableRow[];
   loading?: boolean;
 
   canReview: boolean;
   canApprove: boolean;
+  canReject: boolean;
+  canCancel: boolean;
   canDisburse: boolean;
   canExtend: boolean;
 
   onReview: (pinjaman: PinjamanTableRow) => void;
   onApprove: (pinjaman: PinjamanTableRow) => void;
+  onReject: (pinjaman: PinjamanTableRow) => void;
+  onCancel: (pinjaman: PinjamanTableRow) => void;
   onDisburse: (pinjaman: PinjamanTableRow) => void;
   onExtend: (pinjaman: PinjamanTableRow) => void;
   onDetail: (pinjaman: PinjamanTableRow) => void;
 }
 
-/**
- * Normalisasi status backend.
- */
 function normalizeStatus(status: string) {
   return (status ?? "").trim().toLowerCase();
 }
@@ -154,21 +151,15 @@ function normalizeStatus(status: string) {
 function getPinjamanGroup(status: string) {
   const value = normalizeStatus(status);
 
-  if (
-    ["diajukan", "diproses", "disetujui", "submitted", "under_review", "approved"].includes(value)
-  ) {
+  if (["diajukan", "disetujui"].includes(value)) {
     return "pending";
   }
 
-  if (
-    ["dicairkan", "aktif", "diperpanjang", "active", "extended"].includes(value)
-  ) {
+  if (["aktif", "macet"].includes(value)) {
     return "active";
   }
 
-  if (
-    ["lunas", "ditolak", "paid_off", "rejected"].includes(value)
-  ) {
+  if (["lunas", "ditolak", "dibatalkan"].includes(value)) {
     return "completed";
   }
 
@@ -178,33 +169,25 @@ function getPinjamanGroup(status: string) {
 function getStatusLabel(status: string) {
   switch (normalizeStatus(status)) {
     case "diajukan":
-    case "submitted":
-      return "Menunggu Review";
-
-    case "diproses":
-    case "under_review":
-      return "Sedang Ditinjau";
+      return "Menunggu Persetujuan";
 
     case "disetujui":
-    case "approved":
-      return "Disetujui, Siap Cair";
-
-    case "dicairkan":
-    case "aktif":
-    case "active":
-      return "Pinjaman Aktif";
-
-    case "diperpanjang":
-    case "extended":
-      return "Periode Diperpanjang";
-
-    case "lunas":
-    case "paid_off":
-      return "Lunas";
+      return "Disetujui, Menunggu Pencairan";
 
     case "ditolak":
-    case "rejected":
       return "Ditolak";
+
+    case "dibatalkan":
+      return "Dibatalkan";
+
+    case "aktif":
+      return "Pinjaman Aktif";
+
+    case "macet":
+      return "Pinjaman Macet";
+
+    case "lunas":
+      return "Lunas";
 
     default:
       return status || "-";
@@ -216,31 +199,39 @@ function getStatusVariant(
 ): "success" | "warning" | "neutral" | "info" {
   const value = normalizeStatus(status);
 
-  if (["aktif", "active", "dicairkan"].includes(value)) {
+  if (["aktif", "lunas"].includes(value)) {
     return "success";
   }
 
-  if (["diperpanjang", "extended", "diproses", "under_review"].includes(value)) {
+  if (["macet", "diajukan"].includes(value)) {
     return "warning";
   }
 
-  if (["lunas", "paid_off", "ditolak", "rejected"].includes(value)) {
+  if (value === "disetujui") {
+    return "info";
+  }
+
+  if (["ditolak", "dibatalkan"].includes(value)) {
     return "neutral";
   }
 
   return "info";
 }
 
-function formatCurrency(value: string | number | null) {
+function formatCurrency(
+  value: string | number | null | undefined,
+) {
   return (Number(value) || 0).toLocaleString("id-ID");
 }
 
-function formatDate(value: string | null) {
+function formatDate(value: string | null | undefined) {
   if (!value) return "-";
 
   const date = new Date(value);
 
-  if (Number.isNaN(date.getTime())) return value;
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
 
   return date.toLocaleDateString("id-ID", {
     day: "2-digit",
@@ -248,26 +239,31 @@ function formatDate(value: string | null) {
     year: "numeric",
   });
 }
+function getApprovalProgress(loan: PinjamanTableRow) {
+  const total =
+    Number(Boolean(loan.id_penyetuju_satu)) +
+    Number(Boolean(loan.id_penyetuju_dua));
 
-/**
- * Komponen tabel pinjaman.
- */
+  return `${total}/2 Disetujui`;
+}
+
 export function PinjamanTable({
   data,
   loading = false,
   canReview,
   canApprove,
+  canReject,
+  canCancel,
   canDisburse,
   canExtend,
   onReview,
   onApprove,
+  onReject,
+  onCancel,
   onDisburse,
   onExtend,
   onDetail,
 }: PinjamanTableProps) {
-  /**
-   * Jumlah pinjaman setiap kelompok status.
-   */
   const pendingCount = data.filter(
     (item) => getPinjamanGroup(item.status) === "pending",
   ).length;
@@ -280,9 +276,6 @@ export function PinjamanTable({
     (item) => getPinjamanGroup(item.status) === "completed",
   ).length;
 
-  /**
-   * Filter tabel.
-   */
   const filters: BaseTableFilter[] = [
     {
       value: "ALL",
@@ -307,9 +300,6 @@ export function PinjamanTable({
     },
   ];
 
-  /**
-   * Kolom pinjaman.
-   */
   const columns: BaseTableColumn<PinjamanTableRow>[] = [
     {
       key: "nomor_pengajuan",
@@ -332,7 +322,8 @@ export function PinjamanTable({
       render: (loan) => (
         <div>
           <div className="font-semibold text-[#17211C] whitespace-nowrap">
-            {loan.anggota?.nama_lengkap ?? `Anggota #${loan.id_anggota}`}
+            {loan.anggota?.nama_lengkap ??
+              `Anggota #${loan.id_anggota}`}
           </div>
 
           <div className="text-[11px] text-[#7A857F]">
@@ -350,8 +341,8 @@ export function PinjamanTable({
             {loan.jenis_pinjaman?.nama ?? "-"}
           </div>
 
-          <div className="text-[11px] text-[#7A857F]">
-            {loan.skema_pembayaran}
+          <div className="text-[11px] text-[#7A857F] capitalize">
+            Skema {loan.skema_pembayaran}
           </div>
         </div>
       ),
@@ -377,9 +368,27 @@ export function PinjamanTable({
           {loan.tenor_bulan_disetujui ??
             loan.tenor_bulan_diajukan}{" "}
           Bulan
+
           <span className="block text-[10px] text-[#7A857F]">
             {loan.periode?.length ?? 0} Periode
           </span>
+        </span>
+      ),
+    },
+    {
+      key: "persetujuan",
+      header: "Persetujuan",
+      render: (loan) => (
+        <span
+          className={`text-xs font-semibold whitespace-nowrap ${
+            loan.id_penyetuju_dua
+              ? "text-emerald-700"
+              : loan.id_penyetuju_satu
+                ? "text-amber-700"
+                : "text-[#7A857F]"
+          }`}
+        >
+          {getApprovalProgress(loan)}
         </span>
       ),
     },
@@ -396,7 +405,10 @@ export function PinjamanTable({
       key: "status",
       header: "Status Pinjaman",
       render: (loan) => (
-        <Badge variant={getStatusVariant(loan.status)} size="sm">
+        <Badge
+          variant={getStatusVariant(loan.status)}
+          size="sm"
+        >
           {getStatusLabel(loan.status)}
         </Badge>
       ),
@@ -409,9 +421,7 @@ export function PinjamanTable({
       data={data}
       columns={columns}
       rowKey={(loan) => loan.id_pinjaman}
-
       defaultFilterValue="pending"
-
       searchableText={(loan) =>
         [
           loan.nomor_pengajuan,
@@ -424,34 +434,49 @@ export function PinjamanTable({
         ].join(" ")
       }
       searchPlaceholder="Cari peminjam / nomor pengajuan..."
-
       filters={filters}
       getFilterValue={(loan) =>
         getPinjamanGroup(loan.status)
       }
-
       actions={[
         {
-          label: "Review",
+          label: "Persetujuan 1",
           variant: "secondary",
           icon: <IconSearch size={12} />,
           hidden: (loan) =>
             !canReview ||
-            !["diajukan", "submitted"].includes(
-              normalizeStatus(loan.status),
-            ),
+            normalizeStatus(loan.status) !== "diajukan" ||
+            Boolean(loan.id_penyetuju_satu),
           onClick: onReview,
         },
         {
-          label: "Setujui",
+          label: "Persetujuan 2",
           variant: "primary",
           icon: <IconCheck size={12} />,
           hidden: (loan) =>
             !canApprove ||
-            !["diproses", "under_review"].includes(
+            normalizeStatus(loan.status) !== "diajukan" ||
+            // !loan.id_penyetuju_satu ||
+            Boolean(loan.id_penyetuju_dua),
+          onClick: onApprove,
+        },
+        {
+          label: "Tolak",
+          variant: "secondary",
+          hidden: (loan) =>
+            !canReject ||
+            normalizeStatus(loan.status) !== "diajukan",
+          onClick: onReject,
+        },
+        {
+          label: "Batalkan",
+          variant: "secondary",
+          hidden: (loan) =>
+            !canCancel ||
+            !["diajukan", "disetujui"].includes(
               normalizeStatus(loan.status),
             ),
-          onClick: onApprove,
+          onClick: onCancel,
         },
         {
           label: "Cairkan Dana",
@@ -459,17 +484,15 @@ export function PinjamanTable({
           icon: <IconDollar size={12} />,
           hidden: (loan) =>
             !canDisburse ||
-            !["disetujui", "approved"].includes(
-              normalizeStatus(loan.status),
-            ),
+            normalizeStatus(loan.status) !== "disetujui",
           onClick: onDisburse,
         },
         {
-          label: "Perpanjang (+3 Bln)",
+          label: "Perpanjang",
           variant: "warning",
           hidden: (loan) =>
             !canExtend ||
-            !["aktif", "dicairkan", "diperpanjang", "active", "extended"].includes(
+            !["aktif", "macet"].includes(
               normalizeStatus(loan.status),
             ),
           onClick: onExtend,

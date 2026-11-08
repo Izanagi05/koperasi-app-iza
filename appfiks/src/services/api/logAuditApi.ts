@@ -11,6 +11,7 @@ export const logAuditApi = {
     if (query?.to) params.set('to', query.to)
     if (query?.page) params.set('page', String(query.page))
     if (query?.limit) params.set('limit', String(query.limit))
-    return apiRequest<LogAuditTrailRecord[]>(`/log-audit${params.toString() ? `?${params}` : ''}`)
+      const response =apiRequest<LogAuditTrailRecord[]>(`/log-audit${params.toString() ? `?${params}` : ''}`)
+    return response.data?.data
   },
 }

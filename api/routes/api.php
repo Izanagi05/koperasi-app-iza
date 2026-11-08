@@ -151,21 +151,28 @@ Route::patch('transaksi-simpanan/{id_transaksi_simpanan}', [TransaksiSimpananCon
 Route::delete('transaksi-simpanan/{id_transaksi_simpanan}', [TransaksiSimpananController::class, 'destroy']);
 
 // PINJAMAN
+  Route::prefix('jenis-pinjaman')->group(function () {
 
-Route::get('jenis-pinjaman', [JenisPinjamanController::class, 'index']);
-Route::post('jenis-pinjaman', [JenisPinjamanController::class, 'store']);
-Route::get('jenis-pinjaman/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'show']);
-Route::put('jenis-pinjaman/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'update']);
-Route::patch('jenis-pinjaman/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'update']);
-Route::delete('jenis-pinjaman/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'destroy']);
+        Route::get('/', [JenisPinjamanController::class, 'index']);
+        Route::post('/', [JenisPinjamanController::class, 'store']);
 
+        Route::get('/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'show']);
+        Route::put('/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'update']);
+        Route::delete('/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'destroy']);
+
+    });
 Route::middleware('api-auth')->get('pinjaman', [PinjamanController::class, 'index']);
-Route::post('pinjaman', [PinjamanController::class, 'store']);
-Route::get('pinjaman/{id_pinjaman}', [PinjamanController::class, 'show']);
-Route::put('pinjaman/{id_pinjaman}', [PinjamanController::class, 'update']);
-Route::patch('pinjaman/{id_pinjaman}', [PinjamanController::class, 'update']);
-Route::delete('pinjaman/{id_pinjaman}', [PinjamanController::class, 'destroy']);
-
+Route::prefix('pinjaman')->group(function () {
+    Route::get('/', [PinjamanController::class, 'index']);
+    Route::post('/storeDariAnggota', [PinjamanController::class, 'storeDariAnggota']);
+    Route::post('/storeDariPengurus', [PinjamanController::class, 'storeDariPengurus']);
+    Route::get('/{id_pinjaman}', [PinjamanController::class, 'show']);
+    Route::put('/{id_pinjaman}', [PinjamanController::class, 'update']);
+    Route::delete('/{id_pinjaman}', [PinjamanController::class, 'destroy']);
+    Route::patch('/{id_pinjaman}/setujui', [PinjamanController::class, 'setujui']);
+    Route::patch('/{id_pinjaman}/tolak', [PinjamanController::class, 'tolak']);
+    Route::patch('/{id_pinjaman}/batal', [PinjamanController::class, 'batal']);
+});
 
 Route::get('pencairan-pinjaman', [PencairanPinjamanController::class, 'index']);
 Route::post('pencairan-pinjaman', [PencairanPinjamanController::class, 'store']);
