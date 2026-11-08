@@ -172,7 +172,7 @@ class PinjamanController extends Controller
                 ],
                 'tujuan' => ['nullable', 'string'],
             ]);
-            echo $validated['id_anggota'];
+            // echo $validated['id_anggota'];
             // die;
             $item = $this->buatPengajuan(
                 $validated['id_anggota'],
@@ -205,7 +205,7 @@ class PinjamanController extends Controller
                 ->with([
                     'anggota:id_anggota,nomor_anggota,nama_lengkap,status_keanggotaan',
                     'jenisPinjaman:id_jenis_pinjaman,nama,minimal_pinjaman,maksimal_pinjaman,biaya_administrasi,periode_biaya_bulan',
-                    'periode',
+                    'periode','periode.angsuran', 'pencairan',
                 ])
                 ->find($id_pinjaman);
 
@@ -213,16 +213,16 @@ class PinjamanController extends Controller
                 return $this->failure('Data pinjaman tidak ditemukan.', null, 404);
             }
 
-            if (
-                !$this->isPengelola($role) &&
-                (int) $item->id_anggota !== (int) $this->getIdAnggota($user)
-            ) {
-                return $this->failure(
-                    'Anda tidak memiliki akses untuk melihat pinjaman ini.',
-                    null,
-                    403
-                );
-            }
+            // if (
+            //     !$this->isPengelola($role) &&
+            //     (int) $item->id_anggota !== (int) $this->getIdAnggota($user)
+            // ) {
+            //     return $this->failure(
+            //         'Anda tidak memiliki akses untuk melihat pinjaman ini.',
+            //         null,
+            //         403
+            //     );
+            // }
 
             return $this->success('Detail pinjaman berhasil diambil.', $item);
         } catch (ValidationException $e) {

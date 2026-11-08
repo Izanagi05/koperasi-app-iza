@@ -161,7 +161,7 @@ Route::delete('transaksi-simpanan/{id_transaksi_simpanan}', [TransaksiSimpananCo
         Route::delete('/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'destroy']);
 
     });
-Route::middleware('api-auth')->get('pinjaman', [PinjamanController::class, 'index']);
+// Route::middleware('api-auth')->get('pinjaman', [PinjamanController::class, 'index']);
 Route::prefix('pinjaman')->group(function () {
     Route::get('/', [PinjamanController::class, 'index']);
     Route::post('/storeDariAnggota', [PinjamanController::class, 'storeDariAnggota']);
@@ -174,12 +174,20 @@ Route::prefix('pinjaman')->group(function () {
     Route::patch('/{id_pinjaman}/batal', [PinjamanController::class, 'batal']);
 });
 
-Route::get('pencairan-pinjaman', [PencairanPinjamanController::class, 'index']);
-Route::post('pencairan-pinjaman', [PencairanPinjamanController::class, 'store']);
-Route::get('pencairan-pinjaman/{id_pencairan}', [PencairanPinjamanController::class, 'show']);
-Route::put('pencairan-pinjaman/{id_pencairan}', [PencairanPinjamanController::class, 'update']);
-Route::patch('pencairan-pinjaman/{id_pencairan}', [PencairanPinjamanController::class, 'update']);
-Route::delete('pencairan-pinjaman/{id_pencairan}', [PencairanPinjamanController::class, 'destroy']);
+ Route::prefix('pencairan-pinjaman')->group(function () {
+        Route::get('/', [PencairanPinjamanController::class, 'index']);
+        Route::post('/', [PencairanPinjamanController::class, 'store']);
+        Route::get('/{id_pencairan}', [PencairanPinjamanController::class, 'show'])
+            ->whereNumber('id_pencairan');
+        Route::match(['put', 'patch'], '/{id_pencairan}', [
+            PencairanPinjamanController::class,
+            'update'
+        ])->whereNumber('id_pencairan');
+        Route::delete('/{id_pencairan}', [
+            PencairanPinjamanController::class,
+            'destroy'
+        ])->whereNumber('id_pencairan');
+    });
 
 Route::get('periode-pinjaman', [PeriodePinjamanController::class, 'index']);
 Route::post('periode-pinjaman', [PeriodePinjamanController::class, 'store']);

@@ -370,19 +370,54 @@ export default function AdminPinjamanIndexPage() {
       }),
     ).unwrap();
 
-  const disbursePinjaman = async (pinjamanId: string) => {
-    const result = await dispatch(
+ const disbursePinjaman = async (pinjamanId: string) => {
+  const loan = pinjaman.find(
+    (item) =>
+      String(item.id_pinjaman) === pinjamanId,
+  );
+
+  if (!loan) {
+    notify("Data pinjaman tidak ditemukan.", "error");
+    return;
+  }
+
+  const nominal = Number(loan.jumlah_pokok_disetujui);
+
+  if (!Number.isFinite(nominal) || nominal <= 0) {
+    notify(
+      "Nominal pinjaman yang disetujui tidak valid.",
+      "error",
+    );
+    return;
+  }
+
+  try {
+    await dispatch(
       disbursePinjamanThunk({
         loanId: pinjamanId,
-        date: new Date().toLocaleDateString("en-CA"),
+        nominal,
+        tanggal_pencairan: new Date().toLocaleDateString("en-CA"),
+        metode_pembayaran: "tunai",
+        nomor_referensi: null,
+        catatan: null,
       }),
     ).unwrap();
 
-    void dispatch(fetchCashTransaksi());
-    void dispatch(fetchKeuanganOverview());
+    setIsDetailOpen(false);
+    setSelectedPinjaman(null);
 
-    return result;
-  };
+    notify("Pinjaman berhasil dicairkan.");
+  } catch (error: unknown) {
+    notify(
+      typeof error === "string"
+        ? error
+        : error instanceof Error
+          ? error.message
+          : "Gagal mencairkan pinjaman.",
+      "error",
+    );
+  }
+};
 
   const extendPinjaman = async (pinjamanId: string) => {
     const result = await dispatch(
@@ -538,13 +573,9 @@ export default function AdminPinjamanIndexPage() {
             "Pengajuan pinjaman berhasil dibatalkan.",
           )
         }
-        onDisburse={(loan) =>
-          void runPinjamanAction(
-            disbursePinjaman,
-            String(loan.id_pinjaman),
-            "Pinjaman berhasil dicairkan.",
-          )
-        }
+       onDisburse={(loan) =>
+  void disbursePinjaman(String(loan.id_pinjaman))
+}
         onExtend={(loan) =>
           void runPinjamanAction(
             extendPinjaman,
@@ -578,13 +609,9 @@ export default function AdminPinjamanIndexPage() {
             "Pinjaman berhasil disetujui.",
           )
         }
-        onDisburse={() =>
-          void runPinjamanAction(
-            disbursePinjaman,
-            selectedPinjamanId,
-            "Pinjaman berhasil dicairkan.",
-          )
-        }
+onDisburse={() =>
+  void disbursePinjaman(selectedPinjamanId)
+}
         onExtend={() =>
           void runPinjamanAction(
             extendPinjaman,

@@ -4,7 +4,6 @@ import { apiRequest } from "./client";
 import type {
   PinjamanApprovalRecord,
   PinjamanApprovalStep,
-  PinjamanDisbursement,
   PinjamanProduct,
   PinjamanRule,
   PinjamanPaymentDetail,
@@ -18,6 +17,24 @@ export interface CreatePinjamanApplicationDto {
   jumlah_pokok_pengajuan: number;
   tenor_bulan_diajukan: number;
   tujuan?: string | null;
+}
+export interface JenisPinjaman {
+  id_jenis_pinjaman: number;
+  nama: string;
+  minimal_pinjaman: string | number;
+  maksimal_pinjaman: string | number;
+  biaya_administrasi: string | number;
+  periode_biaya_bulan: number;
+  status: string;
+}
+
+export interface SaveJenisPinjamanDto {
+  nama: string;
+  minimal_pinjaman: number;
+  maksimal_pinjaman: number;
+  biaya_administrasi: number;
+  periode_biaya_bulan: number;
+  status: string;
 }
 
 export interface CreatePinjamanByPengurusDto
@@ -46,6 +63,50 @@ export interface SavePinjamanRuleDto extends Omit<PinjamanRule, "id"> {
   id?: string;
 }
 
+/**
+ * ============================================================
+ * PENCAIRAN PINJAMAN
+ * ============================================================
+ */
+
+/**
+ * Payload pencairan sesuai validasi PencairanPinjamanController.
+ *
+ * id_pinjaman tidak dimasukkan karena dikirim melalui parameter
+ * pinjamanId pada method disburse().
+ *
+ * diproses_oleh, status, dan id_transaksi_keuangan
+ * ditentukan oleh backend.
+ */
+export interface CreatePencairanPinjamanDto {
+  nominal: number;
+  tanggal_pencairan: string;
+  metode_pembayaran: string;
+  nomor_referensi?: string | null;
+  catatan?: string | null;
+}
+
+/**
+ * Response tabel pencairan_pinjaman.
+ *
+ * nominal menggunakan string | number karena
+ * kolom decimal Laravel umumnya dikembalikan sebagai string.
+ */
+export interface PencairanPinjaman {
+  id_pencairan: number;
+  id_pinjaman: number;
+  nominal: string | number;
+  tanggal_pencairan: string;
+  metode_pembayaran: string;
+  nomor_referensi: string | null;
+  status: string;
+  id_transaksi_keuangan: number | null;
+  diproses_oleh: number;
+  catatan: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
 function handleServiceError(error: unknown, fallback: string): never {
   if (error instanceof Error) {
     throw error;
@@ -61,7 +122,7 @@ function getResponseData<T>(response: unknown): T {
 
   const payload = response as Record<string, unknown>;
   if ("data" in payload) {
-    const data = payload.data; 
+    const data = payload.data;
     if (
       data &&
       typeof data === "object" &&
@@ -196,7 +257,7 @@ export const pinjamanApi = {
           body: data,
         },
       );
-      console.log('dataa api ',response)
+      console.log("dataa api ", response);
       return getResponseData<Pinjaman>(response);
     } catch (error) {
       handleServiceError(error, "Gagal membuat pengajuan pinjaman.");
@@ -316,7 +377,7 @@ export const pinjamanApi = {
 
       return getResponseData<Pinjaman>(response);
     } catch (error) {
-      handleServiceError(error, "Gagal membatalkan pengajuan pinjaman.");
+      handleServiceError(error, "Gagal membatalkan pinjaman.");
     }
   },
 
@@ -324,19 +385,26 @@ export const pinjamanApi = {
    * ============================================================
    * PENCAIRAN DAN PEMBAYARAN
    * ============================================================
-   *
-   * Endpoint berikut dipertahankan dari service sebelumnya.
-   * Sesuaikan dengan route pencairan/pembayaran yang digunakan
-   * pada modul tersebut.
    */
 
+  /**
+   * Memproses pencairan pinjaman.
+   *
+   * POST /pencairan-pinjaman
+   *
+   * Backend akan:
+   * 1. Memvalidasi status dan persetujuan pinjaman.
+   * 2. Mencatat data pencairan.
+   * 3. Membuat periode pertama.
+   * 4. Membuat angsuran sesuai skema pembayaran.
+   * 5. Mengubah status pinjaman menjadi aktif.
+   *
+   * Response: data pencairan_pinjaman, bukan data pinjaman.
+   */
   disburse: async (
     pinjamanId: string,
-    data: {
-      date: string;
-      accountId?: string;
-    },
-  ): Promise<Pinjaman> => {
+    data: CreatePencairanPinjamanDto,
+  ): Promise<PencairanPinjaman> => {
     try {
       const response = await apiRequest<unknown>(
         "/pencairan-pinjaman",
@@ -349,7 +417,7 @@ export const pinjamanApi = {
         },
       );
 
-      return getResponseData<Pinjaman>(response);
+      return getResponseData<PencairanPinjaman>(response);
     } catch (error) {
       handleServiceError(error, "Gagal mencairkan pinjaman.");
     }
@@ -408,7 +476,87 @@ export const pinjamanApi = {
    * JENIS PINJAMAN / PRODUK
    * ============================================================
    */
+/**
+ * ============================================================
+ * CRUD JENIS PINJAMAN
+ * ============================================================
+ */
 
+listJenisPinjaman: async (): Promise<JenisPinjaman[]> => {
+  try {
+    const response = await apiRequest<unknown>(
+      "/jenis-pinjaman",
+    );
+
+    return getResponseList<JenisPinjaman>(response);
+  } catch (error) {
+    handleServiceError(
+      error,
+      "Gagal mengambil data jenis pinjaman.",
+    );
+  }
+},
+
+createJenisPinjaman: async (
+  data: SaveJenisPinjamanDto,
+): Promise<JenisPinjaman> => {
+  try {
+    const response = await apiRequest<unknown>(
+      "/jenis-pinjaman",
+      {
+        method: "POST",
+        body: data,
+      },
+    );
+
+    return getResponseData<JenisPinjaman>(response);
+  } catch (error) {
+    handleServiceError(
+      error,
+      "Gagal menambahkan jenis pinjaman.",
+    );
+  }
+},
+
+updateJenisPinjaman: async (
+  id: number,
+  data: SaveJenisPinjamanDto,
+): Promise<JenisPinjaman> => {
+  try {
+    const response = await apiRequest<unknown>(
+      `/jenis-pinjaman/${encodeURIComponent(id)}`,
+      {
+        method: "PUT",
+        body: data,
+      },
+    );
+
+    return getResponseData<JenisPinjaman>(response);
+  } catch (error) {
+    handleServiceError(
+      error,
+      "Gagal memperbarui jenis pinjaman.",
+    );
+  }
+},
+
+deleteJenisPinjaman: async (
+  id: number,
+): Promise<void> => {
+  try {
+    await apiRequest<unknown>(
+      `/jenis-pinjaman/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+      },
+    );
+  } catch (error) {
+    handleServiceError(
+      error,
+      "Gagal menghapus jenis pinjaman.",
+    );
+  }
+},
   listProducts: async (
     activeOnly = true,
   ): Promise<PinjamanProduct[]> => {
@@ -528,15 +676,27 @@ export const pinjamanApi = {
     }
   },
 
+  /**
+   * Mengambil riwayat pencairan berdasarkan pinjaman.
+   *
+   * Controller index saat ini belum menyediakan filter
+   * id_pinjaman, sehingga penyaringan dilakukan di frontend.
+   *
+   * GET /pencairan-pinjaman?per_page=100
+   */
   disbursements: async (
     pinjamanId: string,
-  ): Promise<PinjamanDisbursement[]> => {
+  ): Promise<PencairanPinjaman[]> => {
     try {
       const response = await apiRequest<unknown>(
-        `/pencairan-pinjaman?pinjaman_id=${encodeURIComponent(pinjamanId)}`,
+        "/pencairan-pinjaman?per_page=100",
       );
 
-      return getResponseList<PinjamanDisbursement>(response);
+      const items = getResponseList<PencairanPinjaman>(response);
+
+      return items.filter(
+        (item) => String(item.id_pinjaman) === String(pinjamanId),
+      );
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data pencairan pinjaman.");
     }

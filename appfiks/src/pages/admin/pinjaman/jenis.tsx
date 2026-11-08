@@ -1,62 +1,365 @@
-import { useState } from "react";
-import { useModules } from "@/context/ModulesContext";
-import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
-import { Badge } from "@/components/ui/Badge";
-import { IconPlus } from "@/components/ui/Icons";
-import PageHeader, { Card } from "@/components/common/PageHeader";
-import DataTable, { type Column } from "@/components/common/DataTable";
-import { Field, FormError, TextArea, TextInput } from "@/components/common/Field";
-import { useNotice } from "@/hooks/useNotice";
-import type { PinjamanProduct } from "@/types/cooperative-modules";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { savePinjamanProduct } from "@/store/slices/pinjamanSlice";
+import { useEffect, useState } from "react";
 
-const blank = (): Omit<PinjamanProduct, "id"> & { id?: string } => ({ code: "", name: "", description: "", forProspectiveMembers: false, isActive: true });
+import { useModules } from "@/context/ModulesContext";
+
+import { Button } from "@/components/ui/Button";
+import { IconPlus } from "@/components/ui/Icons";
+
+import { useNotice } from "@/hooks/useNotice";
+
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+
+import {
+  fetchJenisPinjaman,
+  createJenisPinjaman,
+  updateJenisPinjaman,
+  deleteJenisPinjaman,
+} from "@/store/slices/pinjamanSlice";
+
+import type {
+  JenisPinjaman,
+  SaveJenisPinjamanDto,
+} from "@/services/api/pinjamanApi";
+
+import {
+  JenisPinjamanTable,
+} from "@/components/loans/JenisPinjamanTable";
+
+import {
+  JenisPinjamanFormModal,
+  DeleteJenisPinjamanModal,
+  type JenisPinjamanFormValues,
+} from "@/components/loans/JenisPinjamanModal";
+
+const initialForm: JenisPinjamanFormValues = {
+  nama: "",
+  minimal_pinjaman: "",
+  maksimal_pinjaman: "",
+  biaya_administrasi: "0",
+  periode_biaya_bulan: "1",
+  status: "aktif",
+};
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : typeof error === "string"
+      ? error
+      : "Terjadi kesalahan saat memproses jenis pinjaman.";
+}
 
 export default function AdminPinjamanJenisPage() {
-  const { can } = useModules();
   const dispatch = useAppDispatch();
-  const products = useAppSelector((state) => state.pinjaman.products);
-  const canEdit = can("settings.manage");
-  const [notice, notify] = useNotice();
-  const [form, setForm] = useState<ReturnType<typeof blank> | null>(null);
-  const [error, setError] = useState("");
 
-  const columns: Column<PinjamanProduct>[] = [
-    { key: "c", header: "Kode", render: (p) => <span className="font-mono font-semibold text-[#0B6B4F]">{p.code}</span> },
-    { key: "n", header: "Produk", render: (p) => <div><div className="font-semibold text-[#17211C]">{p.name}</div><div className="text-[10px] text-[#7A857F] max-w-md">{p.description}</div></div> },
-    { key: "t", header: "Untuk", render: (p) => (p.forProspectiveMembers ? "Calon anggota" : "Anggota aktif") },
-    { key: "s", header: "Status", render: (p) => <Badge variant={p.isActive ? "success" : "neutral"} size="sm">{p.isActive ? "Aktif" : "Nonaktif"}</Badge> },
-    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (p: PinjamanProduct) => <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ ...p }); }}>Ubah</button> }] : []),
-  ];
-  const save = async () => {
+  const { can } = useModules();
+
+  const jenisPinjaman = useAppSelector(
+    (state) => state.pinjaman.jenisPinjamanItems,
+  );
+
+  const loading = useAppSelector(
+    (state) => state.pinjaman.loadingJenisPinjaman,
+  );
+
+  const loaded = useAppSelector(
+    (state) => state.pinjaman.jenisPinjamanLoaded,
+  );
+
+  const processing = useAppSelector(
+    (state) => state.pinjaman.loadingJenisPinjamanMutation,
+  );
+
+  const apiError = useAppSelector(
+    (state) => state.pinjaman.jenisPinjamanError,
+  );
+
+  const canEdit = can("settings.manage");
+
+  const [notice, notify] = useNotice();
+
+  // Form tambah dan ubah.
+  const [form, setForm] =
+    useState<JenisPinjamanFormValues | null>(null);
+
+  const [editingId, setEditingId] = useState<number | null>(
+    null,
+  );
+
+  const [formError, setFormError] = useState("");
+
+  // Delete.
+  const [selectedDelete, setSelectedDelete] =
+    useState<JenisPinjaman | null>(null);
+
+  const [deleteError, setDeleteError] = useState("");
+
+  // Mengambil data hanya ketika belum pernah dimuat.
+  useEffect(() => {
+    if (!loaded && !loading) {
+      void dispatch(fetchJenisPinjaman());
+    }
+  }, [loaded, loading, dispatch]);
+
+  // ==========================================================
+  // FORM HANDLER
+  // ==========================================================
+
+  const updateForm = (
+    field: keyof JenisPinjamanFormValues,
+    value: string,
+  ) => {
+    setForm((current) =>
+      current
+        ? {
+            ...current,
+            [field]: value,
+          }
+        : current,
+    );
+  };
+
+  const openCreateModal = () => {
+    setEditingId(null);
+    setForm({ ...initialForm });
+    setFormError("");
+  };
+
+  const openEditModal = (item: JenisPinjaman) => {
+    setEditingId(item.id_jenis_pinjaman);
+
+    setForm({
+      nama: item.nama,
+      minimal_pinjaman: String(item.minimal_pinjaman),
+      maksimal_pinjaman: String(item.maksimal_pinjaman),
+      biaya_administrasi: String(item.biaya_administrasi),
+      periode_biaya_bulan: String(
+        item.periode_biaya_bulan,
+      ),
+      status: item.status,
+    });
+
+    setFormError("");
+  };
+
+  const closeFormModal = () => {
+    setForm(null);
+    setEditingId(null);
+    setFormError("");
+  };
+
+  // ==========================================================
+  // CREATE / UPDATE
+  // ==========================================================
+
+  const handleSave = async () => {
     if (!form) return;
-    setError("");
+
+    setFormError("");
+
+    const nama = form.nama.trim();
+
+    const minimal = Number(form.minimal_pinjaman);
+    const maksimal = Number(form.maksimal_pinjaman);
+    const administrasi = Number(form.biaya_administrasi);
+    const periode = Number(form.periode_biaya_bulan);
+
+    if (!nama) {
+      setFormError("Nama jenis pinjaman wajib diisi.");
+      return;
+    }
+
+    if (
+      !form.minimal_pinjaman.trim() ||
+      !Number.isFinite(minimal) ||
+      minimal <= 0
+    ) {
+      setFormError(
+        "Minimal pinjaman harus lebih dari nol.",
+      );
+      return;
+    }
+
+    if (
+      !form.maksimal_pinjaman.trim() ||
+      !Number.isFinite(maksimal) ||
+      maksimal <= 0
+    ) {
+      setFormError(
+        "Maksimal pinjaman harus lebih dari nol.",
+      );
+      return;
+    }
+
+    if (maksimal < minimal) {
+      setFormError(
+        "Maksimal pinjaman tidak boleh lebih kecil dari minimal pinjaman.",
+      );
+      return;
+    }
+
+    if (
+      form.biaya_administrasi.trim() === "" ||
+      !Number.isFinite(administrasi) ||
+      administrasi < 0
+    ) {
+      setFormError(
+        "Biaya administrasi tidak boleh kurang dari nol.",
+      );
+      return;
+    }
+
+    if (
+      !form.periode_biaya_bulan.trim() ||
+      !Number.isInteger(periode) ||
+      periode < 1 ||
+      periode > 65535
+    ) {
+      setFormError(
+        "Periode biaya harus berupa bilangan bulat antara 1–65535 bulan.",
+      );
+      return;
+    }
+
+    const payload: SaveJenisPinjamanDto = {
+      nama,
+      minimal_pinjaman: minimal,
+      maksimal_pinjaman: maksimal,
+      biaya_administrasi: administrasi,
+      periode_biaya_bulan: periode,
+      status: form.status,
+    };
+
     try {
-      const product = await dispatch(savePinjamanProduct(form)).unwrap();
-      notify(`Produk ${product.name} disimpan.`);
-      setForm(null);
-    } catch (saveError) {
-      setError(typeof saveError === "string" ? saveError : "Gagal menyimpan produk pinjaman.");
+      if (editingId !== null) {
+        await dispatch(
+          updateJenisPinjaman({
+            id_jenis_pinjaman: editingId,
+            data: payload,
+          }),
+        ).unwrap();
+
+        notify("Jenis pinjaman berhasil diperbarui.");
+      } else {
+        await dispatch(
+          createJenisPinjaman(payload),
+        ).unwrap();
+
+        notify("Jenis pinjaman berhasil ditambahkan.");
+      }
+
+      closeFormModal();
+    } catch (error: unknown) {
+      setFormError(getErrorMessage(error));
     }
   };
 
+  // ==========================================================
+  // DELETE
+  // ==========================================================
+
+  const openDeleteModal = (item: JenisPinjaman) => {
+    setSelectedDelete(item);
+    setDeleteError("");
+  };
+
+  const closeDeleteModal = () => {
+    setSelectedDelete(null);
+    setDeleteError("");
+  };
+
+  const handleDelete = async () => {
+    if (!selectedDelete) return;
+
+    setDeleteError("");
+
+    try {
+      await dispatch(
+        deleteJenisPinjaman(
+          selectedDelete.id_jenis_pinjaman,
+        ),
+      ).unwrap();
+
+      notify("Jenis pinjaman berhasil dihapus.");
+
+      closeDeleteModal();
+    } catch (error: unknown) {
+      setDeleteError(getErrorMessage(error));
+    }
+  };
+
+  // ==========================================================
+  // RENDER
+  // ==========================================================
+
   return (
     <div className="space-y-6">
-      <PageHeader title="Jenis Pinjaman" description="Produk pinjaman koperasi." actions={canEdit && <Button size="sm" onClick={() => { setError(""); setForm(blank()); }} className="flex items-center gap-1.5"><IconPlus size={16} />Tambah Produk</Button>} />
       {notice}
-      <Card><DataTable rows={products} columns={columns} rowKey={(p) => p.id} /></Card>
-      <Modal isOpen={!!form} onClose={() => setForm(null)} title={form?.id ? "Ubah Produk" : "Tambah Produk"} maxWidth="md">
-        {form && (<div className="space-y-3 text-xs">
-          <div className="grid grid-cols-3 gap-3"><Field label="Kode"><TextInput value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field><Field label="Nama" className="col-span-2"><TextInput value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field></div>
-          <Field label="Deskripsi"><TextArea value={form.description ?? ""} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
-          <label className="flex items-center gap-2 font-medium cursor-pointer"><input type="checkbox" checked={form.forProspectiveMembers} onChange={(e) => setForm({ ...form, forProspectiveMembers: e.target.checked })} /> Boleh diajukan calon anggota</label>
-          <label className="flex items-center gap-2 font-medium cursor-pointer"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Aktif</label>
-          <FormError message={error} />
-          <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setForm(null)}>Batal</Button><Button size="sm" onClick={save}>Simpan</Button></div>
-        </div>)}
-      </Modal>
+
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 bg-white p-6 sm:p-7 rounded-3xl border border-[#DCE3DE] shadow-xs">
+        <div>
+          <h1 className="text-2xl font-black text-[#17211C] tracking-tight">
+            Jenis Pinjaman
+          </h1>
+
+          <p className="text-xs sm:text-sm text-[#526158] mt-1">
+            Mengelola jenis pinjaman, batas nominal, biaya administrasi,
+            dan status produk pinjaman koperasi.
+          </p>
+        </div>
+
+        {canEdit && (
+          <Button
+            size="sm"
+            onClick={openCreateModal}
+            className="flex items-center justify-center gap-1.5 border-[#075D20] bg-[#075D20] text-white hover:bg-[#064A1B] h-9 px-3.5 font-bold text-xs shadow-2xs"
+          >
+            <IconPlus size={16} />
+            Tambah Jenis Pinjaman
+          </Button>
+        )}
+      </div>
+
+      {/* ERROR FETCH */}
+      {apiError && !form && !selectedDelete && (
+        <p
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+        >
+          {apiError}
+        </p>
+      )}
+
+      {/* TABLE */}
+      <JenisPinjamanTable
+        data={jenisPinjaman}
+        loading={loading}
+        canEdit={canEdit}
+        onEdit={openEditModal}
+        onDelete={openDeleteModal}
+      />
+
+      {/* MODAL CREATE / UPDATE */}
+      <JenisPinjamanFormModal
+        isOpen={!!form}
+        isEdit={editingId !== null}
+        form={form}
+        processing={processing}
+        error={formError}
+        onChange={updateForm}
+        onSubmit={handleSave}
+        onClose={closeFormModal}
+      />
+
+      {/* MODAL DELETE */}
+      <DeleteJenisPinjamanModal
+        isOpen={!!selectedDelete}
+        item={selectedDelete}
+        processing={processing}
+        error={deleteError}
+        onConfirm={handleDelete}
+        onClose={closeDeleteModal}
+      />
     </div>
   );
 }

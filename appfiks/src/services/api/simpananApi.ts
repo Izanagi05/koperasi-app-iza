@@ -49,6 +49,26 @@ export interface AnggotaSimpananSummary {
 export type SaveSimpananRuleDto = Omit<SimpananRule, "id"> & {
   id?: string;
 };
+export interface JenisSimpanan {
+  id_jenis_simpanan: number;
+  kode: string;
+  nama: string;
+  deskripsi: string | null;
+  nominal_standar: string | number | null;
+  wajib_dibayar: boolean;
+  status_aktif: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface SaveJenisSimpananDto {
+  kode: string;
+  nama: string;
+  deskripsi: string | null;
+  nominal_standar: number | null;
+  wajib_dibayar: boolean;
+  status_aktif: boolean;
+}
 
 function handleServiceError(error: unknown, fallback: string): never {
   if (error instanceof Error) {
@@ -197,4 +217,123 @@ export const simpananApi = {
       handleServiceError(error, "Gagal menyimpan aturan simpanan.");
     }
   },
+    /**
+   * ============================================================
+   * CRUD JENIS SIMPANAN
+   * ============================================================
+   */
+
+  listJenisSimpanan: async (): Promise<JenisSimpanan[]> => {
+    try {
+      const response = await apiRequest<unknown>(
+        "/jenis-simpanan",
+      );
+
+      return getResponseList<JenisSimpanan>(response);
+    } catch (error) {
+      handleServiceError(
+        error,
+        "Gagal mengambil data jenis simpanan.",
+      );
+    }
+  },
+
+  createJenisSimpanan: async (
+    data: SaveJenisSimpananDto,
+  ): Promise<JenisSimpanan> => {
+    try {
+      const response = await apiRequest<unknown>(
+        "/jenis-simpanan",
+        {
+          method: "POST",
+          body: data,
+        },
+      );
+
+      return getResponseData<JenisSimpanan>(response);
+    } catch (error) {
+      handleServiceError(
+        error,
+        "Gagal menambahkan jenis simpanan.",
+      );
+    }
+  },
+
+  updateJenisSimpanan: async (
+    id: number,
+    data: SaveJenisSimpananDto,
+  ): Promise<JenisSimpanan> => {
+    try {
+      const response = await apiRequest<unknown>(
+        `/jenis-simpanan/${encodeURIComponent(id)}`,
+        {
+          method: "PUT",
+          body: data,
+        },
+      );
+
+      return getResponseData<JenisSimpanan>(response);
+    } catch (error) {
+      handleServiceError(
+        error,
+        "Gagal memperbarui jenis simpanan.",
+      );
+    }
+  },
+
+  deleteJenisSimpanan: async (
+    id: number,
+  ): Promise<void> => {
+    try {
+      await apiRequest<unknown>(
+        `/jenis-simpanan/${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+        },
+      );
+    } catch (error) {
+      handleServiceError(
+        error,
+        "Gagal menghapus jenis simpanan.",
+      );
+    }
+  },
 };
+
+function getResponseData<T>(response: unknown): T {
+  if (!response || typeof response !== "object") {
+    return response as T;
+  }
+
+  const payload = response as Record<string, unknown>;
+
+  if ("data" in payload) {
+    const data = payload.data;
+
+    if (data && typeof data === "object" && "data" in data) {
+      return (data as { data: T }).data;
+    }
+
+    return data as T;
+  }
+
+  return response as T;
+}
+
+function getResponseList<T>(response: unknown): T[] {
+  const payload = getResponseData<
+    T[] | {
+      data?: T[];
+    }
+  >(response);
+
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  if (payload && Array.isArray(payload.data)) {
+    return payload.data;
+  }
+
+  return [];
+}

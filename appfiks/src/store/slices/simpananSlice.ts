@@ -10,7 +10,6 @@ import type {
   SimpananAccount,
   SimpananRule,
 } from "../../types/cooperative-modules";
-
 import {
   simpananApi,
   type SimpananListQuery,
@@ -19,6 +18,8 @@ import {
   type CreateSimpananTransaksiDto,
   type SaveSimpananRuleDto,
   type AnggotaSimpananSummary,
+  type JenisSimpanan,
+  type SaveJenisSimpananDto,
 } from "../../services/api/simpananApi";
 
 type SimpananThunkConfig = {
@@ -121,6 +122,87 @@ export const saveSimpananRule = createAsyncThunk<
     return rejectWithValue(getErrorMessage(error));
   }
 });
+// ============================================================
+// CRUD JENIS SIMPANAN
+// ============================================================
+
+// FETCH JENIS SIMPANAN
+
+export const fetchJenisSimpanan = createAsyncThunk<
+  JenisSimpanan[],
+  void,
+  SimpananThunkConfig
+>(
+  "simpanan/fetchJenisSimpanan",
+  async (_, { rejectWithValue }) => {
+    try {
+      return await simpananApi.listJenisSimpanan();
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+);
+
+// CREATE JENIS SIMPANAN
+
+export const createJenisSimpanan = createAsyncThunk<
+  JenisSimpanan,
+  SaveJenisSimpananDto,
+  SimpananThunkConfig
+>(
+  "simpanan/createJenisSimpanan",
+  async (data, { rejectWithValue }) => {
+    try {
+      return await simpananApi.createJenisSimpanan(data);
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+);
+
+// UPDATE JENIS SIMPANAN
+
+export const updateJenisSimpanan = createAsyncThunk<
+  JenisSimpanan,
+  {
+    id_jenis_simpanan: number;
+    data: SaveJenisSimpananDto;
+  },
+  SimpananThunkConfig
+>(
+  "simpanan/updateJenisSimpanan",
+  async (
+    { id_jenis_simpanan, data },
+    { rejectWithValue },
+  ) => {
+    try {
+      return await simpananApi.updateJenisSimpanan(
+        id_jenis_simpanan,
+        data,
+      );
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+);
+
+// DELETE JENIS SIMPANAN
+
+export const deleteJenisSimpanan = createAsyncThunk<
+  number,
+  number,
+  SimpananThunkConfig
+>(
+  "simpanan/deleteJenisSimpanan",
+  async (id, { rejectWithValue }) => {
+    try {
+      await simpananApi.deleteJenisSimpanan(id);
+      return id;
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+);
 
 // STATE
 interface SimpananState {
@@ -135,7 +217,11 @@ interface SimpananState {
   loadingAccounts: boolean;
   loadingRules: boolean;
   loadingSaveRule: boolean;
-
+  jenisSimpananItems: JenisSimpanan[];
+  jenisSimpananLoaded: boolean;
+  loadingJenisSimpanan: boolean;
+  loadingJenisSimpananMutation: boolean;
+  jenisSimpananError: string | null;
   error: string | null;
 }
 
@@ -151,7 +237,11 @@ const initialState: SimpananState = {
   loadingAccounts: false,
   loadingRules: false,
   loadingSaveRule: false,
-
+  jenisSimpananItems: [],
+  jenisSimpananLoaded: false,
+  loadingJenisSimpanan: false,
+  loadingJenisSimpananMutation: false,
+  jenisSimpananError: null,
   error: null,
 };
 
@@ -287,8 +377,117 @@ const simpananSlice = createSlice({
           action.payload ??
           action.error.message ??
           "Gagal menyimpan aturan simpanan.";
+      })
+            // ========================================================
+      // FETCH JENIS SIMPANAN
+      // ========================================================
+
+      .addCase(fetchJenisSimpanan.pending, (state) => {
+        state.loadingJenisSimpanan = true;
+        state.jenisSimpananError = null;
+      })
+
+      .addCase(fetchJenisSimpanan.fulfilled, (state, action) => {
+        state.loadingJenisSimpanan = false;
+        state.jenisSimpananLoaded = true;
+        state.jenisSimpananItems = action.payload;
+      })
+
+      .addCase(fetchJenisSimpanan.rejected, (state, action) => {
+        state.loadingJenisSimpanan = false;
+        state.jenisSimpananLoaded = false;
+        state.jenisSimpananError =
+          action.payload ??
+          action.error.message ??
+          "Gagal mengambil data jenis simpanan.";
+      })
+
+      // ========================================================
+      // CREATE JENIS SIMPANAN
+      // ========================================================
+
+      .addCase(createJenisSimpanan.pending, (state) => {
+        state.loadingJenisSimpananMutation = true;
+        state.jenisSimpananError = null;
+      })
+
+      .addCase(createJenisSimpanan.fulfilled, (state, action) => {
+        state.loadingJenisSimpananMutation = false;
+
+        state.jenisSimpananItems = [
+          action.payload,
+          ...state.jenisSimpananItems.filter(
+            (item) =>
+              item.id_jenis_simpanan !==
+              action.payload.id_jenis_simpanan,
+          ),
+        ];
+      })
+
+      .addCase(createJenisSimpanan.rejected, (state, action) => {
+        state.loadingJenisSimpananMutation = false;
+        state.jenisSimpananError =
+          action.payload ??
+          action.error.message ??
+          "Gagal menambahkan jenis simpanan.";
+      })
+
+      // ========================================================
+      // UPDATE JENIS SIMPANAN
+      // ========================================================
+
+      .addCase(updateJenisSimpanan.pending, (state) => {
+        state.loadingJenisSimpananMutation = true;
+        state.jenisSimpananError = null;
+      })
+
+      .addCase(updateJenisSimpanan.fulfilled, (state, action) => {
+        state.loadingJenisSimpananMutation = false;
+
+        state.jenisSimpananItems = state.jenisSimpananItems.map(
+          (item) =>
+            item.id_jenis_simpanan ===
+            action.payload.id_jenis_simpanan
+              ? action.payload
+              : item,
+        );
+      })
+
+      .addCase(updateJenisSimpanan.rejected, (state, action) => {
+        state.loadingJenisSimpananMutation = false;
+        state.jenisSimpananError =
+          action.payload ??
+          action.error.message ??
+          "Gagal memperbarui jenis simpanan.";
+      })
+
+      // ========================================================
+      // DELETE JENIS SIMPANAN
+      // ========================================================
+
+      .addCase(deleteJenisSimpanan.pending, (state) => {
+        state.loadingJenisSimpananMutation = true;
+        state.jenisSimpananError = null;
+      })
+
+      .addCase(deleteJenisSimpanan.fulfilled, (state, action) => {
+        state.loadingJenisSimpananMutation = false;
+
+        state.jenisSimpananItems =
+          state.jenisSimpananItems.filter(
+            (item) =>
+              item.id_jenis_simpanan !== action.payload,
+          );
+      })
+
+      .addCase(deleteJenisSimpanan.rejected, (state, action) => {
+        state.loadingJenisSimpananMutation = false;
+        state.jenisSimpananError =
+          action.payload ??
+          action.error.message ??
+          "Gagal menghapus jenis simpanan.";
       });
-  },
+  }
 });
 
 export const {

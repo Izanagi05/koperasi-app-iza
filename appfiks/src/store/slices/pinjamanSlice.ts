@@ -1,3 +1,4 @@
+
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
 import type { Pinjaman } from "../../types";
@@ -5,7 +6,6 @@ import type { Pinjaman } from "../../types";
 import type {
   PinjamanApprovalRecord,
   PinjamanApprovalStep,
-  PinjamanDisbursement,
   PinjamanProduct,
   PinjamanRule,
 } from "../../types/cooperative-modules";
@@ -18,6 +18,10 @@ import {
   type ApprovePinjamanDto,
   type SavePinjamanProductDto,
   type SavePinjamanRuleDto,
+  type CreatePencairanPinjamanDto,
+  type PencairanPinjaman,
+  type JenisPinjaman,
+  type SaveJenisPinjamanDto,
 } from "../../services/api/pinjamanApi";
 
 interface PinjamanThunkConfig {
@@ -235,32 +239,64 @@ export const cancelPinjamanApplication = createAsyncThunk<
 
 // # PENCAIRAN DAN PEMBAYARAN
 
+/**
+ * Memproses pencairan pinjaman.
+ *
+ * POST /pencairan-pinjaman
+ *
+ * Payload mengikuti CreatePencairanPinjamanDto:
+ * - nominal
+ * - tanggal_pencairan
+ * - metode_pembayaran
+ * - nomor_referensi (opsional)
+ * - catatan (opsional)
+ *
+ * Response yang dikembalikan adalah data pencairan,
+ * bukan objek Pinjaman.
+ */
 export const disbursePinjaman = createAsyncThunk<
-  Pinjaman,
+  PencairanPinjaman,
   {
     loanId: string;
-    date: string;
-    accountId?: string;
-  },
+  } & CreatePencairanPinjamanDto,
   PinjamanThunkConfig
 >(
   "pinjaman/disburseLoan",
   async (
     {
       loanId: pinjamanId,
-      date,
-      accountId,
+      nominal,
+      tanggal_pencairan,
+      metode_pembayaran,
+      nomor_referensi,
+      catatan,
     },
-    { rejectWithValue },
+    { rejectWithValue, dispatch },
   ) => {
     try {
-      return await pinjamanApi.disburse(
+      const response = await pinjamanApi.disburse(
         pinjamanId,
         {
-          date,
-          accountId,
+          nominal,
+          tanggal_pencairan,
+          metode_pembayaran,
+          nomor_referensi,
+          catatan,
         },
       );
+
+      /*
+       * Pencairan mengubah status pinjaman, saldo,
+       * periode, dan angsuran.
+       *
+       * Refresh cache daftar dan detail agar data pinjaman
+       * mengikuti hasil proses pencairan dari backend.
+       */
+      dispatch(fetchPinjaman());
+      dispatch(fetchPinjamanSaya());
+      dispatch(fetchPinjamanDetail(pinjamanId));
+
+      return response;
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
@@ -322,7 +358,77 @@ export const extendPinjamanTerm = createAsyncThunk<
 );
 
 // # JENIS PINJAMAN / PRODUK
+// # CRUD JENIS PINJAMAN
 
+export const fetchJenisPinjaman = createAsyncThunk<
+  JenisPinjaman[],
+  void,
+  PinjamanThunkConfig
+>(
+  "pinjaman/fetchJenisPinjaman",
+  async (_, { rejectWithValue }) => {
+    try {
+      return await pinjamanApi.listJenisPinjaman();
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+);
+
+export const createJenisPinjaman = createAsyncThunk<
+  JenisPinjaman,
+  SaveJenisPinjamanDto,
+  PinjamanThunkConfig
+>(
+  "pinjaman/createJenisPinjaman",
+  async (data, { rejectWithValue }) => {
+    try {
+      return await pinjamanApi.createJenisPinjaman(data);
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+);
+
+export const updateJenisPinjaman = createAsyncThunk<
+  JenisPinjaman,
+  {
+    id_jenis_pinjaman: number;
+    data: SaveJenisPinjamanDto;
+  },
+  PinjamanThunkConfig
+>(
+  "pinjaman/updateJenisPinjaman",
+  async (
+    { id_jenis_pinjaman, data },
+    { rejectWithValue },
+  ) => {
+    try {
+      return await pinjamanApi.updateJenisPinjaman(
+        id_jenis_pinjaman,
+        data,
+      );
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+);
+
+export const deleteJenisPinjaman = createAsyncThunk<
+  number,
+  number,
+  PinjamanThunkConfig
+>(
+  "pinjaman/deleteJenisPinjaman",
+  async (id, { rejectWithValue }) => {
+    try {
+      await pinjamanApi.deleteJenisPinjaman(id);
+      return id;
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+);
 export const fetchPinjamanProducts = createAsyncThunk<
   PinjamanProduct[],
   boolean | void,
@@ -421,7 +527,7 @@ export const fetchPinjamanApprovalRecords = createAsyncThunk<
 );
 
 export const fetchPinjamanDisbursements = createAsyncThunk<
-  PinjamanDisbursement[],
+  PencairanPinjaman[],
   string,
   PinjamanThunkConfig
 >(
@@ -448,8 +554,12 @@ interface PinjamanState {
   approvalSteps: PinjamanApprovalStep[];
   approvalRecords: PinjamanApprovalRecord[];
 
-  disbursements: PinjamanDisbursement[];
-
+  disbursements: PencairanPinjaman[];
+jenisPinjamanItems: JenisPinjaman[];
+jenisPinjamanLoaded: boolean;
+loadingJenisPinjaman: boolean;
+loadingJenisPinjamanMutation: boolean;
+jenisPinjamanError: string | null;
   loadingAll: boolean;
   loadingMine: boolean;
   loadingDetail: boolean;
@@ -471,7 +581,11 @@ const initialState: PinjamanState = {
   approvalRecords: [],
 
   disbursements: [],
-
+jenisPinjamanItems: [],
+jenisPinjamanLoaded: false,
+loadingJenisPinjaman: false,
+loadingJenisPinjamanMutation: false,
+jenisPinjamanError: null,
   loadingAll: false,
   loadingMine: false,
   loadingDetail: false,
@@ -697,6 +811,117 @@ const pinjamanSlice = createSlice({
           "Gagal menghapus pengajuan pinjaman.";
       })
 
+      // ## jenis pinjaman
+      // # FETCH JENIS PINJAMAN
+
+.addCase(fetchJenisPinjaman.pending, (state) => {
+  state.loadingJenisPinjaman = true;
+  state.jenisPinjamanError = null;
+})
+
+.addCase(fetchJenisPinjaman.fulfilled, (state, action) => {
+  state.loadingJenisPinjaman = false;
+  state.jenisPinjamanLoaded = true;
+  state.jenisPinjamanItems = action.payload;
+
+  // Sinkronisasi dengan products yang digunakan
+  // pada halaman pengajuan pinjaman.
+  state.products = action.payload as unknown as PinjamanProduct[];
+})
+
+.addCase(fetchJenisPinjaman.rejected, (state, action) => {
+  state.loadingJenisPinjaman = false;
+  state.jenisPinjamanLoaded = false;
+  state.jenisPinjamanError =
+    action.payload ??
+    action.error.message ??
+    "Gagal mengambil jenis pinjaman.";
+})
+
+// # CREATE JENIS PINJAMAN
+
+.addCase(createJenisPinjaman.pending, (state) => {
+  state.loadingJenisPinjamanMutation = true;
+  state.jenisPinjamanError = null;
+})
+
+.addCase(createJenisPinjaman.fulfilled, (state, action) => {
+  state.loadingJenisPinjamanMutation = false;
+
+  state.jenisPinjamanItems = [
+    action.payload,
+    ...state.jenisPinjamanItems.filter(
+      (item) =>
+        item.id_jenis_pinjaman !==
+        action.payload.id_jenis_pinjaman,
+    ),
+  ];
+
+  state.products = state.jenisPinjamanItems as unknown as PinjamanProduct[];
+})
+
+.addCase(createJenisPinjaman.rejected, (state, action) => {
+  state.loadingJenisPinjamanMutation = false;
+  state.jenisPinjamanError =
+    action.payload ??
+    action.error.message ??
+    "Gagal menambahkan jenis pinjaman.";
+})
+
+// # UPDATE JENIS PINJAMAN
+
+.addCase(updateJenisPinjaman.pending, (state) => {
+  state.loadingJenisPinjamanMutation = true;
+  state.jenisPinjamanError = null;
+})
+
+.addCase(updateJenisPinjaman.fulfilled, (state, action) => {
+  state.loadingJenisPinjamanMutation = false;
+
+  state.jenisPinjamanItems = state.jenisPinjamanItems.map(
+    (item) =>
+      item.id_jenis_pinjaman ===
+      action.payload.id_jenis_pinjaman
+        ? action.payload
+        : item,
+  );
+
+  state.products = state.jenisPinjamanItems as unknown as PinjamanProduct[];
+})
+
+.addCase(updateJenisPinjaman.rejected, (state, action) => {
+  state.loadingJenisPinjamanMutation = false;
+  state.jenisPinjamanError =
+    action.payload ??
+    action.error.message ??
+    "Gagal memperbarui jenis pinjaman.";
+})
+
+// # DELETE JENIS PINJAMAN
+
+.addCase(deleteJenisPinjaman.pending, (state) => {
+  state.loadingJenisPinjamanMutation = true;
+  state.jenisPinjamanError = null;
+})
+
+.addCase(deleteJenisPinjaman.fulfilled, (state, action) => {
+  state.loadingJenisPinjamanMutation = false;
+
+  state.jenisPinjamanItems = state.jenisPinjamanItems.filter(
+    (item) =>
+      item.id_jenis_pinjaman !== action.payload,
+  );
+
+  state.products = state.jenisPinjamanItems as unknown as PinjamanProduct[];
+})
+
+.addCase(deleteJenisPinjaman.rejected, (state, action) => {
+  state.loadingJenisPinjamanMutation = false;
+  state.jenisPinjamanError =
+    action.payload ??
+    action.error.message ??
+    "Gagal menghapus jenis pinjaman.";
+})
       // # APPROVE PINJAMAN
 
       .addCase(approvePinjamanApplication.pending, (state) => {
@@ -855,23 +1080,19 @@ const pinjamanSlice = createSlice({
       .addCase(disbursePinjaman.fulfilled, (state, action) => {
         state.loadingMutation = false;
 
-        state.allItems = state.allItems.map((item) =>
-          item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
-            : item,
-        );
-
-        state.myItems = state.myItems.map((item) =>
-          item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
-            : item,
-        );
-
-        if (
-          state.detail?.id_pinjaman === action.payload.id_pinjaman
-        ) {
-          state.detail = action.payload;
-        }
+        /*
+         * Response pencairan disimpan ke state disbursements.
+         * Data Pinjaman diperbarui melalui fetchPinjaman,
+         * fetchPinjamanSaya, dan fetchPinjamanDetail.
+         */
+        state.disbursements = [
+          action.payload,
+          ...state.disbursements.filter(
+            (item) =>
+              String(item.id_pinjaman) !==
+              String(action.payload.id_pinjaman),
+          ),
+        ];
       })
 
       .addCase(disbursePinjaman.rejected, (state, action) => {

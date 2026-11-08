@@ -1,60 +1,361 @@
-import { useState } from "react";
-import { useModules } from "@/context/ModulesContext";
-import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
-import { Badge } from "@/components/ui/Badge";
-import { IconPlus } from "@/components/ui/Icons";
-import PageHeader, { Card } from "@/components/common/PageHeader";
-import DataTable, { type Column } from "@/components/common/DataTable";
-import { Field, FormError, TextArea, TextInput } from "@/components/common/Field";
-import { useNotice } from "@/hooks/useNotice";
-import type { SimpananTypeMaster } from "@/types/cooperative-extra";
-import { useAppDispatch } from "@/store/hooks";
-import { saveSimpananType } from "@/store/slices/referensiSlice";
+import { useEffect, useState } from "react";
 
-const blank = (): Omit<SimpananTypeMaster, "id"> & { id?: string } => ({ code: "", name: "", description: "", isActive: true });
+import { useModules } from "@/context/ModulesContext";
+
+import { Button } from "@/components/ui/Button";
+import { IconPlus } from "@/components/ui/Icons";
+
+import { useNotice } from "@/hooks/useNotice";
+
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+
+import {
+  fetchJenisSimpanan,
+  createJenisSimpanan,
+  updateJenisSimpanan,
+  deleteJenisSimpanan,
+} from "@/store/slices/simpananSlice";
+
+import type {
+  JenisSimpanan,
+  SaveJenisSimpananDto,
+} from "@/services/api/simpananApi";
+
+import {
+  JenisSimpananTable,
+} from "@/components/savings/JenisSimpananTable";
+
+import {
+  JenisSimpananFormModal,
+  DeleteJenisSimpananModal,
+  type JenisSimpananFormValues,
+} from "@/components/savings/JenisSimpananModal";
+
+// ============================================================
+// INITIAL FORM
+// ============================================================
+
+const initialForm: JenisSimpananFormValues = {
+  kode: "",
+  nama: "",
+  deskripsi: "",
+  nominal_standar: "",
+  wajib_dibayar: false,
+  status_aktif: true,
+};
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : typeof error === "string"
+      ? error
+      : "Terjadi kesalahan saat memproses jenis simpanan.";
+}
+
+// ============================================================
+// PAGE
+// ============================================================
 
 export default function AdminSimpananJenisPage() {
-  const { referensi, can } = useModules();
   const dispatch = useAppDispatch();
-  const canEdit = can("settings.manage");
-  const [notice, notify] = useNotice();
-  const [form, setForm] = useState<ReturnType<typeof blank> | null>(null);
-  const [error, setError] = useState("");
 
-  const columns: Column<SimpananTypeMaster>[] = [
-    { key: "c", header: "Kode", render: (t) => <span className="font-mono font-semibold text-[#0B6B4F]">{t.code}</span> },
-    { key: "n", header: "Jenis Simpanan", render: (t) => <span className="font-semibold text-[#17211C]">{t.name}</span> },
-    { key: "d", header: "Keterangan", render: (t) => t.description ?? "-" },
-    { key: "s", header: "Status", render: (t) => <Badge variant={t.isActive ? "success" : "neutral"} size="sm">{t.isActive ? "Aktif" : "Nonaktif"}</Badge> },
-    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (t: SimpananTypeMaster) => <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ ...t }); }}>Ubah</button> }] : []),
-  ];
-  const save = async () => {
+  const { can } = useModules();
+
+  // ==========================================================
+  // REDUX STATE
+  // ==========================================================
+
+  const jenisSimpanan = useAppSelector(
+    (state) => state.simpanan.jenisSimpananItems,
+  );
+
+  const loaded = useAppSelector(
+    (state) => state.simpanan.jenisSimpananLoaded,
+  );
+
+  const loading = useAppSelector(
+    (state) => state.simpanan.loadingJenisSimpanan,
+  );
+
+  const processing = useAppSelector(
+    (state) => state.simpanan.loadingJenisSimpananMutation,
+  );
+
+  const apiError = useAppSelector(
+    (state) => state.simpanan.jenisSimpananError,
+  );
+
+  // ==========================================================
+  // PERMISSION
+  // ==========================================================
+
+  const canEdit = can("settings.manage");
+
+  // ==========================================================
+  // LOCAL STATE
+  // ==========================================================
+
+  const [notice, notify] = useNotice();
+
+  // Form tambah / ubah.
+  const [form, setForm] =
+    useState<JenisSimpananFormValues | null>(null);
+
+  const [editingId, setEditingId] =
+    useState<number | null>(null);
+
+  const [formError, setFormError] = useState("");
+
+  // Delete.
+  const [selectedDelete, setSelectedDelete] =
+    useState<JenisSimpanan | null>(null);
+
+  const [deleteError, setDeleteError] = useState("");
+
+  // ==========================================================
+  // FETCH DATA
+  // ==========================================================
+
+  useEffect(() => {
+    if (!loaded) {
+      void dispatch(fetchJenisSimpanan());
+    }
+  }, [dispatch, loaded]);
+
+  // ==========================================================
+  // FORM HANDLER
+  // ==========================================================
+
+  const updateForm = (
+    field: keyof JenisSimpananFormValues,
+    value: string | boolean,
+  ) => {
+    setForm((current) =>
+      current
+        ? {
+            ...current,
+            [field]: value,
+          } as JenisSimpananFormValues
+        : current,
+    );
+  };
+
+  const openCreateModal = () => {
+    setEditingId(null);
+    setForm({ ...initialForm });
+    setFormError("");
+  };
+
+  const openEditModal = (item: JenisSimpanan) => {
+    setEditingId(item.id_jenis_simpanan);
+
+    setForm({
+      kode: item.kode,
+      nama: item.nama,
+      deskripsi: item.deskripsi ?? "",
+      nominal_standar:
+        item.nominal_standar === null
+          ? ""
+          : String(item.nominal_standar),
+      wajib_dibayar: item.wajib_dibayar,
+      status_aktif: item.status_aktif,
+    });
+
+    setFormError("");
+  };
+
+  const closeFormModal = () => {
+    setForm(null);
+    setEditingId(null);
+    setFormError("");
+  };
+
+  // ==========================================================
+  // CREATE / UPDATE
+  // ==========================================================
+
+  const handleSave = async () => {
     if (!form) return;
-    setError("");
+
+    setFormError("");
+
+    const kode = form.kode.trim();
+    const nama = form.nama.trim();
+
+    const deskripsi = form.deskripsi.trim();
+
+    const nominalInput = form.nominal_standar.trim();
+
+    const nominal =
+      nominalInput === ""
+        ? null
+        : Number(nominalInput);
+
+    // Validasi kode.
+    if (!kode) {
+      setFormError("Kode jenis simpanan wajib diisi.");
+      return;
+    }
+
+    // Validasi nama.
+    if (!nama) {
+      setFormError("Nama jenis simpanan wajib diisi.");
+      return;
+    }
+
+    // Validasi nominal standar.
+    if (
+      nominal !== null &&
+      (!Number.isFinite(nominal) || nominal < 0)
+    ) {
+      setFormError(
+        "Nominal standar harus berupa angka nol atau lebih.",
+      );
+      return;
+    }
+
+    const payload: SaveJenisSimpananDto = {
+      kode,
+      nama,
+      deskripsi: deskripsi || null,
+      nominal_standar: nominal,
+      wajib_dibayar: form.wajib_dibayar,
+      status_aktif: form.status_aktif,
+    };
+
     try {
-      const type = await dispatch(saveSimpananType(form)).unwrap();
-      notify(`Jenis ${type.name} disimpan.`);
-      setForm(null);
-    } catch (error) {
-      setError(typeof error === "string" ? error : "Gagal menyimpan jenis simpanan.");
+      if (editingId !== null) {
+        // UPDATE.
+        await dispatch(
+          updateJenisSimpanan({
+            id_jenis_simpanan: editingId,
+            data: payload,
+          }),
+        ).unwrap();
+
+        notify("Jenis simpanan berhasil diperbarui.");
+      } else {
+        // CREATE.
+        await dispatch(
+          createJenisSimpanan(payload),
+        ).unwrap();
+
+        notify("Jenis simpanan berhasil ditambahkan.");
+      }
+
+      closeFormModal();
+    } catch (error: unknown) {
+      setFormError(getErrorMessage(error));
     }
   };
 
+  // ==========================================================
+  // DELETE
+  // ==========================================================
+
+  const openDeleteModal = (item: JenisSimpanan) => {
+    setSelectedDelete(item);
+    setDeleteError("");
+  };
+
+  const closeDeleteModal = () => {
+    setSelectedDelete(null);
+    setDeleteError("");
+  };
+
+  const handleDelete = async () => {
+    if (!selectedDelete) return;
+
+    setDeleteError("");
+
+    try {
+      await dispatch(
+        deleteJenisSimpanan(
+          selectedDelete.id_jenis_simpanan,
+        ),
+      ).unwrap();
+
+      notify("Jenis simpanan berhasil dihapus.");
+
+      closeDeleteModal();
+    } catch (error: unknown) {
+      setDeleteError(getErrorMessage(error));
+    }
+  };
+
+  // ==========================================================
+  // RENDER
+  // ==========================================================
+
   return (
     <div className="space-y-6">
-      <PageHeader title="Jenis Simpanan" description="Master jenis simpanan koperasi (pokok dan wajib sesuai PRD)." actions={canEdit && <Button size="sm" onClick={() => { setError(""); setForm(blank()); }} className="flex items-center gap-1.5"><IconPlus size={16} />Tambah Jenis</Button>} />
       {notice}
-      <Card><DataTable rows={referensi.savingsTypes} columns={columns} rowKey={(t) => t.id} /></Card>
-      <Modal isOpen={!!form} onClose={() => setForm(null)} title={form?.id ? "Ubah Jenis" : "Tambah Jenis"} maxWidth="sm">
-        {form && (<div className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3"><Field label="Kode"><TextInput value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field><Field label="Nama"><TextInput value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field></div>
-          <Field label="Keterangan"><TextArea value={form.description ?? ""} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
-          <label className="flex items-center gap-2 font-medium cursor-pointer"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Aktif</label>
-          <FormError message={error} />
-          <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setForm(null)}>Batal</Button><Button size="sm" onClick={save}>Simpan</Button></div>
-        </div>)}
-      </Modal>
+
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 bg-white p-6 sm:p-7 rounded-3xl border border-[#DCE3DE] shadow-xs">
+        <div>
+          <h1 className="text-2xl font-black text-[#17211C] tracking-tight">
+            Jenis Simpanan
+          </h1>
+
+          <p className="text-xs sm:text-sm text-[#526158] mt-1">
+            Mengelola jenis simpanan, kode, nominal standar,
+            kewajiban pembayaran, dan status simpanan koperasi.
+          </p>
+        </div>
+
+        {canEdit && (
+          <Button
+            size="sm"
+            onClick={openCreateModal}
+            className="flex items-center justify-center gap-1.5 border-[#075D20] bg-[#075D20] text-white hover:bg-[#064A1B] h-9 px-3.5 font-bold text-xs shadow-2xs"
+          >
+            <IconPlus size={16} />
+            Tambah Jenis Simpanan
+          </Button>
+        )}
+      </div>
+
+      {/* FETCH ERROR */}
+      {apiError && !form && !selectedDelete && (
+        <p
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+        >
+          {apiError}
+        </p>
+      )}
+
+      {/* TABLE */}
+      <JenisSimpananTable
+        data={jenisSimpanan}
+        loading={loading}
+        canEdit={canEdit}
+        onEdit={openEditModal}
+        onDelete={openDeleteModal}
+      />
+
+      {/* CREATE / UPDATE MODAL */}
+      <JenisSimpananFormModal
+        isOpen={!!form}
+        isEdit={editingId !== null}
+        form={form}
+        processing={processing}
+        error={formError}
+        onChange={updateForm}
+        onSubmit={handleSave}
+        onClose={closeFormModal}
+      />
+
+      {/* DELETE MODAL */}
+      <DeleteJenisSimpananModal
+        isOpen={!!selectedDelete}
+        item={selectedDelete}
+        processing={processing}
+        error={deleteError}
+        onConfirm={handleDelete}
+        onClose={closeDeleteModal}
+      />
     </div>
   );
 }
