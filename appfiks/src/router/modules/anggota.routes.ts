@@ -3,7 +3,7 @@ import { ROUTES } from "@/config/routes";
 import { page } from "../page";
 
 export const anggotaRoutes: RouteObject[] = [
-  { path: ROUTES.anggota.dashboard, ...page(() => import("@/pages/anggota/dashboard")) },
+  { path: ROUTES.anggota.dashboard, ...page(() => import("@/pages/anggota/dashboard/index")) },
   { path: ROUTES.anggota.profil, ...page(() => import("@/pages/anggota/profil")) },
   { path: ROUTES.anggota.simpanan.root, ...page(() => import("@/pages/anggota/simpanan/index")) },
   { path: ROUTES.anggota.simpanan.detail, ...page(() => import("@/pages/anggota/simpanan/detail")) },

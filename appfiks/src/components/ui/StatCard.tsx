@@ -26,8 +26,8 @@ export const StatCard: React.FC<StatCardProps> = ({
     <div
       className={`rounded-2xl p-5 border transition-all duration-200 hover:shadow-md ${
         isHighlight
-          ? 'bg-[#064E3B] text-white border-[#064E3B] shadow-xs'
-          : 'bg-white text-[#17211C] border-[#DCE3DE] shadow-xs hover:border-[#0B6B4F]/40'
+          ? 'bg-[#054919] text-white border-[#054919] shadow-xs'
+          : 'bg-white text-[#17211C] border-[#DCE3DE] shadow-xs hover:border-[#075D20]/40'
       }`}
     >
       <div className="flex items-center justify-between mb-3">
@@ -41,7 +41,7 @@ export const StatCard: React.FC<StatCardProps> = ({
         {icon && (
           <div
             className={`p-2.5 rounded-xl text-lg ${
-              isHighlight ? 'bg-emerald-800/80 text-emerald-200' : 'bg-[#F0F3EF] text-[#0B6B4F]'
+              isHighlight ? 'bg-emerald-800/80 text-emerald-200' : 'bg-[#F0F3EF] text-[#075D20]'
             }`}
           >
             {icon}

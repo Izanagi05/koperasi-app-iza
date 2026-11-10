@@ -5,14 +5,14 @@ import inventarisReducer from './slices/inventarisSlice'
 import persediaanReducer from './slices/persediaanSlice'
 import akuntansiReducer from './slices/akuntansiSlice'
 import shuReducer from './slices/shuSlice'
-import keuanganReducer from './slices/keuanganSlice'
-import kontenReducer from './slices/kontenSlice'
+import keuanganReducer from './slices/keuanganSlice' 
 import logAuditReducer from './slices/logAuditSlice'
 import referensiReducer from './slices/referensiSlice'
 import anggotaReducer from './slices/anggotaSlice'
 import simpananReducer from './slices/simpananSlice'
 import pinjamanReducer from './slices/pinjamanSlice'
 import penggunaReducer from './slices/penggunaSlice'
+import kontenReducer from './slices/cmsSlice'
 
 export const store = configureStore({
   reducer: {
@@ -30,6 +30,7 @@ export const store = configureStore({
     simpanan: simpananReducer,
     pinjaman: pinjamanReducer,
     pengguna: penggunaReducer,
+    cms: kontenReducer,
   },
   devTools: import.meta.env.DEV,
 })

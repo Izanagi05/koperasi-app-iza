@@ -34,7 +34,7 @@ export function calculateTotalPeriods(tenorMonths: number): number {
  * Format angka ke format mata uang Rupiah Indonesia
  */
 export function formatCurrency(amount: number): string {
-  return `Rp ${amount.toLocaleString('id-ID')}`
+  return `Rp ${amount?.toLocaleString('id-ID')}`
 }
 
 /**

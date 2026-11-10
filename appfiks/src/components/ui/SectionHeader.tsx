@@ -28,11 +28,11 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
     <div className={`${isCenter ? 'text-center' : ''} ${className}`}>
       {label && (
         <div className={`flex items-center gap-3 mb-5 ${isCenter ? 'justify-center' : ''}`}>
-          <span className="w-8 h-px bg-[#0B6B4F]" />
-          <span className="text-xs font-semibold tracking-[0.2em] uppercase text-[#0B6B4F]">
+          <span className="w-8 h-px bg-[#075D20]" />
+          <span className="text-xs font-semibold tracking-[0.2em] uppercase text-[#075D20]">
             {label}
           </span>
-          {isCenter && <span className="w-8 h-px bg-[#0B6B4F]" />}
+          {isCenter && <span className="w-8 h-px bg-[#075D20]" />}
         </div>
       )}
 
@@ -43,7 +43,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
         {titleHighlight && (
           <>
             {' '}
-            <em className="text-[#0B6B4F]" style={{ fontStyle: 'italic' }}>
+            <em className="text-[#075D20]" style={{ fontStyle: 'italic' }}>
               {titleHighlight}
             </em>
           </>

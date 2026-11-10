@@ -167,18 +167,28 @@ export const ROUTES = {
       potongan: "/admin/shu/potongan",
       pembayaran: "/admin/shu/pembayaran",
     },
-    konten: {
-      root: "/admin/konten",
-      halaman: {
-        root: "/admin/konten/halaman",
-        detail: "/admin/konten/halaman/:slug",
-      },
-      media: "/admin/konten/media",
-    },
+   
+konten: {
+  root: "/admin/konten",
+  hero: "/admin/konten/hero",
+  about: "/admin/konten/tentang",
+  officers: "/admin/konten/pengurus",
+  services: "/admin/konten/layanan",
+  gallery: "/admin/konten/galeri",
+  contact: "/admin/konten/kontak",
+  faqs: "/admin/konten/faq",
+  halaman: {
+    root: "/admin/konten/halaman",
+    detail: "/admin/konten/halaman/:slug",
+  },
+  media: "/admin/konten/media",
+},
+
     pengguna: {
       root: "/admin/pengguna",
       detail: "/admin/pengguna/:id",
     },
+    
     peran: "/admin/peran",
     hakAkses: "/admin/hak-akses",
     auditLog: "/admin/audit-log",

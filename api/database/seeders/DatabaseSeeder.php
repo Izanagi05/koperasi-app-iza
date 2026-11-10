@@ -19,5 +19,9 @@ class DatabaseSeeder extends Seeder
         //     'email' => 'test@example.com',
         // ]);
         //  php artisan db:seed --class=KoperasiDemoSeeder
+         $this->call([
+        KoperasiDemoSeeder::class,
+        CmsContentSeeder::class,
+    ]); 
     }
 }

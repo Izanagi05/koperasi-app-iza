@@ -24,7 +24,7 @@ import {
 import NoAnggotaProfile from "@/components/common/NoMemberProfile";
 import { useNotice } from "@/hooks/useNotice";
 
-export default function AnggotaDashboardPage() {
+export default function dashboard() {
   const navigate = useNavigate();
 
   const {

@@ -79,10 +79,17 @@ export const adminRoutes: RouteObject[] = [
   { path: ROUTES.admin.shu.penerima, ...page(() => import("@/pages/admin/shu/penerima")) },
   { path: ROUTES.admin.shu.potongan, ...page(() => import("@/pages/admin/shu/potongan")) },
   { path: ROUTES.admin.shu.pembayaran, ...page(() => import("@/pages/admin/shu/pembayaran")) },
-  { path: ROUTES.admin.konten.root, ...page(() => import("@/pages/admin/konten/index")) },
-  { path: ROUTES.admin.konten.halaman.root, ...page(() => import("@/pages/admin/konten/halaman/index")) },
-  { path: ROUTES.admin.konten.halaman.detail, ...page(() => import("@/pages/admin/konten/halaman/detail")) },
-  { path: ROUTES.admin.konten.media, ...page(() => import("@/pages/admin/konten/media")) },
+
+  // ROUTES CMS ADMIN
+  { path: ROUTES.admin.konten.root, ...page(() => import("@/pages/admin/cms/branding")) },
+  { path: ROUTES.admin.konten.hero, ...page(() => import("@/pages/admin/cms/hero")) },
+  { path: ROUTES.admin.konten.about, ...page(() => import("@/pages/admin/cms/about")) },
+  { path: ROUTES.admin.konten.officers, ...page(() => import("@/pages/admin/cms/officers")) },
+  { path: ROUTES.admin.konten.services, ...page(() => import("@/pages/admin/cms/services")) },
+  { path: ROUTES.admin.konten.gallery, ...page(() => import("@/pages/admin/cms/galery")) },
+  { path: ROUTES.admin.konten.contact, ...page(() => import("@/pages/admin/cms/contact")) },
+  { path: ROUTES.admin.konten.faqs, ...page(() => import("@/pages/admin/cms/faq")) },
+
   { path: ROUTES.admin.pengguna.root, ...page(() => import("@/pages/admin/pengguna/index")) },
   { path: ROUTES.admin.pengguna.detail, ...page(() => import("@/pages/admin/pengguna/detail")) },
   { path: ROUTES.admin.peran, ...page(() => import("@/pages/admin/peran")) },

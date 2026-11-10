@@ -3,8 +3,10 @@
 // Salin ke routes/api.php. Semua endpoint ditulis manual untuk Laravel 10.
 // Setiap action endpoint ditulis eksplisit di bawah ini.
 
-use App\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Cms\CmsAdminController;
+use App\Http\Controllers\Cms\CmsPublicController;
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Sistem\PeranController;
 use App\Http\Controllers\Sistem\HakAksesController;
 use App\Http\Controllers\Sistem\PeranHakAksesController;
@@ -327,3 +329,39 @@ Route::get('pembayaran-shu/{id_pembayaran_shu}', [PembayaranShuController::class
 Route::put('pembayaran-shu/{id_pembayaran_shu}', [PembayaranShuController::class, 'update']);
 Route::patch('pembayaran-shu/{id_pembayaran_shu}', [PembayaranShuController::class, 'update']);
 Route::delete('pembayaran-shu/{id_pembayaran_shu}', [PembayaranShuController::class, 'destroy']);
+
+Route::prefix('cms')->group(function () {
+    Route::get('/content', [CmsPublicController::class, 'getContent'])->name('cms.public.content');
+    });
+    
+    Route::prefix('cms/admin')->group(function () { 
+        Route::get('/content', [CmsAdminController::class, 'getAdminContent']);
+    Route::post('/bulk-update', [CmsAdminController::class, 'bulkUpdate'])->name('cms.admin.bulk-update');
+    Route::post('/upload-image', [CmsAdminController::class, 'uploadImage'])->name('cms.admin.upload-image');
+
+    Route::put('/branding', [CmsAdminController::class, 'updateBranding'])->name('cms.admin.branding.update');
+    Route::put('/hero', [CmsAdminController::class, 'updateHero'])->name('cms.admin.hero.update');
+    Route::put('/about', [CmsAdminController::class, 'updateAbout'])->name('cms.admin.about.update');
+    Route::put('/contact', [CmsAdminController::class, 'updateContact'])->name('cms.admin.contact.update');
+
+    Route::post('/missions', [CmsAdminController::class, 'storeMission'])->name('cms.admin.missions.store');
+    Route::put('/missions/{id}', [CmsAdminController::class, 'updateMission'])->name('cms.admin.missions.update');
+    Route::delete('/missions/{id}', [CmsAdminController::class, 'deleteMission'])->name('cms.admin.missions.delete');
+
+    Route::post('/services', [CmsAdminController::class, 'storeService'])->name('cms.admin.services.store');
+    Route::put('/services/{id}', [CmsAdminController::class, 'updateService'])->name('cms.admin.services.update');
+    Route::delete('/services/{id}', [CmsAdminController::class, 'deleteService'])->name('cms.admin.services.delete');
+
+    Route::post('/gallery', [CmsAdminController::class, 'storeGallery'])->name('cms.admin.gallery.store');
+    Route::put('/gallery/{id}', [CmsAdminController::class, 'updateGallery'])->name('cms.admin.gallery.update');
+    Route::delete('/gallery/{id}', [CmsAdminController::class, 'deleteGallery'])->name('cms.admin.gallery.delete');
+
+    Route::post('/faqs', [CmsAdminController::class, 'storeFaq'])->name('cms.admin.faqs.store');
+    Route::put('/faqs/sync', [CmsAdminController::class, 'syncFaqs'])->name('cms.admin.faqs.sync');
+    Route::put('/faqs/{id}', [CmsAdminController::class, 'updateFaq'])->name('cms.admin.faqs.update');
+    Route::delete('/faqs/{id}', [CmsAdminController::class, 'deleteFaq'])->name('cms.admin.faqs.delete');
+
+    Route::post('/officers', [CmsAdminController::class, 'storeOfficer'])->name('cms.admin.officers.store');
+    Route::put('/officers/{id}', [CmsAdminController::class, 'updateOfficer'])->name('cms.admin.officers.update');
+    Route::delete('/officers/{id}', [CmsAdminController::class, 'deleteOfficer'])->name('cms.admin.officers.delete');
+});

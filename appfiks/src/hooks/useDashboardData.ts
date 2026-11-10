@@ -47,13 +47,13 @@ export function useDashboardData() {
         categoryBebanIds.has(transaction.categoryId) &&
         ["PENDING_VERIFICATION", "VERIFIED"].includes(transaction.status),
       ).length,
-      journalDrafts: akuntansi.journals.filter((j) => j.status === "DRAFT").length,
-      stockDocsOpen: persediaan.purchases.filter((p) => ["DRAFT", "RECEIVED"].includes(p.status)).length + persediaan.sales.filter((s) => ["DRAFT", "COMPLETED"].includes(s.status)).length,
-      lowStock: persediaan.items.filter((i) => i.isActive && i.currentStock <= (i.minimumStock ?? 0)).length,
+      journalDrafts: akuntansi.journals?.filter((j) => j.status === "DRAFT").length,
+      stockDocsOpen: persediaan.purchases?.filter((p) => ["DRAFT", "RECEIVED"].includes(p.status)).length + persediaan.sales?.filter((s) => ["DRAFT", "COMPLETED"].includes(s.status)).length,
+      lowStock: persediaan.items?.filter((i) => i.isActive && i.currentStock <= (i.minimumStock ?? 0)).length,
       calc,
-      shuToApprove: shu.calculations.filter((c) => c.status === "REVIEWED").length,
-      shuUnpaid: shu.recipients.filter((r) => r.recipientType !== "FUND" && r.paymentStatus !== "PAID" && shu.calculations.find((c) => c.id === r.calculationId)?.status === "APPROVED").length,
-      draftPages: konten.pages.filter((p) => p.status === "DRAFT").length,
+      shuToApprove: shu.calculations?.filter((c) => c.status === "REVIEWED").length,
+      shuUnpaid: shu.recipients?.filter((r) => r.recipientType !== "FUND" && r.paymentStatus !== "PAID" && shu.calculations.find((c) => c.id === r.calculationId)?.status === "APPROVED").length,
+      draftPages: konten.pages?.filter((p) => p.status === "DRAFT").length,
     };
   }, [anggota, pinjaman, keuangan, akuntansi, shu, persediaan, konten, statements, openYear]);
 }
