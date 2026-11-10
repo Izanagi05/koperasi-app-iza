@@ -1,6 +1,8 @@
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "@/context/AppContext";
+import { useAppSelector } from "@/store/hooks";
 import { ROUTES } from "@/config/routes";
 import { StatCard } from "@/components/ui/StatCard";
 import { Badge } from "@/components/ui/Badge";
@@ -24,12 +26,16 @@ import {
 import NoAnggotaProfile from "@/components/common/NoMemberProfile";
 import { useNotice } from "@/hooks/useNotice";
 
-export default function dashboard() {
+export default function Dashboard() {
   const navigate = useNavigate();
 
+  // Data pengguna dan profil anggota dari Redux Auth Slice
+  const currentUser = useAppSelector(
+    (state) => state.autentikasi.currentUser,
+  );
+
+  // Data operasional tetap menggunakan AppContext
   const {
-    currentPengguna,
-    anggota,
     pinjaman,
     simpanan,
     getAnggotaSimpananSummary,
@@ -40,16 +46,16 @@ export default function dashboard() {
   const [depositMonths, setDepositMonths] = useState(1);
   const [notice, notify] = useNotice();
 
-  const anggotaProfile = anggota.find(
-    (m) =>
-      m.userId === currentPengguna.id ||
-      m.id === currentPengguna.memberId,
-  );
+  // Profil anggota langsung dari Auth Slice
+  const anggotaProfile = currentUser.anggota;
+
+  const anggotaStatus =
+    anggotaProfile?.status_keanggotaan?.toUpperCase();
 
   const isCalon =
-    currentPengguna.role === "calon_anggota" ||
-    anggotaProfile?.status === "PENDING_VERIFICATION" ||
-    anggotaProfile?.status === "PAYMENT_PENDING";
+    currentUser.role === "calon_anggota" ||
+    anggotaStatus === "PENDING_VERIFICATION" ||
+    anggotaStatus === "PAYMENT_PENDING";
 
   const navigateToTab = (
     tab: "savings" | "loans" | "transactions",
@@ -66,14 +72,15 @@ export default function dashboard() {
   // --- CALON ANGGOTA VIEW ---
   if (isCalon) {
     const isStep2 =
-      anggotaProfile?.status === "PENDING_VERIFICATION";
+      anggotaStatus === "PENDING_VERIFICATION";
 
     const isStep3 =
-      anggotaProfile?.status === "PAYMENT_PENDING";
+      anggotaStatus === "PAYMENT_PENDING";
 
     return (
       <div className="space-y-6 max-w-5xl mx-auto">
         {notice}
+
         {/* Welcome Banner */}
         <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#DCE3DE] shadow-xs">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -84,12 +91,12 @@ export default function dashboard() {
                 </Badge>
 
                 <span className="text-xs text-[#7A857F] font-mono">
-                  ID: {anggotaProfile?.memberNumber || "CALON-NEW"}
+                  ID: {anggotaProfile?.nomor_anggota || "CALON-NEW"}
                 </span>
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-extrabold text-[#17211C] tracking-tight">
-                Selamat Datang, {currentPengguna.name}!
+                Selamat Datang, {currentUser.name}!
               </h1>
 
               <p className="text-xs sm:text-sm text-[#526158] mt-1.5 leading-relaxed max-w-2xl">
@@ -279,7 +286,7 @@ export default function dashboard() {
                 </span>
                 Menunjukkan nomor registrasi pendaftaran:{" "}
                 <strong className="text-[#0B6B4F] font-mono">
-                  {anggotaProfile?.memberNumber || "CALON-NEW"}
+                  {anggotaProfile?.nomor_anggota || "CALON-NEW"}
                 </strong>
               </li>
             </ul>
@@ -290,7 +297,10 @@ export default function dashboard() {
   }
 
   // --- ANGGOTA AKTIF VIEW ---
-  const anggotaId = anggotaProfile?.id;
+
+  // Pengecekan profil anggota langsung dari Auth Slice
+  const anggotaId = anggotaProfile?.id_anggota;
+
   if (!anggotaId) return <NoAnggotaProfile />;
 
   const submitSimpananDeposit = async () => {
@@ -299,15 +309,19 @@ export default function dashboard() {
         anggotaId,
         depositMonths * COOPERATIVE_RULES.MONTHLY_SAVINGS,
       );
+
       setIsDepositModalOpen(false);
       notify("Setoran simpanan berhasil dicatat.");
     } catch (error: unknown) {
       notify(
-        error instanceof Error ? error.message : "Setoran simpanan gagal dicatat.",
+        error instanceof Error
+          ? error.message
+          : "Setoran simpanan gagal dicatat.",
         "error",
       );
     }
   };
+
   const simpananSummary = getAnggotaSimpananSummary(anggotaId);
 
   const anggotaActivePinjaman = pinjaman.find(
@@ -327,6 +341,7 @@ export default function dashboard() {
   return (
     <div className="space-y-6 sm:space-y-8">
       {notice}
+
       {/* Welcome Bar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 sm:p-7 rounded-2xl border border-[#DCE3DE] shadow-xs">
         <div>
@@ -334,12 +349,12 @@ export default function dashboard() {
             <Badge variant="success">Anggota Aktif</Badge>
 
             <span className="text-xs text-[#7A857F] font-mono">
-              No. Anggota: {anggotaProfile?.memberNumber || "AGT-2024-001"}
+              No. Anggota: {anggotaProfile.nomor_anggota}
             </span>
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#17211C] tracking-tight">
-            Halo, {currentPengguna.name}
+            Halo, {currentUser.name}
           </h1>
 
           <p className="text-xs sm:text-sm text-[#526158] mt-0.5">
@@ -348,7 +363,7 @@ export default function dashboard() {
           </p>
         </div>
 
-        {/* Action buttons (full width on mobile) */}
+        {/* Action buttons */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
           <Button
             variant="secondary"
