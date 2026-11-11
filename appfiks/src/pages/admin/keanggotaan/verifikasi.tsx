@@ -29,9 +29,9 @@ export default function AdminKeanggotaanVerifikasiPage() {
       <PageHeader title="Verifikasi Keanggotaan" description="Sekretaris mencocokkan dokumen fisik dengan data sistem. Verifikasi disetujui hanya jika semua dokumen unggahan berstatus Diterima." />
       {notice}
       {queue.length === 0 ? <EmptyState title="Antrean Verifikasi Kosong" description="Tidak ada calon anggota yang menunggu verifikasi berkas." /> : queue.map((m) => (
-        <Card key={m.id} title={m.fullName} description={`${m.memberNumber} • NIK ${m.nik} • ${m.phone}`} actions={<Link to={ROUTES.admin.keanggotaan.detail.replace(":id", m.id)} className="text-xs font-semibold text-[#0B6B4F] hover:underline">Lihat profil →</Link>}>
+        <Card key={m.id} title={m.fullName || m.nama_lengkap || "-"} description={`${m.memberNumber || "-"} • NIK ${m.nik || "-"} • ${m.phone || m.nomor_telepon || "-"}`} actions={<Link to={ROUTES.admin.keanggotaan.detail.replace(":id", m.id)} className="text-xs font-semibold text-[#0B6B4F] hover:underline">Lihat profil →</Link>}>
           <AnggotaDocuments anggotaId={m.id} canVerify={canVerify} onNotify={notify} />
-          {canVerify && <div className="flex justify-end gap-2 pt-2 border-t border-[#F0F3EF]"><Button size="sm" onClick={() => void approve(m.id, m.fullName)}>Setujui Verifikasi</Button></div>}
+          {canVerify && <div className="flex justify-end gap-2 pt-2 border-t border-[#F0F3EF]"><Button size="sm" onClick={() => void approve(m.id, m.fullName || m.nama_lengkap || "Calon")}>Setujui Verifikasi</Button></div>}
         </Card>
       ))}
     </div>

@@ -181,6 +181,9 @@ const autentikasiSlice = createSlice({
       state.sessionError = null
       state.status = 'succeeded'
       state.error = null
+      try {
+        window.sessionStorage.setItem('koperasi_auth_session', JSON.stringify(action.payload))
+      } catch {}
     },
 
     /** Sesi tidak ada atau sudah dinyatakan tidak valid. */
@@ -192,6 +195,9 @@ const autentikasiSlice = createSlice({
       state.sessionError = null
       state.status = 'idle'
       state.error = null
+      try {
+        window.sessionStorage.removeItem('koperasi_auth_session')
+      } catch {}
     },
 
     /** Pemulihan sesi gagal sementara (misalnya jaringan/server bermasalah). */
@@ -207,6 +213,13 @@ const autentikasiSlice = createSlice({
 
     clearAuthError(state) {
       state.error = null
+    },
+
+    switchCurrentRole(state, action: PayloadAction<PenggunaRole>) {
+      state.currentRole = action.payload
+      if (state.currentUser) {
+        state.currentUser.role = action.payload
+      }
     },
   },
 
@@ -229,6 +242,9 @@ const autentikasiSlice = createSlice({
           state.sessionError = null
           state.status = 'succeeded'
           state.error = null
+          try {
+            window.sessionStorage.setItem('koperasi_auth_session', JSON.stringify(action.payload))
+          } catch {}
         }
       )
 
@@ -258,6 +274,9 @@ const autentikasiSlice = createSlice({
         state.sessionError = null
         state.status = 'loading'
         state.error = null
+        try {
+          window.sessionStorage.removeItem('koperasi_auth_session')
+        } catch {}
       })
 
       // LOGOUT: berhasil

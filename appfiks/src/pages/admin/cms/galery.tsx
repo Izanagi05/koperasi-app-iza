@@ -44,14 +44,6 @@ export default function AdminCmsGalleryPage() {
 
   const gallery = kontenAdmin?.gallery ?? [];
 
-  const handleOpenAdd = () => {
-    setEditingGalleryId(null);
-    setGalleryForm({
-      ...DEFAULT_GALLERY,
-      order_index: gallery.length + 1,
-    });
-  };
-
   const handleOpenEdit = (item: CmsGalleryPayload) => {
     setEditingGalleryId(String(item.id));
     setGalleryForm({ ...item });

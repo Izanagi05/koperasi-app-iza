@@ -1,8 +1,9 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useApp } from "@/context/AppContext";
-import { useAppSelector } from "@/store/hooks";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { createSimpananTransaksi } from "@/store/slices/simpananSlice";
+import { fetchCashTransaksi, fetchKeuanganOverview } from "@/store/slices/keuanganSlice";
 import { ROUTES } from "@/config/routes";
 import { StatCard } from "@/components/ui/StatCard";
 import { Badge } from "@/components/ui/Badge";
@@ -29,18 +30,29 @@ import { useNotice } from "@/hooks/useNotice";
 export default function Dashboard() {
   const navigate = useNavigate();
 
+  const dispatch = useAppDispatch();
+
   // Data pengguna dan profil anggota dari Redux Auth Slice
   const currentUser = useAppSelector(
     (state) => state.autentikasi.currentUser,
   );
 
-  // Data operasional tetap menggunakan AppContext
-  const {
-    pinjaman,
-    simpanan,
-    getAnggotaSimpananSummary,
-    depositSimpananWajib,
-  } = useApp();
+  // Data operasional dari Redux Slice
+  const myPinjaman = useAppSelector((state) => state.pinjaman.myItems);
+  const allPinjaman = useAppSelector((state) => state.pinjaman.allItems);
+  const pinjaman = myPinjaman.length > 0 ? myPinjaman : allPinjaman;
+  const simpanan = useAppSelector((state) => state.simpanan.allItems);
+
+  const getAnggotaSimpananSummary = (mId: string | number) => {
+    const entries = simpanan.filter((item) => String(item.memberId) === String(mId));
+    const pokok = entries
+      .filter((item) => item.type === "POKOK")
+      .reduce((sum, item) => sum + item.amount, 0);
+    const wajib = entries
+      .filter((item) => item.type === "WAJIB")
+      .reduce((sum, item) => sum + item.amount, 0);
+    return { pokok, wajib, total: pokok + wajib };
+  };
 
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const [depositMonths, setDepositMonths] = useState(1);
@@ -305,10 +317,17 @@ export default function Dashboard() {
 
   const submitSimpananDeposit = async () => {
     try {
-      await depositSimpananWajib(
-        anggotaId,
-        depositMonths * COOPERATIVE_RULES.MONTHLY_SAVINGS,
-      );
+      await dispatch(
+        createSimpananTransaksi({
+          memberId: String(anggotaId),
+          type: "WAJIB",
+          amount: depositMonths * COOPERATIVE_RULES.MONTHLY_SAVINGS,
+          transactionDate: new Date().toISOString().slice(0, 10),
+          method: "TUNAI",
+        }),
+      ).unwrap();
+      void dispatch(fetchCashTransaksi());
+      void dispatch(fetchKeuanganOverview());
 
       setIsDepositModalOpen(false);
       notify("Setoran simpanan berhasil dicatat.");
@@ -326,16 +345,16 @@ export default function Dashboard() {
 
   const anggotaActivePinjaman = pinjaman.find(
     (l) =>
-      l.memberId === anggotaId &&
+      String(l.memberId) === String(anggotaId) &&
       (l.status === "ACTIVE" || l.status === "EXTENDED"),
   );
 
-  const nextInstallment = anggotaActivePinjaman?.installments.find(
+  const nextInstallment = anggotaActivePinjaman?.installments?.find(
     (ins) => ins.status === "UPCOMING" || ins.status === "DUE",
   );
 
   const anggotaSimpananHistory = simpanan
-    .filter((s) => s.memberId === anggotaId)
+    .filter((s) => String(s.memberId) === String(anggotaId))
     .slice(0, 5);
 
   return (

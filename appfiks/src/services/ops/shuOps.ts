@@ -109,7 +109,7 @@ export function deriveAnggotaBases(ctx: OpsCtx, year: number): AnggotaBasis[] {
       const pinjaman = s.pinjaman.allItems.filter((l) => l.memberId === m.id)
       const pinjamanIds = new Set(pinjaman.map((l) => l.id))
       return {
-        memberId: m.id, name: m.fullName,
+        memberId: m.id, name: m.fullName ?? m.nama_lengkap ?? '',
         basicSavings: sv.filter((x) => x.type === 'POKOK').reduce((a, x) => a + x.amount, 0),
         mandatorySavings: sv.filter((x) => x.type === 'WAJIB').reduce((a, x) => a + x.amount, 0),
         remainingDebt: pinjaman.filter((l) => ['ACTIVE', 'EXTENDED'].includes(l.status)).reduce((a, l) => a + l.remainingBalance, 0),
@@ -285,7 +285,7 @@ export function payRecipient(
   const remaining = r.netShu - paid
   if (d.amount > remaining) return fail(`Nominal melebihi sisa hak (Rp${remaining.toLocaleString('id-ID')}).`)
   const acct = s.keuangan.cashBankAccounts.find((a) => a.id === d.cashBankAccountId)
-  if (!acct) return fail('Pilih akun kas/bank.')
+  if (!acct || !acct.accountingAccountId) return fail('Pilih akun kas/bank yang valid.')
   if (cashBalance(s.keuangan.transactions, acct.id, acct.openingBalance, acct.openingBalanceDate) < d.amount) return fail(`Saldo ${acct.name} tidak cukup.`)
   const ftId = uid('FT')
   const j = postNewJournal(ctx, {

@@ -86,8 +86,8 @@ export const persediaanApi = {
   // STOCK CATEGORIES
   categories: async (): Promise<MerchandiseCategory[]> => {
     try {
-      const response = await apiRequest<MerchandiseCategory[]>("/kategori-barang");
-      return response.data?.data
+      const response = await apiRequest<any>("/kategori-barang");
+      return (response as any)?.data?.data ?? (response as any)?.data ?? response ?? [];
     } catch (error) {
       handleServiceError(error, "Gagal mengambil kategori barang.");
     }
@@ -125,10 +125,10 @@ export const persediaanApi = {
       if (query?.lowStockOnly !== undefined) {
         params.set("lowStockOnly", String(query.lowStockOnly));
       }
-      const response = await apiRequest<MerchandiseItem[]>(
+      const response = await apiRequest<any>(
         `/barang${params.toString() ? `?${params.toString()}` : ""}`,
       );
-      return response?.data.data
+      return (response as any)?.data?.data ?? (response as any)?.data ?? response ?? [];
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data stok barang.");
     }
@@ -191,11 +191,11 @@ export const persediaanApi = {
       if (query?.from) params.set("from", query.from);
       if (query?.to) params.set("to", query.to);
       if (query?.status) params.set("status", query.status);
-      const response =  await apiRequest<MerchandisePurchase[]>(
+      const response = await apiRequest<any>(
         `/pembelian-barang${params.toString() ? `?${params.toString()}` : ""}`,
       );
         
-      return response.data?.data
+      return (response as any)?.data?.data ?? (response as any)?.data ?? response ?? [];
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data pembelian barang.");
     }

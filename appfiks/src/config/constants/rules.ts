@@ -17,6 +17,7 @@ export const COOPERATIVE_RULES = {
   // Plafon Pinjaman Minimum & Maksimum yang diizinkan sistem
   MIN_LOAN_AMOUNT: 500_000,
   MAX_LOAN_AMOUNT: 50_000_000,
+  MAX_PUBLIC_SIMULATION_AMOUNT: 50_000_000,
 
   // Nilai Tenor Pinjaman yang tersedia (dalam bulan)
   AVAILABLE_TENORS: [3, 6, 12, 18, 24] as const,
@@ -37,4 +38,5 @@ export const COOPERATIVE_INFO = {
   OFFICE_HOURS: 'Senin – Jumat: 08:30 – 16:00 WIB | Sabtu: 08:30 – 12:00 WIB',
   ESTABLISHED_YEAR: 2018,
   LEGAL_NUMBER: 'AHU-0012938.AH.01.26.TAHUN.2018',
+  VILLAGE_LOCATION: 'DKI Jakarta',
 } as const

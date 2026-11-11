@@ -602,7 +602,7 @@ export function PinjamanDetailModal({
 
                     {payment.detail_pembayaran?.length ? (
                       payment.detail_pembayaran.map(
-                        (detail, index) => (
+                        (detail: any, index: number) => (
                           <div
                             key={
                               detail.id_detail_pembayaran_pinjaman ??

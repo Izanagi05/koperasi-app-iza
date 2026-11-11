@@ -103,7 +103,7 @@ export const akuntansiApi = {
       const response = await apiRequest<{ data: AkuntansiPeriod[] }>(
         "/accounting/periods",
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil periode akuntansi.");
     }
@@ -120,7 +120,7 @@ export const akuntansiApi = {
           body: data,
         },
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membuat periode akuntansi.");
     }
@@ -135,7 +135,7 @@ export const akuntansiApi = {
         `/accounting/periods/${encodeURIComponent(id)}`,
         { method: "PATCH", body: data },
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memperbarui periode akuntansi.");
     }
@@ -147,7 +147,7 @@ export const akuntansiApi = {
         `/accounting/periods/${encodeURIComponent(id)}/close`,
         { method: "POST", body: { lock } },
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menutup periode akuntansi.");
     }
@@ -159,7 +159,7 @@ export const akuntansiApi = {
         `/accounting/periods/${encodeURIComponent(id)}/reopen`,
         { method: "POST" },
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membuka kembali periode akuntansi.");
     }
@@ -174,7 +174,7 @@ export const akuntansiApi = {
         `/accounting/periods/${encodeURIComponent(periodId)}/opening-balances`,
         { method: "PUT", body: { balances } },
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyimpan saldo awal.");
     }
@@ -197,7 +197,7 @@ export const akuntansiApi = {
       const response = await apiRequest<{ data: AkuntansiAccount[] }>(
         `/accounting/accounts${params.toString() ? `?${params.toString()}` : ""}`,
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil daftar akun akuntansi.");
     }
@@ -216,7 +216,7 @@ export const akuntansiApi = {
           body: data,
         },
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal menyimpan akun akuntansi.");
     }
@@ -237,7 +237,7 @@ export const akuntansiApi = {
       const response = await apiRequest<{ data: GeneralJournal[] }>(
         `/accounting/journals${params.toString() ? `?${params.toString()}` : ""}`,
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil jurnal umum.");
     }
@@ -248,7 +248,7 @@ export const akuntansiApi = {
       const response = await apiRequest<{ data: GeneralJournal }>(
         `/accounting/journals/${encodeURIComponent(id)}`,
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil detail jurnal.");
     }
@@ -265,7 +265,7 @@ export const akuntansiApi = {
           body: data,
         },
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membuat jurnal umum.");
     }
@@ -283,7 +283,7 @@ export const akuntansiApi = {
           body: data,
         },
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memperbarui jurnal umum.");
     }
@@ -297,7 +297,7 @@ export const akuntansiApi = {
           method: "POST",
         },
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memposting jurnal umum.");
     }
@@ -315,7 +315,7 @@ export const akuntansiApi = {
           body: { reason },
         },
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membatalkan jurnal umum.");
     }
@@ -327,7 +327,7 @@ export const akuntansiApi = {
       const response = await apiRequest<{ data: TrialBalanceReport }>(
         `/reports/trial-balance?date=${encodeURIComponent(date)}`,
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil laporan neraca saldo.");
     }
@@ -339,7 +339,7 @@ export const akuntansiApi = {
       const response = await apiRequest<{ data: ProfitAndLossStatement }>(
         `/reports/phu?year=${encodeURIComponent(String(year))}`,
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil laporan PHU.");
     }
@@ -351,7 +351,7 @@ export const akuntansiApi = {
       const response = await apiRequest<{ data: BalanceSheet }>(
         `/reports/neraca?date=${encodeURIComponent(date)}`,
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil laporan neraca.");
     }
@@ -371,7 +371,7 @@ export const akuntansiApi = {
       const response = await apiRequest<{ data: AccountLedgerReport }>(
         `/accounting/accounts/${encodeURIComponent(accountId)}/ledger${params.toString() ? `?${params.toString()}` : ""}`,
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil buku besar akun.");
     }
@@ -381,7 +381,7 @@ export const akuntansiApi = {
   akunKasBank: async (): Promise<AkunKasBank[]> => {
     try {
       const response = await apiRequest<{ data: AkunKasBank[] }>("/akun-kas-bank");
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil daftar akun kas bank.");
     }
@@ -392,7 +392,7 @@ export const akuntansiApi = {
       const response = await apiRequest<{ data: AkunKasBank }>(
         `/akun-kas-bank/${encodeURIComponent(String(id))}`,
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil detail akun kas bank.");
     }
@@ -409,7 +409,7 @@ export const akuntansiApi = {
           body: data,
         },
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal membuat akun kas bank.");
     }
@@ -427,7 +427,7 @@ export const akuntansiApi = {
           body: data,
         },
       );
-      return response.data?.data;
+      return (response as any)?.data?.data ?? response.data;
     } catch (error) {
       handleServiceError(error, "Gagal memperbarui akun kas bank.");
     }

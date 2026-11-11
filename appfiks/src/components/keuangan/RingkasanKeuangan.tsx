@@ -120,7 +120,7 @@ export default function RingkasanKeuangan() {
       key: "opening",
       header: "Saldo Awal",
       align: "right",
-      render: (account) => rp(account.openingBalance),
+      render: (account) => rp(account.openingBalance ?? 0),
     },
     {
       key: "movement",

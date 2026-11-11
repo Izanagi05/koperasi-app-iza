@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useApp } from "@/context/AppContext";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { applyForPinjaman } from "@/store/slices/pinjamanSlice";
 import { COOPERATIVE_RULES } from "@/config/constants/rules";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -9,7 +10,8 @@ import { rp } from "@/utils/format";
 
 /** Form pengajuan pinjaman anggota (memakai aturan & kalkulator yang sama dengan halaman pinjaman). */
 export default function PinjamanApplyModal({ isOpen, onClose, onSubmitted }: { isOpen: boolean; onClose: () => void; onSubmitted?: () => void }) {
-  const { submitPinjamanApplication } = useApp();
+  const dispatch = useAppDispatch();
+  const currentPengguna = useAppSelector((state) => state.autentikasi.currentUser);
   const [amount, setAmount] = useState(5_000_000);
   const [tenor, setTenor] = useState(6);
   const [purpose, setPurpose] = useState("");
@@ -21,12 +23,18 @@ export default function PinjamanApplyModal({ isOpen, onClose, onSubmitted }: { i
   const submit = async () => {
     if (amount < COOPERATIVE_RULES.MIN_LOAN_AMOUNT || amount > COOPERATIVE_RULES.MAX_LOAN_AMOUNT) return setError(`Nominal harus ${rp(COOPERATIVE_RULES.MIN_LOAN_AMOUNT)} – ${rp(COOPERATIVE_RULES.MAX_LOAN_AMOUNT)}.`);
     if (!purpose.trim()) return setError("Keperluan wajib diisi.");
+    if (!currentPengguna.memberId) {
+      return setError("Profil anggota belum terhubung ke akun yang sedang login.");
+    }
     try {
-      await submitPinjamanApplication({
-        principalAmount: amount,
-        tenorMonths: tenor,
-        purpose,
-      });
+      await dispatch(
+        applyForPinjaman({
+          principalAmount: amount,
+          tenorMonths: tenor,
+          purpose,
+          memberId: currentPengguna.memberId,
+        })
+      ).unwrap();
       setPurpose("");
       setError("");
       onSubmitted?.();

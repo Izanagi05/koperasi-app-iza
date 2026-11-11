@@ -74,6 +74,8 @@ export const IconSimpanan: React.FC<IconProps> = ({
   </svg>
 );
 
+export const IconSavings = IconSimpanan;
+
 // Ikon Pinjaman
 export const IconPinjaman: React.FC<IconProps> = ({
   className = "",
@@ -866,3 +868,4 @@ export const IconEye: React.FC<IconProps> = ({
 // Alias untuk menyesuaikan nama ekspor dengan import yang digunakan AdminSidebar.
 export const IconAnggota = IconMembers;
 export const IconLogAudit = IconAudit;
+export const IconPenggunaCheck = IconCheck;

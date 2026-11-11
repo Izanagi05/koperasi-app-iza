@@ -100,7 +100,7 @@ export function postPurchase(ctx: OpsCtx, id: string, cashBankAccountId: string)
   if (!p) return fail('Pembelian tidak ditemukan.')
   if (p.status !== 'RECEIVED') return fail('Terima barang terlebih dahulu sebelum diposting.')
   const acct = s.keuangan.cashBankAccounts.find((a) => a.id === cashBankAccountId)
-  if (!acct) return fail('Pilih akun kas/bank pembayaran.')
+  if (!acct || !acct.accountingAccountId) return fail('Pilih akun kas/bank pembayaran yang valid.')
   if (cashBalance(s.keuangan.transactions, acct.id, acct.openingBalance, acct.openingBalanceDate) < p.total) return fail(`Saldo ${acct.name} tidak cukup.`)
   const ftId = uid('FT')
   const j = postNewJournal(ctx, {
@@ -187,7 +187,7 @@ export function postSale(ctx: OpsCtx, id: string, cashBankAccountId: string): Re
   if (!sale) return fail('Penjualan tidak ditemukan.')
   if (sale.status !== 'COMPLETED') return fail('Selesaikan penjualan (serah barang) terlebih dahulu.')
   const acct = s.keuangan.cashBankAccounts.find((a) => a.id === cashBankAccountId)
-  if (!acct) return fail('Pilih akun kas/bank penerimaan.')
+  if (!acct || !acct.accountingAccountId) return fail('Pilih akun kas/bank penerimaan yang valid.')
   const cogs = sale.lines.reduce((a, l) => a + (l.subtotalCostOfGoods ?? 0), 0)
   const ftId = uid('FT')
   const j1 = postNewJournal(ctx, {

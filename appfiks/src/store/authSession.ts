@@ -36,8 +36,30 @@ export function ensureAuthSession(): Promise<void> {
     clearLegacyDemoSession()
 
     if (!getApiAccessToken()) {
+      try {
+        window.sessionStorage.removeItem("koperasi_auth_session")
+      } catch {}
       store.dispatch(autentikasiActions.clearSession())
       return
+    }
+
+    // Periksa apakah sesi sudah tersimpan di sessionStorage (misal dari login atau verifikasi sebelumnya)
+    try {
+      const cached = window.sessionStorage.getItem("koperasi_auth_session")
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (parsed?.user && parsed?.role) {
+          store.dispatch(
+            autentikasiActions.setCurrentUser({
+              user: parsed.user,
+              role: parsed.role,
+            }),
+          )
+          return
+        }
+      }
+    } catch {
+      // Abaikan bila sessionStorage error
     }
 
     try {
@@ -46,16 +68,26 @@ export function ensureAuthSession(): Promise<void> {
 
       if (!role) {
         clearApiAccessToken()
+        try {
+          window.sessionStorage.removeItem("koperasi_auth_session")
+        } catch {}
         store.dispatch(autentikasiActions.clearSession())
         return
       }
 
+      const mappedUser = mapApiPenggunaToAppPengguna(profile.user, role)
       store.dispatch(
         autentikasiActions.setCurrentUser({
-          user: mapApiPenggunaToAppPengguna(profile.user, role),
+          user: mappedUser,
           role,
         }),
       )
+      try {
+        window.sessionStorage.setItem(
+          "koperasi_auth_session",
+          JSON.stringify({ user: mappedUser, role }),
+        )
+      } catch {}
     } catch (error: unknown) {
       // Masalah jaringan/server bukan bukti bahwa JWT invalid. Jangan
       // menciptakan identitas demo; tahan token agar dapat dicoba lagi setelah

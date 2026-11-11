@@ -12,14 +12,14 @@ import { logAudit, fail, nowStamp, ok, today, uid, type OpsCtx, type Result } fr
 
 // ── Keanggotaan ──
 export function updateAnggotaProfile(ctx: OpsCtx, anggota: Anggota): Result<Anggota> {
-  if (!anggota.fullName.trim()) return fail('Nama lengkap wajib diisi.')
-  if (!/^\d{16}$/.test(anggota.nik)) return fail('NIK harus 16 digit angka.')
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(anggota.email)) return fail('Format email tidak valid.')
-  if (!/^[0-9+\-\s]{8,16}$/.test(anggota.phone)) return fail('Nomor telepon tidak valid.')
+  if (!anggota.fullName?.trim()) return fail('Nama lengkap wajib diisi.')
+  if (!/^\d{16}$/.test(String(anggota.nik ?? ''))) return fail('NIK harus 16 digit angka.')
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(anggota.email ?? ''))) return fail('Format email tidak valid.')
+  if (!/^[0-9+\-\s]{8,16}$/.test(String(anggota.phone ?? ''))) return fail('Nomor telepon tidak valid.')
   const dup = ctx.getState().koperasi.members.find((m) => m.nik === anggota.nik && m.id !== anggota.id)
   if (dup) return fail('NIK sudah terdaftar pada anggota lain.')
   ctx.dispatch(koperasiActions.memberUpdated({
-    member: anggota, audit: createLogAuditLog(ctx.actor, ctx.role, 'UPDATE', 'ANGGOTA', anggota.id, `Biodata ${anggota.fullName} diperbarui.`),
+    member: anggota, audit: createLogAuditLog(ctx.actor, ctx.role, 'UPDATE', 'ANGGOTA', anggota.id, `Biodata ${anggota.fullName ?? anggota.nama_lengkap ?? ''} diperbarui.`),
   }))
   return ok(anggota)
 }

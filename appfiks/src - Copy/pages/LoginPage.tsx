@@ -1,0 +1,243 @@
+import React, { useState } from 'react'
+import { Eye, EyeOff, ShieldCheck, ArrowRight, ArrowLeft } from 'lucide-react'
+import { useApp } from '../context/AppContext'
+import { UserRole } from '../types'
+import { COOPERATIVE_INFO } from '../constants/rules'
+import { Testimonial, TestimonialCard, GlassInputWrapper } from '../components/ui/sign-in'
+
+type Page = 'home' | 'login' | 'register'
+
+interface LoginPageProps {
+  onNavigate: (page: Page, targetRole?: UserRole) => void
+}
+
+const LOGIN_TESTIMONIALS: Testimonial[] = [
+  {
+    avatarSrc: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120&h=120&fit=crop&crop=face',
+    name: 'Ibu Siti Rahmawati',
+    handle: 'Anggota Sejak 2021',
+    text: 'Sistem keuangan sangat transparan. Pinjaman usaha warung saya bebas dari praktik rente dan denda harian.',
+  },
+  {
+    avatarSrc: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&h=120&fit=crop&crop=face',
+    name: 'Budi Santoso',
+    handle: 'Anggota Aktif #001',
+    text: 'Buku kas dan pembagian SHU dapat dipantau langsung dari dashboard anggota secara berkala.',
+  },
+]
+
+export default function LoginPage({ onNavigate }: LoginPageProps) {
+  const { switchRole, loginWithCredentials, isBackendConnected } = useApp()
+  const [showPassword, setShowPassword] = useState(false)
+  const [form, setForm] = useState({ identifier: '', password: '' })
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    if (!form.identifier.trim() || !form.password) {
+      setError('Mohon lengkapi username/email dan password Anda.')
+      return
+    }
+
+    setLoading(true)
+
+    try {
+      // Coba otentikasi nyata ke backend Laravel
+      const role = await loginWithCredentials(form.identifier.trim(), form.password)
+      if (role) {
+        setLoading(false)
+        onNavigate('login', role)
+        return
+      }
+    } catch (err: any) {
+      console.warn('Backend login response:', err.message)
+      setError(err.message || 'Username atau password yang Anda masukkan salah.')
+      setLoading(false)
+      return
+    }
+
+    // Fallback role detection jika server offline
+    const id = form.identifier.toLowerCase()
+    let targetRole: UserRole = 'anggota'
+    if (id.includes('superadmin') || id.includes('admin') || id.includes('ketua')) targetRole = 'ketua'
+    else if (id.includes('benda') || id.includes('nurul')) targetRole = 'bendahara'
+    else if (id.includes('sekre') || id.includes('fauzi')) targetRole = 'sekretaris'
+    else if (id.includes('awas') || id.includes('suyanto')) targetRole = 'pengawas'
+    else if (id.includes('calon') || id.includes('hendra')) targetRole = 'calon_anggota'
+
+    switchRole(targetRole)
+
+    setTimeout(() => {
+      setLoading(false)
+      onNavigate('login', targetRole)
+    }, 350)
+  }
+
+  return (
+    <div className="h-[100dvh] flex flex-col md:flex-row font-sans w-[100dvw] overflow-y-auto bg-[#F7F8F5] text-[#17211C]">
+      {/* ─── Left column: sign-in form ─── */}
+      <section className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-12 overflow-y-auto">
+        <div className="w-full max-w-md py-4">
+          
+          {/* Back button */}
+          <div className="animate-element animate-delay-100 flex items-center justify-between mb-6">
+            <button
+              onClick={() => onNavigate('home')}
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[#526158] hover:text-[#075D20] transition-colors cursor-pointer group"
+            >
+              <div className="w-7 h-7 rounded-xl border border-[#DCE3DE] bg-white flex items-center justify-center group-hover:border-[#075D20] group-hover:bg-emerald-50/50 transition-colors shadow-2xs">
+                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5 text-[#526158] group-hover:text-[#075D20]" />
+              </div>
+              <span>Kembali ke Beranda</span>
+            </button>
+
+            <span className="text-[11px] font-semibold text-[#7A857F] uppercase tracking-wider font-mono">
+              Portal Resmi
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-5">
+            {/* Title & Description with 21st.dev staggered fadeSlideIn */}
+            <div>
+              <div className="animate-element animate-delay-100 flex items-center gap-2 mb-2.5">
+                <img
+                  src="/assets/logo.png"
+                  alt="Logo Koperasi"
+                  className="w-7 h-7 object-contain rounded-full bg-white p-0.5 border border-stone-200 shadow-2xs"
+                />
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Koperasi Peduli Buruh Migran Indramayu</span>
+                </div>
+              </div>
+              <h1 className="animate-element animate-delay-200 text-3xl sm:text-4xl font-extrabold leading-tight text-[#17211C] tracking-tight">
+                Masuk ke Portal
+              </h1>
+              <p className="animate-element animate-delay-200 text-xs sm:text-sm text-[#526158] mt-1.5 leading-relaxed">
+                Akses terpadu untuk anggota dan pengurus koperasi simpan pinjam gotong royong.
+              </p>
+            </div>
+
+            {/* Form */}
+            <form className="space-y-4" onSubmit={handleSubmit}>
+              {error && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium">
+                  {error}
+                </div>
+              )}
+
+              <div className="animate-element animate-delay-300">
+                <label className="text-xs font-bold text-[#17211C] block mb-1.5">Username atau Email</label>
+                <GlassInputWrapper>
+                  <input
+                    id="login-identifier"
+                    name="identifier"
+                    type="text"
+                    value={form.identifier}
+                    onChange={(e) => setForm({ ...form, identifier: e.target.value })}
+                    placeholder="Masukkan username atau email terdaftar"
+                    className="w-full bg-white text-xs sm:text-sm p-3.5 rounded-2xl focus:outline-none text-[#17211C] placeholder:text-[#7A857F]"
+                  />
+                </GlassInputWrapper>
+              </div>
+
+              <div className="animate-element animate-delay-400">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-bold text-[#17211C]">Password</label>
+                  <button
+                    type="button"
+                    onClick={() => alert('Silakan hubungi Sekretariat / Pengurus Koperasi di kantor atau via WhatsApp resmi koperasi untuk bantuan reset kata sandi.')}
+                    className="text-[11px] font-semibold text-[#075D20] hover:underline cursor-pointer"
+                  >
+                    Lupa password?
+                  </button>
+                </div>
+                <GlassInputWrapper>
+                  <div className="relative">
+                    <input
+                      id="login-password"
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={form.password}
+                      onChange={(e) => setForm({ ...form, password: e.target.value })}
+                      placeholder="Masukkan password Anda"
+                      className="w-full bg-white text-xs sm:text-sm p-3.5 pr-11 rounded-2xl focus:outline-none text-[#17211C] placeholder:text-[#7A857F]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute inset-y-0 right-3 flex items-center cursor-pointer text-[#7A857F] hover:text-[#17211C] p-1"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </GlassInputWrapper>
+              </div>
+
+              <button
+                id="btn-login-submit"
+                type="submit"
+                disabled={loading}
+                className="animate-element animate-delay-600 w-full min-h-[44px] rounded-xl bg-[#075D20] hover:bg-[#054919] font-bold text-xs sm:text-sm text-white transition-all cursor-pointer shadow-xs hover:shadow-md active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-70 mt-1"
+              >
+                {loading ? (
+                  <span>Memproses Masuk...</span>
+                ) : (
+                  <>
+                    <span>Masuk ke Akun Portal</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <p className="animate-element animate-delay-700 text-center text-xs text-[#526158]">
+              Belum terdaftar sebagai anggota?{' '}
+              <button
+                type="button"
+                onClick={() => onNavigate('register')}
+                className="text-[#075D20] font-bold hover:underline cursor-pointer"
+              >
+                Daftar Calon Anggota Baru &rarr;
+              </button>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ─── Right column: hero image + testimonials (21st.dev style) ─── */}
+      <section className="hidden lg:block flex-1 relative p-4 xl:p-6">
+        <div
+          className="animate-slide-right animate-delay-300 absolute inset-4 xl:inset-6 rounded-3xl bg-cover bg-center overflow-hidden shadow-2xl border border-stone-800"
+          style={{
+            backgroundImage: `url('https://images.unsplash.com/photo-1600880292089-90a7e086ee0c?w=1200&h=900&fit=crop&auto=format')`,
+          }}
+        >
+          {/* Subtle dark gradient overlay with cooperative green tint */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#091510] via-[#091510]/60 to-black/40" />
+
+          {/* Top Floating Badge */}
+          <div className="absolute top-8 left-8 right-8 flex items-center justify-between text-white/90">
+            <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-semibold">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Sistem Koperasi Berbadan Hukum RI</span>
+            </div>
+            <span className="font-mono text-xs text-white/70 bg-black/40 px-3 py-1 rounded-full backdrop-blur-md">
+              UU No. 25/1992
+            </span>
+          </div>
+
+          {/* Testimonials at bottom matching 21st.dev pattern */}
+          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex gap-4 px-8 w-full justify-center">
+            <TestimonialCard testimonial={LOGIN_TESTIMONIALS[0]} delay="animate-delay-1000" />
+            <div className="hidden xl:flex">
+              <TestimonialCard testimonial={LOGIN_TESTIMONIALS[1]} delay="animate-delay-1200" />
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  )
+}

@@ -24,7 +24,7 @@ export default function AdminKeanggotaanCalonPage() {
     { key: "k", header: "Kontak", render: (m) => <div>{m.phone}<div className="text-[10px] text-[#7A857F]">{m.email}</div></div> },
     { key: "d", header: "Daftar", render: (m) => fmtDate(m.registrationDate) },
     { key: "b", header: "Berkas", render: () => "Periksa di halaman verifikasi" },
-    { key: "s", header: "Status", render: (m) => <AnggotaStatusBadge status={m.status} /> },
+    { key: "s", header: "Status", render: (m) => <AnggotaStatusBadge status={(m.status as any) || 'PENDING_VERIFICATION'} /> },
     { key: "x", header: "", align: "right", render: (m) => (
       <div className="flex justify-end gap-3 font-semibold" onClick={(e) => e.stopPropagation()}>
         {m.status === "PENDING_VERIFICATION" && canVerify && <button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => setDialog({ kind: "verify", m })}>Verifikasi</button>}

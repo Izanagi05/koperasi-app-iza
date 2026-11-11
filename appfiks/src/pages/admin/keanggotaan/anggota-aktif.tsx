@@ -28,7 +28,7 @@ export default function AdminKeanggotaanAnggotaAktifPage() {
     { key: "a", header: "Aktif Sejak", render: (m) => fmtDate(m.activatedAt) },
     { key: "s", header: "Simpanan", align: "right", render: (m) => rp(simpananSummary(m.id).total) },
     { key: "p", header: "Sisa Pinjaman", align: "right", render: (m) => (debt(m.id) ? <span className="text-amber-700 font-semibold tabular-nums">{rp(debt(m.id))}</span> : "-") },
-    { key: "st", header: "Status", render: (m) => <AnggotaStatusBadge status={m.status} /> },
+    { key: "st", header: "Status", render: (m) => <AnggotaStatusBadge status={(m.status as any) || 'ACTIVE'} /> },
   ];
 
   return (

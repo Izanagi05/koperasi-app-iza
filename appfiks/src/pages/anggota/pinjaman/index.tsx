@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { useApp } from "@/context/AppContext";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { applyForPinjaman, payPinjamanInstallment } from "@/store/slices/pinjamanSlice";
+import { fetchCashTransaksi, fetchKeuanganOverview } from "@/store/slices/keuanganSlice";
 import { StatCard } from "@/components/ui/StatCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -21,13 +23,12 @@ import { useNotice } from "@/hooks/useNotice";
 import NoAnggotaProfile from "@/components/common/NoMemberProfile";
 
 export default function AnggotaPinjamanIndexPage() {
-  const {
-    currentPengguna,
-    anggota,
-    pinjaman,
-    submitPinjamanApplication,
-    payInstallment,
-  } = useApp();
+  const dispatch = useAppDispatch();
+  const currentPengguna = useAppSelector((state) => state.autentikasi.currentUser);
+  const anggota = useAppSelector((state) => state.anggota.allItems);
+  const myPinjaman = useAppSelector((state) => state.pinjaman.myItems);
+  const allPinjaman = useAppSelector((state) => state.pinjaman.allItems);
+  const pinjaman = myPinjaman.length > 0 ? myPinjaman : allPinjaman;
 
   const anggotaProfile = anggota.find(
     (m) =>
@@ -72,13 +73,20 @@ export default function AnggotaPinjamanIndexPage() {
     e.preventDefault();
 
     if (!purpose.trim()) return;
+    if (!anggotaId) {
+      notify("Profil anggota belum terhubung ke akun yang sedang login.", "error");
+      return;
+    }
 
     try {
-      await submitPinjamanApplication({
-        principalAmount: amount,
-        tenorMonths: tenor,
-        purpose,
-      });
+      await dispatch(
+        applyForPinjaman({
+          principalAmount: amount,
+          tenorMonths: tenor,
+          purpose,
+          memberId: String(anggotaId),
+        }),
+      ).unwrap();
       setIsApplyModalOpen(false);
       setPurpose("");
       notify("Pengajuan pinjaman berhasil dikirim.");
@@ -92,7 +100,16 @@ export default function AnggotaPinjamanIndexPage() {
 
   const handlePayInstallment = async (pinjamanId: string, installmentId: string) => {
     try {
-      await payInstallment(pinjamanId, installmentId);
+      await dispatch(
+        payPinjamanInstallment({
+          loanId: pinjamanId,
+          installmentId,
+          date: new Date().toISOString().slice(0, 10),
+          method: "TUNAI",
+        }),
+      ).unwrap();
+      void dispatch(fetchCashTransaksi());
+      void dispatch(fetchKeuanganOverview());
       notify("Pembayaran angsuran berhasil dicatat.");
     } catch (error: unknown) {
       notify(

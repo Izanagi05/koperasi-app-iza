@@ -31,11 +31,33 @@ export default function AdminKeanggotaanDetailPage() {
   };
   const totalSimpanan = sv.pokok + sv.wajib;
   const myPinjaman = pinjaman.filter((l) => l.memberId === m.id);
-  const info: Array<[string, string]> = [["No. Anggota", m.memberNumber], ["NIK", m.nik], ["Tempat/Tgl Lahir", `${m.birthPlace}, ${fmtDate(m.birthDate)}`], ["Pekerjaan", m.occupation], ["Email", m.email], ["Telepon", m.phone], ["Alamat", m.address], ["Tanggal Daftar", fmtDate(m.registrationDate)], ["Diverifikasi", m.verifiedAt ? `${fmtDate(m.verifiedAt)} oleh ${m.verifiedBy}` : "-"], ["Diaktifkan", fmtDate(m.activatedAt)], ["No. Kuitansi Simp. Pokok", m.simpananPokokReceiptNumber ?? "-"]];
+  const info: Array<[string, string]> = [
+    ["No. Anggota", m.memberNumber || m.nomor_anggota || "-"],
+    ["NIK", m.nik || "-"],
+    ["Tempat/Tgl Lahir", `${m.birthPlace || m.tempat_lahir || "-"}, ${fmtDate(m.birthDate || m.tanggal_lahir || undefined)}`],
+    ["Pekerjaan", m.occupation || m.pekerjaan || "-"],
+    ["Email", m.email || "-"],
+    ["Telepon", m.phone || m.nomor_telepon || "-"],
+    ["Alamat", m.address || m.alamat || "-"],
+    ["Tanggal Daftar", fmtDate(m.registrationDate || m.created_at || undefined)],
+    ["Diverifikasi", m.verifiedAt ? `${fmtDate(m.verifiedAt)} oleh ${m.verifiedBy || "-"}` : "-"],
+    ["Diaktifkan", fmtDate(m.activatedAt || undefined)],
+    ["No. Kuitansi Simp. Pokok", m.simpananPokokReceiptNumber ?? "-"],
+  ];
 
   return (
     <div className="space-y-6">
-      <PageHeader title={m.fullName} description={`${m.memberNumber}`} actions={<><Link to={ROUTES.admin.keanggotaan.root} className="text-xs font-semibold text-[#526158] hover:text-[#17211C]">← Daftar</Link><AnggotaStatusBadge status={m.status} />{canVerify && <Button size="sm" variant="secondary" onClick={() => setEdit(true)}>Ubah Biodata</Button>}</>} />
+      <PageHeader
+        title={m.fullName || m.nama_lengkap || m.name || "-"}
+        description={`${m.memberNumber || m.nomor_anggota || "-"}`}
+        actions={
+          <>
+            <Link to={ROUTES.admin.keanggotaan.root} className="text-xs font-semibold text-[#526158] hover:text-[#17211C]">← Daftar</Link>
+            <AnggotaStatusBadge status={(m.status as any) || 'ACTIVE'} />
+            {canVerify && <Button size="sm" variant="secondary" onClick={() => setEdit(true)}>Ubah Biodata</Button>}
+          </>
+        }
+      />
       {notice}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4"><StatCard label="Simpanan Pokok" value={rp(sv.pokok)} /><StatCard label="Simpanan Wajib" value={rp(sv.wajib)} /><StatCard label="Total Simpanan" value={rp(totalSimpanan)} variant="highlight" /><StatCard label="Pinjaman" value={myPinjaman.length} subValue={rp(myPinjaman.filter((l) => ["ACTIVE", "EXTENDED"].includes(l.status)).reduce((s, l) => s + l.remainingBalance, 0)) + " sisa"} /></div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

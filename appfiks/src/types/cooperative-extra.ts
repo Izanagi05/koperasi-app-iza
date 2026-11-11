@@ -9,7 +9,7 @@ export interface KeuanganCategory {
   direction: 'INCOME' | 'EXPENSE' | 'TRANSFER'
   reportGroup: string
   reportPosition?: string
-  requiresVerification: boolean
+  requiresVerification?: boolean
   description?: string
   accountingAccountId?: string
   isActive: boolean

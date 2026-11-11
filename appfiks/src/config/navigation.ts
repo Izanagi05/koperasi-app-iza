@@ -1,4 +1,4 @@
-import type { AnggotaStatus } from "@/types/auth";
+// AnggotaStatus import removed - not needed here
 import { ROUTES } from "./routes";
 
 export type NavItem = { label: string; to: string };
@@ -22,7 +22,7 @@ export const ADMIN_MENU: NavItem[] = [
   { label: "Pengaturan", to: ROUTES.admin.pengaturan },
 ];
 
-export const MEMBER_MENU: Record<AnggotaStatus, NavItem[]> = {
+export const MEMBER_MENU: Record<'calon' | 'anggota', NavItem[]> = {
   calon: [
     { label: "Dashboard", to: ROUTES.calonAnggota.dashboard },
     { label: "Profil", to: ROUTES.calonAnggota.profil },

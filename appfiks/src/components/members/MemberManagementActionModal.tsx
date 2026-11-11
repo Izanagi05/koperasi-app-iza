@@ -1,9 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
 import {
   IconPlus,
-  IconCheck,
 } from "@/components/ui/Icons";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {

@@ -111,8 +111,8 @@ export function useApp(): AppContextType {
     anggota.push(anggotaState.detailMember);
   }
 
-  const registerNewAnggota: AppContextType["registerNewMember"] = (anggotaData) =>
-    dispatch(createAnggota(anggotaData)).unwrap();
+  const registerNewAnggota: AppContextType["registerNewMember"] = (anggotaData: any) =>
+    dispatch(createAnggota(anggotaData as any)).unwrap() as any;
 
   const verifyAnggotaPhysical: AppContextType["verifyMemberPhysical"] = (
     anggotaId,
@@ -173,8 +173,8 @@ export function useApp(): AppContextType {
     dispatch(approvePinjamanApplication({ loanId: pinjamanId })).unwrap();
 
   const disbursePinjaman: AppContextType["disburseLoan"] = async (pinjamanId) => {
-    const pinjaman = await dispatch(
-      disbursePinjamanThunk({ loanId: pinjamanId, date: today() }),
+    const pinjaman: any = await dispatch(
+      disbursePinjamanThunk({ loanId: pinjamanId, tanggal_pencairan: today(), metode_pencairan: 'TUNAI' } as any),
     ).unwrap();
     void dispatch(fetchCashTransaksi());
     void dispatch(fetchKeuanganOverview());

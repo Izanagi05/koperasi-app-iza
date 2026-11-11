@@ -30,15 +30,20 @@ export interface PinjamanPeriodRow {
 
 export interface PinjamanInstallmentRow {
   id_angsuran: number | string;
+  id_angsuran_pinjaman?: number | string;
   nomor_angsuran?: number;
+  bulan_ke?: number;
   tanggal_jatuh_tempo?: string;
   jumlah_pokok?: string | number;
   jumlah_jasa?: string | number;
   jumlah_biaya_administrasi?: string | number;
+  nominal_angsuran?: string | number;
+  nominal?: string | number;
   total_tagihan?: string | number;
   jumlah_dibayar?: string | number;
   sisa_tagihan?: string | number;
   status: string;
+  pembayaran?: any;
 }
 
 export interface PinjamanPaymentAllocation {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/config/routes";
-import { useApp } from "@/context/AppContext";
+import { useAppSelector } from "@/store/hooks";
 import { Modal } from "@/components/ui/Modal";
 import { StatCard } from "@/components/ui/StatCard";
 import { Badge } from "@/components/ui/Badge";
@@ -12,7 +12,8 @@ import type { CashTransaksi } from "@/types";
 
 /** Riwayat pembayaran pinjaman (angsuran pokok + biaya admin), bersumber dari catatan kas. */
 export default function PaymentsView({ openDetailId, returnTo }: { openDetailId?: string; returnTo?: string }) {
-  const { cashTransaksi, pinjaman } = useApp();
+  const cashTransaksi = useAppSelector((state) => state.keuangan.cashTransactions);
+  const pinjaman = useAppSelector((state) => state.pinjaman.allItems);
   const navigate = useNavigate();
   const [detailId, setDetailId] = useState<string | null>(openDetailId ?? null);
   useEffect(() => { if (openDetailId) setDetailId(openDetailId); }, [openDetailId]);

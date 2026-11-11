@@ -78,7 +78,7 @@ export const SEED_CASH_ACCOUNTS: CashBankAccount[] = [
   { id: 'CB-BANK', name: 'Rekening Bank Koperasi', type: 'BANK', bankName: 'Bank Rakyat Indonesia', accountNumber: '0123-01-004567-50-1', accountOwner: 'KSP Berkah Bersama', accountingAccountId: '1102', isActive: true },
 ]
 
-const cat = (id: string, code: string, name: string, direction: KeuanganCategory['direction'], akuntansiAccountId?: string): KeuanganCategory => ({ id, code, name, direction, accountingAccountId: akuntansiAccountId, isActive: true })
+const cat = (id: string, code: string, name: string, direction: KeuanganCategory['direction'], akuntansiAccountId?: string): KeuanganCategory => ({ id, code, name, direction, reportGroup: direction === 'INCOME' ? 'Pendapatan' : direction === 'EXPENSE' ? 'Beban' : 'Transfer', requiresVerification: false, accountingAccountId: akuntansiAccountId, isActive: true })
 export const SEED_FINANCE_CATEGORIES: KeuanganCategory[] = [
   cat('CAT-SP', 'IN-SP', 'Setoran Simpanan Pokok', 'INCOME', '3101'),
   cat('CAT-SW', 'IN-SW', 'Setoran Simpanan Wajib', 'INCOME', '3102'),

@@ -10,7 +10,11 @@ export default function AdminPinjamanPencairanPage() {
   const dispatch = useAppDispatch();
   const runDisbursement = async (pinjamanId: string) => {
     const pinjaman = await dispatch(
-      disbursePinjaman({ loanId: pinjamanId, date: new Date().toISOString().slice(0, 10) }),
+      disbursePinjaman({
+        loanId: pinjamanId,
+        tanggal_pencairan: new Date().toISOString().slice(0, 10),
+        metode_pencairan: "TUNAI",
+      } as any),
     ).unwrap();
     void dispatch(fetchCashTransaksi());
     void dispatch(fetchKeuanganOverview());

@@ -92,7 +92,7 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
   threshold = 0.05,
   className = "",
   once = true,
-  as: Tag = "div",
+  as: _Tag = "div",
 }) => {
   const ref = useRef<HTMLDivElement>(null);
 

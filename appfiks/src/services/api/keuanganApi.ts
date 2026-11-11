@@ -219,6 +219,8 @@ function mapExpenseStatus(
       return "PAID";
     case "CANCELLED":
       return "CANCELLED";
+    default:
+      return "DRAFT";
   }
 }
 

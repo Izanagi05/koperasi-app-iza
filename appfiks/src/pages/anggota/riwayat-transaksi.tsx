@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useApp } from "@/context/AppContext";
+import { useAppSelector } from "@/store/hooks";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import {
@@ -10,13 +10,11 @@ import {
 } from "@/components/ui/Icons";
 
 export default function AnggotaRiwayatTransaksiPage() {
-  const {
-    currentPengguna,
-    anggota,
-    simpanan,
-    pinjaman,
-    cashTransaksi,
-  } = useApp();
+  const currentPengguna = useAppSelector((state) => state.autentikasi.currentUser);
+  const anggota = useAppSelector((state) => state.anggota.allItems);
+  const simpanan = useAppSelector((state) => state.simpanan.allItems);
+  const pinjaman = useAppSelector((state) => state.pinjaman.allItems);
+  const cashTransaksi = useAppSelector((state) => state.keuangan.cashTransactions);
 
   const anggotaProfile = anggota.find(
     (m) =>

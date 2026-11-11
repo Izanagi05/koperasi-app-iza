@@ -9,7 +9,8 @@ interface CmsSectionLayoutProps {
   notice?: ReactNode;
   isLoading?: boolean;
   isSaving?: boolean;
-  onSave: () => void;
+  showSave?: boolean;
+  onSave?: () => void;
 }
 
 export default function CmsSectionLayout({
@@ -19,7 +20,8 @@ export default function CmsSectionLayout({
   notice,
   isLoading = false,
   isSaving = false,
-  onSave,
+  showSave = true,
+  onSave = () => {},
 }: CmsSectionLayoutProps) {
   return (
     <div className="space-y-6">
@@ -60,25 +62,27 @@ export default function CmsSectionLayout({
         <>
           {children}
 
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 sm:p-5 bg-white rounded-2xl border border-[#DCE3DE] shadow-xs">
-            <div className="text-xs text-stone-500">
-              Pastikan perubahan konten sudah sesuai sebelum dipublikasikan.
-            </div>
+          {showSave && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 sm:p-5 bg-white rounded-2xl border border-[#DCE3DE] shadow-xs">
+              <div className="text-xs text-stone-500">
+                Pastikan perubahan konten sudah sesuai sebelum dipublikasikan.
+              </div>
 
-            <button
-              type="button"
-              onClick={onSave}
-              disabled={isSaving}
-              className="inline-flex items-center justify-center gap-2 min-w-[180px] px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {isSaving ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Save className="w-4 h-4" />
-              )}
-              {isSaving ? "Menyimpan..." : "Simpan Perubahan"}
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={onSave}
+                disabled={isSaving}
+                className="inline-flex items-center justify-center gap-2 min-w-[180px] px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isSaving ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4" />
+                )}
+                {isSaving ? "Menyimpan..." : "Simpan Perubahan"}
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>

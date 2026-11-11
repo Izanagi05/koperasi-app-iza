@@ -120,6 +120,8 @@ export default function AdminPinjamanIndexPage() {
     currentPengguna?.role ?? "",
   ).toLowerCase();
 
+  const userRole = currentPengguna?.role;
+
   const isPetugas = [
     "admin",
     "ketua",
@@ -128,7 +130,7 @@ export default function AdminPinjamanIndexPage() {
   ].includes(role);
 
   const canCreate =
-    hasPermission(role, "loans.create") || isPetugas;
+    hasPermission(userRole, "loans.create") || isPetugas;
 
   const canReview =
     role === "admin" || role === "bendahara";
@@ -142,11 +144,11 @@ export default function AdminPinjamanIndexPage() {
   const canCancel = isPetugas;
 
   const canDisburse =
-    hasPermission(role, "loans.disburse") ||
+    hasPermission(userRole, "loans.disburse") ||
     ["admin", "ketua", "bendahara"].includes(role);
 
   const canExtend =
-    hasPermission(role, "loans.extend") ||
+    hasPermission(userRole, "loans.extend") ||
     ["admin", "ketua", "bendahara"].includes(role);
 
   // Data anggota menggunakan kolom asli dari tabel anggota.

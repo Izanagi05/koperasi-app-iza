@@ -63,6 +63,74 @@ export const createSimpananTransaksi = createAsyncThunk<
   }
 });
 
+// SUBMIT MEMBER SAVINGS DEPOSIT (QRIS / TUNAI)
+export const submitSavingsDeposit = createAsyncThunk<
+  { transaction: SimpananTransaksi; message: string },
+  {
+    memberId: string;
+    memberName: string;
+    type: SimpananTransaksi["type"];
+    amount: number;
+    paymentMethod: "QRIS" | "TUNAI" | string;
+    id_jenis_simpanan?: number | string;
+    id_simpanan?: number | string;
+    proofImage?: string;
+    notes?: string;
+    recordedBy?: string;
+  },
+  SimpananThunkConfig
+>("simpanan/submitSavingsDeposit", async (data, { rejectWithValue }) => {
+  try {
+    const today = new Date().toISOString().split("T")[0];
+    const refNum = `DEP-${Date.now().toString().slice(-6)}`;
+    const newTx: SimpananTransaksi = {
+      id: `SAV-${Date.now()}`,
+      referenceNumber: refNum,
+      memberId: data.memberId,
+      memberName: data.memberName,
+      type: data.type,
+      amount: data.amount,
+      status: "PENDING_VERIFIKASI",
+      paymentMethod: data.paymentMethod,
+      proofImageUrl: data.proofImage,
+      transactionDate: today,
+      recordedBy: data.recordedBy || data.memberName,
+      notes: data.notes || `Setoran ${data.type} mandiri via ${data.paymentMethod}`,
+    };
+    const res = await simpananApi.submitDeposit(data);
+    return {
+      transaction: newTx,
+      message: res.message || "Setoran simpanan dan bukti transfer berhasil dikirim. Menunggu verifikasi Bendahara.",
+    };
+  } catch (error) {
+    return rejectWithValue(getErrorMessage(error));
+  }
+});
+
+// VERIFY SAVINGS DEPOSIT (ADMIN/BENDAHARA)
+export const verifySavingsDeposit = createAsyncThunk<
+  { id: string; isApproved: boolean; rejectionReason?: string; verifiedAt: string },
+  {
+    savingsId: string;
+    isApproved: boolean;
+    rejectionReason?: string;
+  },
+  SimpananThunkConfig
+>("simpanan/verifySavingsDeposit", async ({ savingsId, isApproved, rejectionReason }, { rejectWithValue }) => {
+  try {
+    await simpananApi.verifyDeposit(savingsId, isApproved, rejectionReason);
+    const today = new Date().toISOString().split("T")[0];
+    return {
+      id: savingsId,
+      isApproved,
+      rejectionReason,
+      verifiedAt: today,
+    };
+  } catch (error) {
+    return rejectWithValue(getErrorMessage(error));
+  }
+});
+
 // FETCH MEMBER SAVINGS SUMMARY
 export const fetchAnggotaSimpananSummary = createAsyncThunk<
   AnggotaSimpananSummaryState,
@@ -300,6 +368,27 @@ const simpananSlice = createSlice({
           action.payload ??
           action.error.message ??
           "Gagal membuat transaksi simpanan.";
+      })
+
+      // SUBMIT SAVINGS DEPOSIT (MEMBER)
+      .addCase(submitSavingsDeposit.fulfilled, (state, action) => {
+        state.allItems.unshift(action.payload.transaction);
+      })
+
+      // VERIFY SAVINGS DEPOSIT (ADMIN)
+      .addCase(verifySavingsDeposit.fulfilled, (state, action) => {
+        const { id, isApproved, rejectionReason, verifiedAt } = action.payload;
+        state.allItems = state.allItems.map((item) => {
+          if (String(item.id) === String(id) || String(item.id_transaksi_simpanan) === String(id)) {
+            return {
+              ...item,
+              status: isApproved ? "CONFIRMED" : "DITOLAK",
+              verifiedAt,
+              rejectionReason: !isApproved ? (rejectionReason || "Bukti transfer tidak valid/dana tidak masuk.") : undefined,
+            };
+          }
+          return item;
+        });
       })
 
       // FETCH MEMBER SAVINGS SUMMARY

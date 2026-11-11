@@ -1,4 +1,3 @@
-import React from "react";
 import { ScrollReveal } from "./ScrollReveal";
 
 type Page = "home" | "login" | "register";

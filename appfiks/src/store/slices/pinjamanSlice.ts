@@ -1184,10 +1184,11 @@ const pinjamanSlice = createSlice({
       })
 
       .addCase(savePinjamanProduct.fulfilled, (state, action) => {
+        const targetId = (action.payload as any).id_pinjaman ?? action.payload.id;
         state.products = [
           action.payload,
           ...state.products.filter(
-            (item) => item.id_pinjaman !== action.payload.id_pinjaman,
+            (item) => ((item as any).id_pinjaman ?? item.id) !== targetId,
           ),
         ];
       })

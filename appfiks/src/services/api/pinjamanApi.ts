@@ -12,11 +12,15 @@ import type {
 export type SkemaPembayaranPinjaman = "tetap" | "bebas";
 
 export interface CreatePinjamanApplicationDto {
-  id_jenis_pinjaman: number;
-  skema_pembayaran: SkemaPembayaranPinjaman;
-  jumlah_pokok_pengajuan: number;
-  tenor_bulan_diajukan: number;
+  id_jenis_pinjaman?: number;
+  skema_pembayaran?: SkemaPembayaranPinjaman;
+  jumlah_pokok_pengajuan?: number;
+  tenor_bulan_diajukan?: number;
   tujuan?: string | null;
+  principalAmount?: number;
+  tenorMonths?: number;
+  purpose?: string;
+  memberId?: string;
 }
 export interface JenisPinjaman {
   id_jenis_pinjaman: number;
@@ -225,11 +229,19 @@ export const pinjamanApi = {
     data: CreatePinjamanApplicationDto,
   ): Promise<Pinjaman> => {
     try {
+      const payload = {
+        id_jenis_pinjaman: data.id_jenis_pinjaman ?? 1,
+        skema_pembayaran: data.skema_pembayaran ?? "bebas",
+        jumlah_pokok_pengajuan: data.jumlah_pokok_pengajuan ?? data.principalAmount ?? 0,
+        tenor_bulan_diajukan: data.tenor_bulan_diajukan ?? data.tenorMonths ?? 0,
+        tujuan: data.tujuan ?? data.purpose ?? null,
+      };
+
       const response = await apiRequest<unknown>(
         "/pinjaman/storeDariAnggota",
         {
           method: "POST",
-          body: data,
+          body: payload,
         },
       );
 

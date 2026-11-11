@@ -1,4 +1,4 @@
-import { SignInPage, Testimonial } from "@/components/ui/sign-in";
+import { SignInPage, type Testimonial } from "@/components/ui/sign-in";
 
 const sampleTestimonials: Testimonial[] = [
   {

@@ -10,6 +10,7 @@ import { HOME_BY_ROLE, canAccess } from "@/config/access";
 import { ROUTES } from "@/config/routes";
 import { store } from "@/store";
 import { ensureAuthSession } from "@/store/authSession";
+import { getApiAccessToken } from "@/services/api/client";
 import type { Role } from "@/types/auth";
 
 const OFFICERS: Role[] = [
@@ -57,6 +58,9 @@ export function requireRoleLoader(
 }
 
 export async function guestOnlyLoader() {
+  if (!getApiAccessToken()) {
+    return null;
+  }
   await ensureAuthSession();
   const autentikasi = store.getState().autentikasi;
 
@@ -86,11 +90,25 @@ export function RequireRole({
   allow: Role[];
   adminAreaCheck?: boolean;
 }) {
+  const sessionInitialized = useAppSelector(
+    (state) => state.autentikasi.sessionInitialized,
+  );
   const isAuthenticated = useAppSelector(
     (state) => state.autentikasi.isAuthenticated,
   );
   const pengguna = useAppSelector((state) => state.autentikasi.currentUser);
   const location = useLocation();
+
+  if (!sessionInitialized) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-stone-50">
+        <div className="flex items-center gap-3 text-stone-500 text-sm">
+          <div className="w-5 h-5 border-2 border-[#0B6B4F] border-t-transparent rounded-full animate-spin" />
+          <span>Memuat sesi...</span>
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return (

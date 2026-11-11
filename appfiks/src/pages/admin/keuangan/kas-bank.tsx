@@ -63,7 +63,7 @@ export default function AdminKeuanganKasBankPage() {
   const columns: Column<CashBankAccount>[] = [
     { key: "n", header: "Akun", render: (a) => <div><div className="font-semibold text-[#17211C]">{a.name}</div><div className="text-[10px] text-[#7A857F]">{a.code}{a.accountNumber ? ` • ${a.accountNumber}` : ""}</div></div> },
     { key: "t", header: "Jenis", render: (a) => <Badge variant={a.type === "BANK" ? "info" : "neutral"} size="sm">{a.type === "BANK" ? "Bank" : "Kas Tunai"}</Badge> },
-    { key: "o", header: "Saldo Awal", align: "right", render: (a) => <span className="tabular-nums">{rp(a.openingBalance)}</span> },
+    { key: "o", header: "Saldo Awal", align: "right", render: (a) => <span className="tabular-nums">{rp(a.openingBalance ?? 0)}</span> },
     { key: "b", header: "Saldo", align: "right", render: (a) => <span className="tabular-nums font-bold">{rp(balance(a))}</span> },
     { key: "s", header: "Status", render: (a) => <Badge variant={a.isActive ? "success" : "neutral"} size="sm">{a.isActive ? "Aktif" : "Nonaktif"}</Badge> },
     { key: "x", header: "", align: "right", render: (a) => (<div className="flex justify-end gap-3 font-semibold"><button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => setSelected(a.id)}>Mutasi</button>{canEdit && <button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ ...a }); }}>Ubah</button>}</div>) },

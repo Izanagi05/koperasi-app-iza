@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
-import { useApp } from '../../context/AppContext'
+import { useAppDispatch, useAppSelector } from '../../store/hooks'
+import { logoutPengguna } from '../../store/slices/autentikasiSlice'
 import { IconShield } from './Icons'
 
 interface IdleSessionModalProps {
@@ -13,15 +14,18 @@ export const IdleSessionModal: React.FC<IdleSessionModalProps> = ({
   warningCountdownSeconds = 60,
   onSessionExpired,
 }) => {
-  const { isAuthenticated, logoutUser } = useApp()
+  const dispatch = useAppDispatch()
+  const isAuthenticated = useAppSelector((state) => state.autentikasi.isAuthenticated)
+  const logoutUser = useCallback(() => {
+    void dispatch(logoutPengguna())
+  }, [dispatch])
   const [showWarning, setShowWarning] = useState(false)
   const [secondsRemaining, setSecondsRemaining] = useState(warningCountdownSeconds)
 
-  const idleTimerRef = useRef<NodeJS.Timeout | null>(null)
-  const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const lastActivityTimeRef = useRef<number>(Date.now())
 
-  const totalIdleMs = idleTimeoutMinutes * 60 * 1000
   const warningThresholdMs = (idleTimeoutMinutes * 60 - warningCountdownSeconds) * 1000
 
   const handleLogout = useCallback(() => {

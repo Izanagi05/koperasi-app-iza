@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HOME_BY_ROLE } from "@/config/access";
-import { useApp } from "@/context/AppContext";
+import { useAppSelector } from "@/store/hooks";
 
 /** Ditampilkan bila pengurus membuka portal anggota/calon dan tidak punya profil keanggotaan. */
 export default function NoAnggotaProfile() {
-  const { currentPengguna } = useApp();
+  const currentPengguna = useAppSelector((state) => state.autentikasi.currentUser);
   return (
     <EmptyState
       title="Halaman Khusus Anggota"

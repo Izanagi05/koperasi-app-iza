@@ -307,7 +307,7 @@ export const fetchKeuanganOverview = createAsyncThunk<
       const saldoKas = state.keuangan.cashBankAccounts.reduce(
         (total, account) => {
           const movements = state.keuangan.transactions.reduce(
-            (balance, transaction) => {
+            (balance = 0, transaction) => {
               if (
                 transaction.status !== "POSTED" ||
                 (account.openingBalanceDate &&
@@ -330,9 +330,9 @@ export const fetchKeuanganOverview = createAsyncThunk<
                   : -transaction.amount)
               );
             },
-            account.openingBalance,
+            account.openingBalance ?? 0,
           );
-          return total + movements;
+          return total + (movements ?? 0);
         },
         0,
       );

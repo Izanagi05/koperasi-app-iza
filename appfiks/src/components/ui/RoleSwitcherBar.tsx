@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
-import { useApp } from '../../context/AppContext'
-import { UserRole } from '../../types'
+import { useAppDispatch, useAppSelector } from '../../store/hooks'
+import { autentikasiActions } from '../../store/slices/autentikasiSlice'
+import type { UserRole } from '../../types'
 import { getRoleBadgeLabel } from '../../services/rbac'
-import { IconShield, IconChevronDown } from './Icons'
+import { IconShield } from './Icons'
 
 interface RoleSwitcherBarProps {
   currentView: 'public' | 'member' | 'admin' | 'login' | 'register'
@@ -13,7 +14,9 @@ export const RoleSwitcherBar: React.FC<RoleSwitcherBarProps> = ({
   currentView,
   onNavigateView,
 }) => {
-  const { currentUser, switchRole } = useApp()
+  const dispatch = useAppDispatch()
+  const currentUser = useAppSelector((state) => state.autentikasi.currentUser)
+  const switchRole = (r: UserRole) => dispatch(autentikasiActions.switchCurrentRole(r))
   const currentBadge = getRoleBadgeLabel(currentUser.role)
   const [isMinimized, setIsMinimized] = useState(true)
 

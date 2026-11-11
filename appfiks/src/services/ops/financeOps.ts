@@ -89,6 +89,7 @@ export function postKeuanganTransaksi(ctx: OpsCtx, id: string): Result<KeuanganT
   const cat = s.categories.find((c) => c.id === tx.categoryId)
   const acct = s.cashBankAccounts.find((a) => a.id === tx.cashBankAccountId)
   if (!cat || !acct) return fail('Kategori atau akun kas tidak ditemukan.')
+  if (!acct.accountingAccountId) return fail('Akun kas belum terhubung ke akun akuntansi.')
   const counter = (tx.sourceModule === 'MANUAL' && tx.sourceId) || cat.accountingAccountId
   if (!counter) return fail('Akun lawan belum ditentukan.')
   if (tx.direction === 'EXPENSE' && cashBalance(s.transactions, acct.id, acct.openingBalance, acct.openingBalanceDate) < tx.amount) return fail(`Saldo ${acct.name} tidak cukup untuk pengeluaran ini.`)
@@ -194,7 +195,7 @@ export function payExpense(ctx: OpsCtx, id: string, cashBankAccountId: string, p
   if (!e) return fail('Biaya tidak ditemukan.')
   if (e.status !== 'APPROVED') return fail('Biaya harus disetujui sebelum dibayar.')
   const acct = s.cashBankAccounts.find((a) => a.id === cashBankAccountId)
-  if (!acct) return fail('Pilih akun kas/bank pembayaran.')
+  if (!acct || !acct.accountingAccountId) return fail('Pilih akun kas/bank pembayaran yang valid.')
   const expenseAcc = e.accountingAccountId ?? s.categories.find((c) => c.id === e.categoryId)?.accountingAccountId
   if (!expenseAcc) return fail('Akun beban belum ditentukan.')
   if (cashBalance(s.transactions, acct.id, acct.openingBalance, acct.openingBalanceDate) < e.amount) return fail(`Saldo ${acct.name} tidak cukup.`)

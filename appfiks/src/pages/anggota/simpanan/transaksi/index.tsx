@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/config/routes";
-import { useApp } from "@/context/AppContext";
+import { useAppDispatch } from "@/store/hooks";
+import { createSimpananTransaksi } from "@/store/slices/simpananSlice";
+import { fetchCashTransaksi, fetchKeuanganOverview } from "@/store/slices/keuanganSlice";
 import { useMe } from "@/hooks/useMe";
 import { COOPERATIVE_RULES } from "@/config/constants/rules";
 import { Button } from "@/components/ui/Button";
@@ -16,7 +18,7 @@ import { fmtDate, rp } from "@/utils/format";
 import type { SimpananTransaksi } from "@/types";
 
 export function AnggotaSimpananTransaksiView({ autoOpenCreate }: { autoOpenCreate?: boolean }) {
-  const { depositSimpananWajib } = useApp();
+  const dispatch = useAppDispatch();
   const { me, mySimpanan } = useMe();
   const navigate = useNavigate();
   const [notice, notify] = useNotice();
@@ -29,10 +31,17 @@ export function AnggotaSimpananTransaksiView({ autoOpenCreate }: { autoOpenCreat
   const save = async () => {
     if (!(months >= 1 && months <= 12)) return setError("Jumlah bulan 1-12.");
     try {
-      await depositSimpananWajib(
-        me.id,
-        months * COOPERATIVE_RULES.MONTHLY_SAVINGS,
-      );
+      await dispatch(
+        createSimpananTransaksi({
+          memberId: me.id,
+          type: "WAJIB",
+          amount: months * COOPERATIVE_RULES.MONTHLY_SAVINGS,
+          transactionDate: new Date().toISOString().slice(0, 10),
+          method: "TUNAI",
+        }),
+      ).unwrap();
+      void dispatch(fetchCashTransaksi());
+      void dispatch(fetchKeuanganOverview());
       notify(`Setoran ${months} bulan (${rp(months * COOPERATIVE_RULES.MONTHLY_SAVINGS)}) berhasil dicatat.`);
       close();
     } catch (caught: unknown) {

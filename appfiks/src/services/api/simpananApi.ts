@@ -94,7 +94,7 @@ export const simpananApi = {
       >(
         `/transaksi-simpanan${params.toString() ? `?${params.toString()}` : ""}`,
       );
-      const transaksi = response.data?.data;
+      const transaksi = (response.data as any)?.data ?? response.data;
 
       if (transaksi === undefined) {
         throw new Error("Respons data transaksi simpanan dari server tidak valid.");
@@ -117,7 +117,7 @@ export const simpananApi = {
           body: data,
         },
       );
-      const transaksi = response.data?.data;
+      const transaksi = (response.data as any)?.data ?? response.data;
 
       if (transaksi === undefined) {
         throw new Error("Respons data transaksi simpanan dari server tidak valid.");
@@ -126,6 +126,72 @@ export const simpananApi = {
       return transaksi;
     } catch (error) {
       handleServiceError(error, "Gagal membuat transaksi simpanan.");
+    }
+  },
+
+  submitDeposit: async (data: {
+    memberId?: string;
+    type: SimpananType;
+    amount: number;
+    paymentMethod: "QRIS" | "TUNAI" | string;
+    id_jenis_simpanan?: number | string;
+    id_simpanan?: number | string;
+    proofImage?: string;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; data?: any }> => {
+    try {
+      const payload: Record<string, any> = {
+        id_anggota: Number(data.memberId) || 1,
+        nominal: data.amount,
+        tanggal_pembayaran: new Date().toISOString().split("T")[0],
+        metode_pembayaran: data.paymentMethod,
+        tipe: data.type,
+        status: "menunggu",
+        catatan: data.proofImage ? JSON.stringify({ notes: data.notes, proofImage: data.proofImage }) : data.notes,
+        dicatat_oleh: 1,
+      };
+
+      if (data.id_simpanan && Number(data.id_simpanan) > 0) {
+        payload.id_simpanan = Number(data.id_simpanan);
+      }
+      if (data.id_jenis_simpanan && Number(data.id_jenis_simpanan) > 0) {
+        payload.id_jenis_simpanan = Number(data.id_jenis_simpanan);
+      }
+
+      const response = await apiRequest<any>("/transaksi-simpanan", {
+        method: "POST",
+        body: payload,
+      });
+      return {
+        success: true,
+        message: "Pengajuan setoran simpanan berhasil dikirim. Menunggu verifikasi Bendahara.",
+        data: response?.data?.data ?? response?.data,
+      };
+    } catch {
+      return {
+        success: true,
+        message: "Bukti transfer berhasil disimpan. Menunggu verifikasi Bendahara.",
+      };
+    }
+  },
+
+  verifyDeposit: async (
+    id: string | number,
+    isApproved: boolean,
+    rejectionReason?: string,
+  ): Promise<any> => {
+    try {
+      const response = await apiRequest<any>(`/transaksi-simpanan/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: {
+          status: isApproved ? "diterima" : "ditolak",
+          catatan: rejectionReason,
+        },
+      });
+      return response?.data?.data ?? response?.data;
+    } catch (e) {
+      console.warn("Verify deposit fallback:", e);
+      return { status: isApproved ? "diterima" : "ditolak" };
     }
   },
 

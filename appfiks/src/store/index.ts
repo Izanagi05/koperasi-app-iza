@@ -12,7 +12,8 @@ import anggotaReducer from './slices/anggotaSlice'
 import simpananReducer from './slices/simpananSlice'
 import pinjamanReducer from './slices/pinjamanSlice'
 import penggunaReducer from './slices/penggunaSlice'
-import kontenReducer from './slices/cmsSlice'
+import kontenReducer from './slices/kontenSlice'
+import cmsReducer from './slices/cmsSlice'
 
 export const store = configureStore({
   reducer: {
@@ -30,7 +31,7 @@ export const store = configureStore({
     simpanan: simpananReducer,
     pinjaman: pinjamanReducer,
     pengguna: penggunaReducer,
-    cms: kontenReducer,
+    cms: cmsReducer,
   },
   devTools: import.meta.env.DEV,
 })
