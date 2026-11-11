@@ -1,7 +1,7 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
 export const inputCls =
-  "w-full px-3 py-2 rounded-xl border border-[#DCE3DE] text-sm font-medium focus:outline-none focus:border-[#0B6B4F] bg-[#F8FAF7] disabled:opacity-60";
+  "w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-sm font-medium text-[#17211C] transition-colors placeholder:text-[#A0AAA4] focus:border-[#09A46E] focus:outline-none focus:ring-2 focus:ring-[#09A46E]/10 disabled:cursor-not-allowed disabled:opacity-60";
 
 export function Field({
   label,
@@ -16,7 +16,7 @@ export function Field({
 }) {
   return (
     <div className={className}>
-      <label className="block text-xs font-semibold text-[#17211C] mb-1">{label}</label>
+      <label className="mb-1 block text-xs font-bold text-[#526158]">{label}</label>
       {children}
       {hint && <p className="text-[11px] text-[#7A857F] mt-1">{hint}</p>}
     </div>

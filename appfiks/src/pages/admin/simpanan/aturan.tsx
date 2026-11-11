@@ -34,7 +34,7 @@ export default function AdminSimpananAturanPage() {
     { key: "v", header: "Berlaku", render: (r) => `${fmtDate(r.effectiveFrom)}${r.effectiveUntil ? ` – ${fmtDate(r.effectiveUntil)}` : " →"}` },
     { key: "s", header: "Status", render: (r) => <Badge variant={r.isActive ? "success" : "neutral"} size="sm">{r.isActive ? "Aktif" : "Nonaktif"}</Badge> },
     { key: "c", header: "Diubah Oleh", render: (r) => r.changedBy },
-    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (r: SimpananRule) => <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: r.id, savingsTypeId: r.savingsTypeId, defaultAmount: r.defaultAmount ?? 0, targetAmount: r.targetAmount ?? 0, paymentPeriod: r.paymentPeriod, effectiveFrom: r.effectiveFrom, effectiveUntil: r.effectiveUntil ?? "", isActive: r.isActive }); }}>Ubah</button> }] : []),
+    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (r: SimpananRule) => <button type="button" className="text-[#09A46E] font-semibold hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: r.id, savingsTypeId: r.savingsTypeId, defaultAmount: r.defaultAmount ?? 0, targetAmount: r.targetAmount ?? 0, paymentPeriod: r.paymentPeriod, effectiveFrom: r.effectiveFrom, effectiveUntil: r.effectiveUntil ?? "", isActive: r.isActive }); }}>Ubah</button> }] : []),
   ];
   const save = async () => {
     if (!form) return;

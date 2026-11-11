@@ -22,7 +22,7 @@ export default function AdminAkuntansiJurnalDetailPage() {
   const [dialog, setDialog] = useState<"post" | "cancel" | null>(null);
 
   const j = akuntansi.journals.find((x) => x.id === id);
-  if (!j) return <EmptyState title="Jurnal Tidak Ditemukan" description="Jurnal mungkin sudah dihapus atau ID salah." action={<Link to={ROUTES.admin.akuntansi.jurnal.root} className="text-[#0B6B4F] font-semibold text-sm">← Kembali ke daftar jurnal</Link>} />;
+  if (!j) return <EmptyState title="Jurnal Tidak Ditemukan" description="Jurnal mungkin sudah dihapus atau ID salah." action={<Link to={ROUTES.admin.akuntansi.jurnal.root} className="text-[#09A46E] font-semibold text-sm">← Kembali ke daftar jurnal</Link>} />;
 
   const canEdit = can("accounting.manage");
   const period = akuntansi.periods.find((p) => p.id === j.accountingPeriodId);
@@ -56,7 +56,7 @@ export default function AdminAkuntansiJurnalDetailPage() {
             <tbody className="divide-y divide-[#F0F3EF]">
               {j.lines.map((l, i) => (
                 <tr key={l.id ?? i}>
-                  <td className="py-2.5"><span className="font-mono text-[#0B6B4F] font-semibold">{nameOf(l.accountingAccountId)?.code}</span> <span className={`font-medium ${l.credit > 0 ? "pl-6" : ""}`}>{nameOf(l.accountingAccountId)?.name ?? l.accountingAccountId}</span></td>
+                  <td className="py-2.5"><span className="font-mono text-[#09A46E] font-semibold">{nameOf(l.accountingAccountId)?.code}</span> <span className={`font-medium ${l.credit > 0 ? "pl-6" : ""}`}>{nameOf(l.accountingAccountId)?.name ?? l.accountingAccountId}</span></td>
                   <td className="text-[#526158]">{l.description ?? ""}</td>
                   <td className="text-right tabular-nums">{l.debit ? rp(l.debit) : ""}</td>
                   <td className="text-right tabular-nums">{l.credit ? rp(l.credit) : ""}</td>

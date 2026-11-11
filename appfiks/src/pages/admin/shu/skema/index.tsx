@@ -27,12 +27,12 @@ export default function AdminShuSkemaIndexPage() {
   const [error, setError] = useState("");
 
   const columns: Column<ShuScheme>[] = [
-    { key: "c", header: "Kode", render: (s) => <span className="font-mono font-semibold text-[#0B6B4F]">{s.code}</span> },
+    { key: "c", header: "Kode", render: (s) => <span className="font-mono font-semibold text-[#09A46E]">{s.code}</span> },
     { key: "n", header: "Skema", render: (s) => <div><div className="font-semibold text-[#17211C]">{s.name}</div><div className="text-[10px] text-[#7A857F] max-w-md">{s.description}</div></div> },
     { key: "y", header: "Tahun", render: (s) => s.fiscalYear },
     { key: "k", header: "Komponen", align: "right", render: (s) => { const components = shu.schemeComponentsSchemeId === s.id ? shu.schemeComponents : null; const v = components ? validateScheme(components) : null; return <span className={v && !v.valid ? "text-amber-700 font-semibold" : ""}>{components?.length ?? "—"}{v && !v.valid ? " ⚠" : ""}</span>; } },
     { key: "s", header: "Status", render: (s) => <StatusBadge status={s.status} /> },
-    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (s: ShuScheme) => s.status !== "APPROVED" ? <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={(e) => { e.stopPropagation(); setError(""); setForm({ id: s.id, code: s.code, name: s.name, description: s.description ?? "", fiscalYear: s.fiscalYear, allocationBasis: s.allocationBasis }); }}>Ubah</button> : null }] : []),
+    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (s: ShuScheme) => s.status !== "APPROVED" ? <button type="button" className="text-[#09A46E] font-semibold hover:underline cursor-pointer" onClick={(e) => { e.stopPropagation(); setError(""); setForm({ id: s.id, code: s.code, name: s.name, description: s.description ?? "", fiscalYear: s.fiscalYear, allocationBasis: s.allocationBasis }); }}>Ubah</button> : null }] : []),
   ];
 
   const save = async () => {

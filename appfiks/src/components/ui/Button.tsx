@@ -44,11 +44,11 @@ export const Button: React.FC<ButtonProps> = ({
 
   const variantStyles: Record<ButtonVariant, string> = {
     primary:
-      'bg-[#0B6B4F] text-white hover:bg-[#064E3B] active:bg-[#043327] shadow-sm hover:shadow transition-colors',
+      'bg-[#09A46E] text-white hover:bg-[#078559] active:bg-[#066e49] shadow-xs hover:shadow transition-colors',
     secondary:
       'bg-[#F0F3EF] text-[#17211C] hover:bg-[#E2E8E1] active:bg-[#D4DDD2] border border-[#DCE3DE]',
     outline:
-      'border border-[#0B6B4F] text-[#0B6B4F] hover:bg-[#0B6B4F]/5 active:bg-[#0B6B4F]/10',
+      'border border-[#DCE3DE] text-[#17211C] hover:bg-[#F8FAF7] hover:border-[#09A46E]/40 active:bg-[#F0F3EF]',
     ghost:
       'text-[#526158] hover:text-[#17211C] hover:bg-stone-100 active:bg-stone-200',
     danger:
@@ -56,9 +56,9 @@ export const Button: React.FC<ButtonProps> = ({
     amber:
       'bg-amber-600 text-white hover:bg-amber-700 active:bg-amber-800 shadow-sm',
     emerald:
-      'bg-[#0B6B4F] text-white hover:bg-[#064E3B] active:bg-[#043327] shadow-sm',
+      'bg-[#09A46E] text-white hover:bg-[#078559] active:bg-[#066e49] shadow-xs',
     'subtle-emerald':
-      'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 active:bg-emerald-200 border border-emerald-200',
+      'bg-[#E8F7F1] text-[#09A46E] hover:bg-[#D4EFE4] active:bg-[#BDE7D4] border border-[#09A46E]/30',
     'subtle-amber':
       'bg-amber-50 text-amber-900 hover:bg-amber-100 active:bg-amber-200 border border-amber-300',
   }

@@ -173,7 +173,7 @@ export default function PurchasesView({
       key: "number",
       header: "No. Dokumen",
       render: (purchase) => (
-        <span className="font-mono font-semibold text-[#0B6B4F]">
+        <span className="font-mono font-semibold text-[#09A46E]">
           {purchase.number}
         </span>
       ),

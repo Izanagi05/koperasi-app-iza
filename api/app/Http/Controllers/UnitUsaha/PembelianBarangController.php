@@ -28,6 +28,11 @@ class PembelianBarangController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
+            if (!$request->filled('nomor_pembelian')) {
+                $request->merge([
+                    'nomor_pembelian' => sprintf('PB-%s-%04d', now()->format('Ymd'), mt_rand(1000, 9999))
+                ]);
+            }
             $validated = $request->validate([
                 'nomor_pembelian' => ['required', 'string', Rule::unique('pembelian_barang', 'nomor_pembelian')],
                 'tanggal_pembelian' => ['required', 'date'],
@@ -38,7 +43,15 @@ class PembelianBarangController extends Controller
                 'dicatat_oleh' => ['required', 'integer', 'exists:users,id'],
             ]);
             $item = PembelianBarang::query()->create($validated);
-            return $this->success('Data pembelian barang berhasil ditambahkan.', $item, 201);
+
+            // Integrasi otomatis pengeluaran kas pembelian barang
+            if ($item->total_pembelian > 0) {
+                try {
+                    \App\Services\KeuanganService::recordPembelianBarang($item, $item->dicatat_oleh);
+                } catch (\Throwable $e) {}
+            }
+
+            return $this->success('Data pembelian barang berhasil ditambahkan.', $item->fresh(), 201);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {

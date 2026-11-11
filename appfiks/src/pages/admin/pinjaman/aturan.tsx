@@ -38,7 +38,7 @@ export default function AdminPinjamanAturanPage() {
     { key: "l", header: "Denda", render: (r) => (r.lateFeeConfiguration ? "Ada" : "Tidak ada") },
     { key: "v", header: "Berlaku", render: (r) => fmtDate(r.effectiveFrom) },
     { key: "s", header: "Status", render: (r) => <Badge variant={r.isActive ? "success" : "neutral"} size="sm">{r.isActive ? "Aktif" : "Nonaktif"}</Badge> },
-    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (r: PinjamanRule) => <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={() => { setError(""); setRule({ id: r.id, loanProductId: r.loanProductId, minimumAmount: r.minimumAmount ?? 0, maximumAmount: r.maximumAmount ?? 0, administrationFee: r.administrationFee ?? 0, minimumTenorMonths: r.minimumTenorMonths ?? 1, maximumTenorMonths: r.maximumTenorMonths ?? 12, maximumRefinancing: r.maximumRefinancing ?? 0, effectiveFrom: r.effectiveFrom, isActive: r.isActive }); }}>Ubah</button> }] : []),
+    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (r: PinjamanRule) => <button type="button" className="text-[#09A46E] font-semibold hover:underline cursor-pointer" onClick={() => { setError(""); setRule({ id: r.id, loanProductId: r.loanProductId, minimumAmount: r.minimumAmount ?? 0, maximumAmount: r.maximumAmount ?? 0, administrationFee: r.administrationFee ?? 0, minimumTenorMonths: r.minimumTenorMonths ?? 1, maximumTenorMonths: r.maximumTenorMonths ?? 12, maximumRefinancing: r.maximumRefinancing ?? 0, effectiveFrom: r.effectiveFrom, isActive: r.isActive }); }}>Ubah</button> }] : []),
   ];
   const stepCols: Column<PinjamanApprovalStep>[] = [
     { key: "o", header: "Urutan", render: (s) => s.order },
@@ -47,7 +47,7 @@ export default function AdminPinjamanAturanPage() {
     { key: "r", header: "Peran Penanggung Jawab", render: (s) => s.approverRoleId },
     { key: "w", header: "Wajib", render: (s) => (s.approvalRequired ? "Ya" : "Tidak") },
     { key: "s", header: "Status", render: (s) => <Badge variant={s.isActive ? "success" : "neutral"} size="sm">{s.isActive ? "Aktif" : "Nonaktif"}</Badge> },
-    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (s: PinjamanApprovalStep) => <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={() => { setError(""); setStep({ id: s.id, loanProductId: s.loanProductId ?? "", order: s.order, approverRoleId: s.approverRoleId ?? "", stageName: s.stageName, approvalRequired: s.approvalRequired, effectiveFrom: s.effectiveFrom, isActive: s.isActive }); }}>Ubah</button> }] : []),
+    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (s: PinjamanApprovalStep) => <button type="button" className="text-[#09A46E] font-semibold hover:underline cursor-pointer" onClick={() => { setError(""); setStep({ id: s.id, loanProductId: s.loanProductId ?? "", order: s.order, approverRoleId: s.approverRoleId ?? "", stageName: s.stageName, approvalRequired: s.approvalRequired, effectiveFrom: s.effectiveFrom, isActive: s.isActive }); }}>Ubah</button> }] : []),
   ];
 
   const saveRule = async () => {

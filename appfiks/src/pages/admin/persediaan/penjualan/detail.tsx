@@ -18,7 +18,7 @@ export default function AdminPersediaanPenjualanDetailPage() {
   const [notice, notify] = useNotice();
   const [dialog, setDialog] = useState<"complete" | "cancel" | null>(null);
   const s = persediaan.sales.find((x) => x.id === id);
-  if (!s) return <EmptyState title="Penjualan Tidak Ditemukan" action={<Link to={ROUTES.admin.persediaan.penjualan.root} className="text-[#0B6B4F] font-semibold text-sm">← Daftar penjualan</Link>} />;
+  if (!s) return <EmptyState title="Penjualan Tidak Ditemukan" action={<Link to={ROUTES.admin.persediaan.penjualan.root} className="text-[#09A46E] font-semibold text-sm">← Daftar penjualan</Link>} />;
 
   return (
     <>

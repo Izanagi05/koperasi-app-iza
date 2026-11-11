@@ -27,7 +27,7 @@ export default function AnggotaShuIndexPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={`SHU Tahun ${year}`} description="Sisa Hasil Usaha dibagi berdasarkan simpanan, jasa pinjaman, dan pembelian Anda." actions={<><StatusBadge status={calc.status} size="md" /><Link to={ROUTES.anggota.shu.riwayat} className="text-xs font-semibold text-[#0B6B4F] hover:underline">Riwayat SHU →</Link></>} />
+      <PageHeader title={`SHU Tahun ${year}`} description="Sisa Hasil Usaha dibagi berdasarkan simpanan, jasa pinjaman, dan pembelian Anda." actions={<><StatusBadge status={calc.status} size="md" /><Link to={ROUTES.anggota.shu.riwayat} className="text-xs font-semibold text-[#09A46E] hover:underline">Riwayat SHU →</Link></>} />
       {!final && <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">Perhitungan ini belum disetujui, angka dapat berubah.</div>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4"><StatCard label="Hak Bruto" value={rp(r.grossShu)} /><StatCard label="Potongan" value={rp(r.totalDeductions)} /><StatCard label="Hak Bersih" value={rp(r.netShu)} variant="highlight" /><StatCard label="Sisa Belum Dibayar" value={rp(final ? r.netShu - paid : r.netShu)} subValue={final ? `dibayar ${rp(paid)}` : "menunggu persetujuan"} /></div>
       <Card title="Rincian Komponen">

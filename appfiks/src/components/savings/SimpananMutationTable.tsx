@@ -307,7 +307,7 @@ export function SimpananMutationTable({
       key: "id",
       header: "ID Transaksi",
       render: (transaction) => (
-        <span className="font-mono text-xs text-[#0B6B4F] font-semibold whitespace-nowrap">
+        <span className="font-mono text-xs text-[#09A46E] font-semibold whitespace-nowrap">
           #{transaction.id}
         </span>
       ),
@@ -416,7 +416,7 @@ export function SimpananMutationTable({
       header: "Nominal Transaksi",
       align: "right",
       render: (transaction) => (
-        <span className="font-bold text-[#0B6B4F] tabular-nums whitespace-nowrap">
+        <span className="font-bold text-[#09A46E] tabular-nums whitespace-nowrap">
           Rp{formatCurrency(transaction.amount)}
         </span>
       ),

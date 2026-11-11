@@ -109,7 +109,7 @@ export default function ModalPenyusutan({
             <select
               value={idPeriodeTerpilih}
               onChange={(peristiwa) => aturIdPeriodeTerpilih(peristiwa.target.value)}
-              className="w-full rounded-lg border bg-white px-3 py-2 outline-none focus:border-[#0B6B4F]"
+              className="w-full rounded-lg border bg-white px-3 py-2 outline-none focus:border-[#09A46E]"
             >
               <option value="">Pilih periode buku</option>
               {periodeTerbuka.map((periode) => (
@@ -179,7 +179,7 @@ export default function ModalPenyusutan({
                 <p className="text-sm text-gray-600">
                   Jumlah Estimasi Beban Penyusutan
                 </p>
-                <p className="mt-1 text-xl font-bold text-[#0B6B4F]">
+                <p className="mt-1 text-xl font-bold text-[#09A46E]">
                   {rp(totalEstimasiPenyusutan)}
                 </p>
                 <p className="mt-1 text-xs text-gray-500">

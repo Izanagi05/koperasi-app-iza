@@ -109,7 +109,7 @@ export default function ModalFormulirAset({
                 required
                 value={form.kode}
                 onChange={(peristiwa) => aturKolom("kode", peristiwa.target.value)}
-                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#0B6B4F]"
+                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#09A46E]"
               />
             </label>
 
@@ -120,7 +120,7 @@ export default function ModalFormulirAset({
                 value={form.nama}
                 onChange={(peristiwa) => aturKolom("nama", peristiwa.target.value)}
                 placeholder="Contoh: Motor Operasional"
-                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#0B6B4F]"
+                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#09A46E]"
               />
             </label>
 
@@ -133,7 +133,7 @@ export default function ModalFormulirAset({
                 onChange={(peristiwa) =>
                   aturKolom("tanggalPerolehan", peristiwa.target.value)
                 }
-                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#0B6B4F]"
+                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#09A46E]"
               />
             </label>
 
@@ -142,7 +142,7 @@ export default function ModalFormulirAset({
               <select
                 value={form.status}
                 onChange={(peristiwa) => aturKolom("status", peristiwa.target.value)}
-                className="w-full rounded-lg border bg-white px-3 py-2 outline-none focus:border-[#0B6B4F]"
+                className="w-full rounded-lg border bg-white px-3 py-2 outline-none focus:border-[#09A46E]"
               >
                 <option value="aktif">Aktif</option>
                 <option value="rusak">Rusak</option>
@@ -161,7 +161,7 @@ export default function ModalFormulirAset({
                 onChange={(peristiwa) =>
                   aturKolom("jumlah", Number(peristiwa.target.value))
                 }
-                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#0B6B4F]"
+                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#09A46E]"
               />
             </label>
 
@@ -175,7 +175,7 @@ export default function ModalFormulirAset({
                 onChange={(peristiwa) =>
                   aturKolom("hargaSatuan", Number(peristiwa.target.value))
                 }
-                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#0B6B4F]"
+                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#09A46E]"
               />
             </label>
 
@@ -189,7 +189,7 @@ export default function ModalFormulirAset({
                 onChange={(peristiwa) =>
                   aturKolom("umurManfaatTahun", Number(peristiwa.target.value))
                 }
-                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#0B6B4F]"
+                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#09A46E]"
               />
             </label>
 
@@ -207,7 +207,7 @@ export default function ModalFormulirAset({
                     Number(peristiwa.target.value),
                   )
                 }
-                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#0B6B4F]"
+                className="w-full rounded-lg border px-3 py-2 outline-none focus:border-[#09A46E]"
               />
             </label>
           </div>
@@ -216,7 +216,7 @@ export default function ModalFormulirAset({
             <div className="text-xs text-gray-500">
               Nilai Perolehan Otomatis
             </div>
-            <div className="mt-1 text-xl font-bold text-[#0B6B4F]">
+            <div className="mt-1 text-xl font-bold text-[#09A46E]">
               {rp(nilaiPerolehan)}
             </div>
             <div className="mt-1 text-xs text-gray-500">

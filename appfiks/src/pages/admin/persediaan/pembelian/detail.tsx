@@ -27,7 +27,7 @@ export default function AdminPersediaanPembelianDetailPage() {
     if (persediaan.loadingPurchases || (!persediaan.purchasesLoaded && !persediaan.error)) {
       return <div className="py-10 text-center text-sm text-gray-500">Memuat data pembelian...</div>;
     }
-    return <EmptyState title="Pembelian Tidak Ditemukan" action={<Link to={ROUTES.admin.persediaan.pembelian.root} className="text-[#0B6B4F] font-semibold text-sm">← Daftar pembelian</Link>} />;
+    return <EmptyState title="Pembelian Tidak Ditemukan" action={<Link to={ROUTES.admin.persediaan.pembelian.root} className="text-[#09A46E] font-semibold text-sm">← Daftar pembelian</Link>} />;
   }
 
   return (

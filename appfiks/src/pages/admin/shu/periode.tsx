@@ -31,7 +31,7 @@ export default function AdminShuPeriodePage() {
     { key: "r", header: "Rentang", render: (p) => `${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}` },
     { key: "s", header: "Status", render: (p) => <StatusBadge status={p.status} /> },
     { key: "k", header: "Keputusan Rapat", render: (p) => (p.meetingDecisionNumber ? `${p.meetingDecisionNumber} (${fmtDate(p.decisionDate)})` : "-") },
-    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (p: ShuPeriod) => p.status === "APPROVED" ? <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={() => { setMeetError(""); setClose(p); }}>Tutup Periode</button> : null }] : []),
+    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (p: ShuPeriod) => p.status === "APPROVED" ? <button type="button" className="text-[#09A46E] font-semibold hover:underline cursor-pointer" onClick={() => { setMeetError(""); setClose(p); }}>Tutup Periode</button> : null }] : []),
   ];
 
   const create = async () => {

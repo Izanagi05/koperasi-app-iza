@@ -12,7 +12,7 @@ export default function AdminPinjamanDetailPage() {
   const daftarPinjaman = useAppSelector((state) => state.pinjaman.allItems);
   const daftarAnggota = useAppSelector((state) => state.anggota.allItems);
   const pinjaman = daftarPinjaman.find((l) => l.id === id);
-  if (!pinjaman) return <EmptyState title="Pinjaman Tidak Ditemukan" action={<Link to={ROUTES.admin.pinjaman.root} className="text-[#0B6B4F] font-semibold text-sm">← Daftar pinjaman</Link>} />;
+  if (!pinjaman) return <EmptyState title="Pinjaman Tidak Ditemukan" action={<Link to={ROUTES.admin.pinjaman.root} className="text-[#09A46E] font-semibold text-sm">← Daftar pinjaman</Link>} />;
   const anggota = daftarAnggota.find((m) => m.id === pinjaman.memberId);
   const timeline: Array<[string, string | undefined, string | undefined]> = [["Diajukan", pinjaman.applicationDate, pinjaman.memberName], ["Ditinjau", pinjaman.reviewedAt, pinjaman.reviewedBy], ["Disetujui", pinjaman.approvedAt, pinjaman.approvedBy], ["Dicairkan", pinjaman.disbursedAt, pinjaman.disbursedBy], ["Lunas", pinjaman.completedAt, undefined]];
 
@@ -22,7 +22,7 @@ export default function AdminPinjamanDetailPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4"><StatCard label="Pokok Pinjaman" value={rp(pinjaman.principalAmount)} subValue={`${pinjaman.tenorMonths} bulan`} /><StatCard label="Angsuran Pokok / Bulan" value={rp(pinjaman.monthlyInstallment)} /><StatCard label="Sudah Dibayar" value={rp(pinjaman.paidBalance)} /><StatCard label="Sisa Pokok" value={rp(pinjaman.remainingBalance)} variant="highlight" /></div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card title="Riwayat Proses">
-          <div className="space-y-3 text-xs">{timeline.map(([k, d, by]) => (<div key={k} className="flex items-start gap-3"><span className={`mt-1 w-2.5 h-2.5 rounded-full ${d ? "bg-[#0B6B4F]" : "bg-stone-300"}`} /><div><div className="font-semibold text-[#17211C]">{k}</div><div className="text-[#7A857F]">{d ? `${fmtDate(d)}${by ? ` • ${by}` : ""}` : "Belum"}</div></div></div>))}</div>
+          <div className="space-y-3 text-xs">{timeline.map(([k, d, by]) => (<div key={k} className="flex items-start gap-3"><span className={`mt-1 w-2.5 h-2.5 rounded-full ${d ? "bg-[#09A46E]" : "bg-stone-300"}`} /><div><div className="font-semibold text-[#17211C]">{k}</div><div className="text-[#7A857F]">{d ? `${fmtDate(d)}${by ? ` • ${by}` : ""}` : "Belum"}</div></div></div>))}</div>
           {anggota && <div className="pt-3 border-t border-[#F0F3EF] text-xs text-[#526158]">Kontak: {anggota.phone} • {anggota.email}</div>}
         </Card>
         <Card title="Periode & Biaya Admin" className="lg:col-span-2">

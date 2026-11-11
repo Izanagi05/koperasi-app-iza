@@ -15,7 +15,7 @@ export default function AdminSimpananRekeningDetailPage() {
   const anggota = useAppSelector((state) => state.anggota.allItems);
   const simpanan = useAppSelector((state) => state.simpanan.allItems);
   const m = anggota.find((x) => x.id === id);
-  if (!m) return <EmptyState title="Rekening Tidak Ditemukan" action={<Link to={ROUTES.admin.simpanan.rekening.root} className="text-[#0B6B4F] font-semibold text-sm">← Daftar rekening</Link>} />;
+  if (!m) return <EmptyState title="Rekening Tidak Ditemukan" action={<Link to={ROUTES.admin.simpanan.rekening.root} className="text-[#09A46E] font-semibold text-sm">← Daftar rekening</Link>} />;
 
   const anggotaSimpanan = simpanan.filter((entry) => entry.memberId === m.id);
   const s = {

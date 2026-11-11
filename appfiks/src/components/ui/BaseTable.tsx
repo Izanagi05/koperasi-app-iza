@@ -98,16 +98,16 @@ const actionVariantClasses: Record<
   string
 > = {
   primary:
-    "border-[#0B6B4F] bg-[#0B6B4F] text-white hover:bg-[#09573F]",
+    "border-[#09A46E] bg-[#09A46E] text-white hover:bg-[#078559]",
 
   secondary:
-    "border-[#DCE3DE] bg-white text-[#526158] hover:bg-[#F8FAF7]",
+    "border-[#DCE3DE] bg-white text-[#526158] hover:bg-[#F2F6F4]",
 
   danger:
     "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
 
   success:
-    "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
+    "border-[#09A46E]/25 bg-[#E8F7F1] text-[#087F5B] hover:bg-[#D4EFE4]",
 
   warning:
     "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100",
@@ -335,7 +335,7 @@ export function BaseTable<T>({
 
   return (
     <div
-      className={`bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-4 ${className}`}
+      className={`min-w-0 rounded-[24px] border border-[#E4EDE8] bg-white p-5 shadow-xs space-y-4 sm:p-6 ${className}`}
     >
       {/* Header */}
       {(title || description || headerAction) && (
@@ -371,14 +371,14 @@ export function BaseTable<T>({
                   handleSearch(event.target.value)
                 }
                 placeholder={searchPlaceholder}
-                className="w-full sm:w-64 px-3 py-2 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#0B6B4F] focus:outline-none bg-[#F8FAF7]"
+                className="w-full sm:w-64 px-3 py-2 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#09A46E] focus:outline-none focus:ring-2 focus:ring-[#09A46E]/10 bg-white"
               />
             </div>
           )}
 
           {/* Filter */}
           {filters && filters.length > 0 && (
-            <div className="flex items-center gap-1 bg-[#F8FAF7] p-1 rounded-xl border border-[#DCE3DE] text-xs overflow-x-auto w-full">
+            <div className="flex items-center gap-1 bg-[#F8FAF7] p-1 rounded-xl border border-[#E4EDE8] text-xs overflow-x-auto w-full">
               {filters.map((filter) => {
                 const isActive =
                   selectedFilter === filter.value;
@@ -472,7 +472,7 @@ export function BaseTable<T>({
                     <tr
                       key={rowKey(row)}
                       onClick={onRowClick ? () => onRowClick(row) : undefined}
-                      className={`hover:bg-[#F8FAF7] transition-colors ${onRowClick ? "cursor-pointer" : ""}`}
+                      className={`hover:bg-[#F2F6F4] transition-colors ${onRowClick ? "cursor-pointer" : ""}`}
                     >
                       {columns.map((column) => (
                         <td
@@ -560,7 +560,7 @@ export function BaseTable<T>({
                       Number(event.target.value),
                     )
                   }
-                  className="px-2 py-1.5 rounded-lg border border-[#DCE3DE] bg-white text-[#17211C] focus:outline-none focus:border-[#0B6B4F]"
+                  className="px-2 py-1.5 rounded-lg border border-[#DCE3DE] bg-white text-[#17211C] focus:outline-none focus:border-[#09A46E]"
                 >
                   {availablePageSizes.map((size) => (
                     <option key={size} value={size}>
@@ -579,7 +579,7 @@ export function BaseTable<T>({
                 onClick={() =>
                   setCurrentPage(safeCurrentPage - 1)
                 }
-                className="px-3 py-1.5 rounded-lg border border-[#DCE3DE] text-xs font-medium text-[#526158] hover:bg-[#F8FAF7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="px-3 py-1.5 rounded-lg border border-[#DCE3DE] text-xs font-medium text-[#526158] hover:bg-[#F2F6F4] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 Sebelumnya
               </button>
@@ -590,7 +590,7 @@ export function BaseTable<T>({
                   <button
                     type="button"
                     onClick={() => setCurrentPage(1)}
-                    className="w-8 h-8 rounded-lg border border-[#DCE3DE] text-xs text-[#526158] hover:bg-[#F8FAF7]"
+                    className="w-8 h-8 rounded-lg border border-[#DCE3DE] text-xs text-[#526158] hover:bg-[#F2F6F4]"
                   >
                     1
                   </button>
@@ -616,8 +616,8 @@ export function BaseTable<T>({
                   onClick={() => setCurrentPage(page)}
                   className={`w-8 h-8 rounded-lg border text-xs font-semibold transition-colors ${
                     safeCurrentPage === page
-                      ? "bg-[#0B6B4F] text-white border-[#0B6B4F]"
-                      : "border-[#DCE3DE] text-[#526158] hover:bg-[#F8FAF7]"
+                      ? "bg-[#09A46E] text-white border-[#09A46E]"
+                      : "border-[#DCE3DE] text-[#526158] hover:bg-[#F2F6F4]"
                   }`}
                 >
                   {page}
@@ -638,7 +638,7 @@ export function BaseTable<T>({
                     onClick={() =>
                       setCurrentPage(totalPages)
                     }
-                    className="w-8 h-8 rounded-lg border border-[#DCE3DE] text-xs text-[#526158] hover:bg-[#F8FAF7]"
+                    className="w-8 h-8 rounded-lg border border-[#DCE3DE] text-xs text-[#526158] hover:bg-[#F2F6F4]"
                   >
                     {totalPages}
                   </button>
@@ -653,7 +653,7 @@ export function BaseTable<T>({
                 onClick={() =>
                   setCurrentPage(safeCurrentPage + 1)
                 }
-                className="px-3 py-1.5 rounded-lg border border-[#DCE3DE] text-xs font-medium text-[#526158] hover:bg-[#F8FAF7] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="px-3 py-1.5 rounded-lg border border-[#DCE3DE] text-xs font-medium text-[#526158] hover:bg-[#F2F6F4] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 Selanjutnya
               </button>

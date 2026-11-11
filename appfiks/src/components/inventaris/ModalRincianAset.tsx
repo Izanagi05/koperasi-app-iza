@@ -51,7 +51,7 @@ export default function ModalRincianAset({
       <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white shadow-xl">
         <div className="flex items-start justify-between border-b px-6 py-4">
           <div>
-            <div className="font-mono text-xs font-semibold text-[#0B6B4F]">
+            <div className="font-mono text-xs font-semibold text-[#09A46E]">
               {inventaris.kode}
             </div>
             <h2 className="text-lg font-bold text-[#17211C]">
@@ -222,7 +222,7 @@ export default function ModalRincianAset({
                                   type="button"
                                   disabled={sedangMemproses}
                                   onClick={() => saatPosting(penyusutan.id)}
-                                  className="font-semibold text-[#0B6B4F] hover:underline disabled:opacity-50"
+                                  className="font-semibold text-[#09A46E] hover:underline disabled:opacity-50"
                                 >
                                   Posting
                                 </button>

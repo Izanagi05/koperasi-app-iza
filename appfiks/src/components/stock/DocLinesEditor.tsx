@@ -46,7 +46,7 @@ export default function DocLinesEditor({
         </table>
       </div>
       <div className="flex items-center justify-between">
-        <button type="button" className="text-xs font-semibold text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => onChange([...lines, emptyLine()])}>+ Tambah baris</button>
+        <button type="button" className="text-xs font-semibold text-[#09A46E] hover:underline cursor-pointer" onClick={() => onChange([...lines, emptyLine()])}>+ Tambah baris</button>
         <div className="text-sm font-bold text-[#17211C]">Total: {rp(total)}</div>
       </div>
     </div>

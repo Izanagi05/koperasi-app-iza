@@ -29,12 +29,12 @@ export default function AdminPinjamanRefinancingPage() {
   const due = (l: Pinjaman) => lastPeriodEnd(l) !== "" && lastPeriodEnd(l) <= today;
 
   const columns: Column<Pinjaman>[] = [
-    { key: "n", header: "Pinjaman", render: (l) => <div><span className="font-mono font-semibold text-[#0B6B4F]">{l.loanNumber}</span><div className="text-[10px] text-[#7A857F]">{l.memberName}</div></div> },
+    { key: "n", header: "Pinjaman", render: (l) => <div><span className="font-mono font-semibold text-[#09A46E]">{l.loanNumber}</span><div className="text-[10px] text-[#7A857F]">{l.memberName}</div></div> },
     { key: "s", header: "Status", render: (l) => <StatusBadge status={l.status} /> },
     { key: "p", header: "Periode", align: "right", render: (l) => l.periods.length },
     { key: "e", header: "Periode Berakhir", render: (l) => <span className={due(l) ? "text-amber-700 font-semibold" : ""}>{fmtDate(lastPeriodEnd(l))}</span> },
     { key: "r", header: "Sisa Pokok", align: "right", render: (l) => <span className="tabular-nums font-bold">{rp(l.remainingBalance)}</span> },
-    { key: "x", header: "", align: "right", render: (l) => can("loans.extend") ? <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={() => setTarget(l)}>Perpanjang</button> : null },
+    { key: "x", header: "", align: "right", render: (l) => can("loans.extend") ? <button type="button" className="text-[#09A46E] font-semibold hover:underline cursor-pointer" onClick={() => setTarget(l)}>Perpanjang</button> : null },
   ];
 
   return (

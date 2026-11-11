@@ -55,7 +55,7 @@ export function AnggotaSimpananTransaksiView({ autoOpenCreate }: { autoOpenCreat
 
   const columns: Column<SimpananTransaksi>[] = [
     { key: "d", header: "Tanggal", render: (s) => fmtDate(s.transactionDate) },
-    { key: "r", header: "Referensi", render: (s) => <button type="button" className="font-mono font-semibold text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => navigate(ROUTES.anggota.simpanan.detail.replace(":id", s.id))}>{s.referenceNumber}</button> },
+    { key: "r", header: "Referensi", render: (s) => <button type="button" className="font-mono font-semibold text-[#09A46E] hover:underline cursor-pointer" onClick={() => navigate(ROUTES.anggota.simpanan.detail.replace(":id", s.id))}>{s.referenceNumber}</button> },
     { key: "t", header: "Jenis", render: (s) => <Badge variant={s.type === "POKOK" ? "info" : "neutral"} size="sm">{s.type === "POKOK" ? "Pokok" : "Wajib"}</Badge> },
     { key: "a", header: "Nominal", align: "right", render: (s) => <span className="tabular-nums font-bold text-emerald-700">+{rp(s.amount)}</span> },
   ];

@@ -41,7 +41,22 @@ class PembayaranShuController extends Controller
                 'catatan' => ['nullable', 'string'],
             ]);
             $item = PembayaranShu::query()->create($validated);
-            return $this->success('Data pembayaran shu berhasil ditambahkan.', $item, 201);
+
+            // Update status & total dibayar di hasil_shu_penerima
+            try {
+                $penerima = \App\Models\Shu\HasilShuPenerima::find($item->id_hasil_shu);
+                if ($penerima) {
+                    $newTotal = (float) $penerima->total_dibayar + (float) $item->nominal_pembayaran;
+                    $st = $newTotal >= (float) $penerima->nominal_shu_bersih ? 'lunas' : 'sebagian';
+                    $penerima->update([
+                        'total_dibayar' => $newTotal,
+                        'status_pembayaran' => $st,
+                    ]);
+                }
+                \App\Services\KeuanganService::recordPembayaranShu($item, $item->dicatat_oleh);
+            } catch (\Throwable $e) {}
+
+            return $this->success('Data pembayaran shu berhasil ditambahkan.', $item->fresh(), 201);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {

@@ -122,6 +122,9 @@ Route::put('kategori-transaksi-keuangan/{id_kategori_transaksi}', [KategoriTrans
 Route::patch('kategori-transaksi-keuangan/{id_kategori_transaksi}', [KategoriTransaksiKeuanganController::class, 'update']);
 Route::delete('kategori-transaksi-keuangan/{id_kategori_transaksi}', [KategoriTransaksiKeuanganController::class, 'destroy']);
 
+Route::get('transaksi-keuangan/overview', [TransaksiKeuanganController::class, 'overview']);
+Route::get('transaksi-keuangan/ringkasan', [TransaksiKeuanganController::class, 'overview']);
+Route::get('keuangan/overview', [TransaksiKeuanganController::class, 'overview']);
 Route::get('transaksi-keuangan', [TransaksiKeuanganController::class, 'index']);
 Route::post('transaksi-keuangan', [TransaksiKeuanganController::class, 'store']);
 Route::get('transaksi-keuangan/{id_transaksi_keuangan}', [TransaksiKeuanganController::class, 'show']);
@@ -272,6 +275,7 @@ Route::put('inventaris-aset/{id_aset}', [InventarisAsetController::class, 'updat
 Route::patch('inventaris-aset/{id_aset}', [InventarisAsetController::class, 'update']);
 Route::delete('inventaris-aset/{id_aset}', [InventarisAsetController::class, 'destroy']);
 
+Route::post('penyusutan-aset/hitung-tahunan', [PenyusutanAsetController::class, 'hitungTahunan']);
 Route::get('penyusutan-aset', [PenyusutanAsetController::class, 'index']);
 Route::post('penyusutan-aset', [PenyusutanAsetController::class, 'store']);
 Route::get('penyusutan-aset/{id_penyusutan_aset}', [PenyusutanAsetController::class, 'show']);

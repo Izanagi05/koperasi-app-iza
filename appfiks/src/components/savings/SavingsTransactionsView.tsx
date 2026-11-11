@@ -463,7 +463,7 @@ export default function SavingsTransactionsView({
       header: "No. Bukti / Referensi",
       render: (row) => (
         <div>
-          <span className="font-mono text-xs text-[#0B6B4F] font-bold whitespace-nowrap block">
+          <span className="font-mono text-xs text-[#09A46E] font-bold whitespace-nowrap block">
             {row.referenceNumber}
           </span>
           {row.raw.id_transaksi_simpanan && (
@@ -596,7 +596,7 @@ export default function SavingsTransactionsView({
       header: "Nominal",
       align: "right",
       render: (row) => (
-        <span className="font-bold text-[#0B6B4F] tabular-nums whitespace-nowrap">
+        <span className="font-bold text-[#09A46E] tabular-nums whitespace-nowrap">
           +{rp(row.amount)}
         </span>
       ),
@@ -638,7 +638,7 @@ export default function SavingsTransactionsView({
               e.stopPropagation();
               setDetailRow(row);
             }}
-            className="text-xs font-semibold text-[#0B6B4F] hover:underline cursor-pointer"
+            className="text-xs font-semibold text-[#09A46E] hover:underline cursor-pointer"
           >
             Rincian
           </button>
@@ -1024,7 +1024,7 @@ const DetailRow = ({
     <span className="text-[#7A857F]">{k}</span>
     <span
       className={`font-semibold ${
-        isHighlight ? "text-[#0B6B4F] font-bold font-mono text-sm" : "text-[#17211C]"
+        isHighlight ? "text-[#09A46E] font-bold font-mono text-sm" : "text-[#17211C]"
       }`}
     >
       {v}

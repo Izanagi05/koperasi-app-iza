@@ -27,7 +27,7 @@ export default function PinjamanQueueView({
   const rows = pinjaman.filter((l) => statuses.includes(l.status)).slice().sort((a, b) => a.applicationDate.localeCompare(b.applicationDate));
 
   const columns: Column<Pinjaman>[] = [
-    { key: "n", header: "No. Pinjaman", render: (l) => <span className="font-mono font-semibold text-[#0B6B4F]">{l.loanNumber}</span> },
+    { key: "n", header: "No. Pinjaman", render: (l) => <span className="font-mono font-semibold text-[#09A46E]">{l.loanNumber}</span> },
     { key: "m", header: "Peminjam", render: (l) => <div><div className="font-semibold text-[#17211C]">{l.memberName}</div><div className="text-[10px] text-[#7A857F]">{l.memberNumber}</div></div> },
     { key: "p", header: "Pokok", align: "right", render: (l) => <span className="tabular-nums font-bold">{rp(l.principalAmount)}</span> },
     { key: "t", header: "Tenor", align: "right", render: (l) => `${l.tenorMonths} bln` },
@@ -37,7 +37,7 @@ export default function PinjamanQueueView({
     { key: "x", header: "", align: "right", render: (l) => (
       <div className="flex justify-end gap-3 font-semibold" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="text-[#526158] hover:underline cursor-pointer" onClick={() => navigate(ROUTES.admin.pinjaman.detail.replace(":id", l.id))}>Detail</button>
-        {action && can(action.permission) && <button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => setTarget(l)}>{action.label}</button>}
+        {action && can(action.permission) && <button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => setTarget(l)}>{action.label}</button>}
       </div>) },
   ];
 

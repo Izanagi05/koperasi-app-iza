@@ -55,7 +55,7 @@ export default function AdminShuPerhitunganDetailPage() {
     shu.schemeComponentsSchemeId,
   ]);
 
-  if (!calc) return <EmptyState title="Perhitungan Tidak Ditemukan" action={<Link to={ROUTES.admin.shu.perhitungan.root} className="text-[#0B6B4F] font-semibold text-sm">← Daftar perhitungan</Link>} />;
+  if (!calc) return <EmptyState title="Perhitungan Tidak Ditemukan" action={<Link to={ROUTES.admin.shu.perhitungan.root} className="text-[#09A46E] font-semibold text-sm">← Daftar perhitungan</Link>} />;
 
   const period = shu.periods.find((p) => p.id === calc.shuPeriodId);
   const scheme = shu.schemes.find((s) => s.id === calc.schemeId);
@@ -88,7 +88,7 @@ export default function AdminShuPerhitunganDetailPage() {
       <Card title="Alokasi per Komponen">
         <div className="overflow-x-auto"><table className="w-full text-xs">
           <thead><tr className="border-b border-[#DCE3DE] text-[10px] uppercase tracking-wider text-[#7A857F]"><th className="py-2 text-left font-medium">Komponen</th><th className="text-right font-medium">%</th><th className="text-right font-medium">Basis</th><th className="text-right font-medium">Alokasi</th></tr></thead>
-          <tbody className="divide-y divide-[#F0F3EF]">{allocs.map((a) => { const c = comp(a.schemeComponentId); return (<tr key={a.id}><td className="py-2.5" style={{ paddingLeft: depth(a.schemeComponentId) * 20 }}><span className="font-mono text-[#0B6B4F] font-semibold mr-2">{c?.code}</span>{c?.name}</td><td className="text-right tabular-nums">{a.percentageSnapshot}%</td><td className="text-right tabular-nums text-[#526158]">{rp(a.basisAmount)}</td><td className="text-right tabular-nums font-bold">{rp(a.allocatedAmount)}</td></tr>); })}</tbody>
+          <tbody className="divide-y divide-[#F0F3EF]">{allocs.map((a) => { const c = comp(a.schemeComponentId); return (<tr key={a.id}><td className="py-2.5" style={{ paddingLeft: depth(a.schemeComponentId) * 20 }}><span className="font-mono text-[#09A46E] font-semibold mr-2">{c?.code}</span>{c?.name}</td><td className="text-right tabular-nums">{a.percentageSnapshot}%</td><td className="text-right tabular-nums text-[#526158]">{rp(a.basisAmount)}</td><td className="text-right tabular-nums font-bold">{rp(a.allocatedAmount)}</td></tr>); })}</tbody>
         </table></div>
       </Card>
 

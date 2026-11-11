@@ -480,7 +480,7 @@ export default function AdminSimpananIndexPage() {
                   event.target.value,
                 )
               }
-              className="w-full px-3 py-2 rounded-xl border border-[#DCE3DE] text-sm font-medium focus:outline-none focus:border-[#0B6B4F] bg-[#F8FAF7]"
+              className="w-full px-3 py-2 rounded-xl border border-[#DCE3DE] text-sm font-medium focus:outline-none focus:border-[#09A46E] bg-[#F8FAF7]"
             >
               {activeAnggota.length === 0 && (
                 <option value="">
@@ -536,7 +536,7 @@ export default function AdminSimpananIndexPage() {
                   }
                   className={`py-2 px-3 rounded-xl font-medium border cursor-pointer transition-all ${
                     depositMonths === month
-                      ? "border-[#0B6B4F] bg-emerald-50 text-[#0B6B4F] font-bold shadow-xs"
+                      ? "border-[#09A46E] bg-emerald-50 text-[#09A46E] font-bold shadow-xs"
                       : "border-[#DCE3DE] text-[#526158] hover:bg-stone-50"
                   }`}
                 >
@@ -562,7 +562,7 @@ export default function AdminSimpananIndexPage() {
             <div className="border-t border-[#DCE3DE] pt-1.5 flex justify-between font-bold text-sm text-[#17211C]">
               <span>Total Setoran:</span>
 
-              <span className="text-[#0B6B4F] tabular-nums">
+              <span className="text-[#09A46E] tabular-nums">
                 Rp
                 {formatCurrency(
                   depositMonths *

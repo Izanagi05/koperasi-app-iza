@@ -140,7 +140,7 @@ export default function AnggotaRiwayatTransaksiPage() {
               placeholder="Cari transaksi / bukti..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full sm:w-56 pl-8 pr-3 py-2 text-xs bg-[#F8FAF7] border border-[#DCE3DE] rounded-xl focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full sm:w-56 pl-8 pr-3 py-2 text-xs bg-[#F8FAF7] border border-[#DCE3DE] rounded-xl focus:outline-none focus:border-[#09A46E]"
             />
 
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7A857F]">
@@ -241,7 +241,7 @@ export default function AnggotaRiwayatTransaksiPage() {
                           {tx.date}
                         </td>
 
-                        <td className="py-3 font-mono text-xs text-[#0B6B4F] font-semibold whitespace-nowrap">
+                        <td className="py-3 font-mono text-xs text-[#09A46E] font-semibold whitespace-nowrap">
                           {tx.ref}
                         </td>
 
@@ -311,7 +311,7 @@ export default function AnggotaRiwayatTransaksiPage() {
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-[#0B6B4F]">
+                        <span className="font-mono text-xs font-bold text-[#09A46E]">
                           {tx.ref}
                         </span>
 

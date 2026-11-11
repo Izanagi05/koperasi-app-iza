@@ -1,12 +1,29 @@
 
 import { useEffect, useRef, useState } from "react";
 import SectionNav from "@/components/navigation/SectionNav";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ADMIN_MENU } from "@/config/navigation";
+import { canAccess } from "@/config/access";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logoutPengguna } from "@/store/slices/autentikasiSlice";
 import { ROUTES } from "@/config/routes";
 import { IconLogAudit } from "@/components/ui/Icons";
+import {
+  BookOpen,
+  Boxes,
+  Building2,
+  FileSpreadsheet,
+  Globe,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  Briefcase,
+  Coins,
+  Settings,
+  ShieldCheck,
+  Users,
+  Wallet,
+} from "lucide-react";
 import AdminSidebar from "@/components/navigation/AdminSidebar";
 import { fetchAnggota } from "@/store/slices/anggotaSlice";
 import {
@@ -223,55 +240,90 @@ export default function AdminLayout() {
       ? "Dashboard Eksekutif"
       : "Panel Pengurus");
 
+  const visibleMenuItems = ADMIN_MENU.filter((item) =>
+    canAccess(item.to, pengguna.role),
+  );
+
+  const getMenuIcon = (to: string) => {
+    if (to.includes("dashboard")) return <LayoutGrid size={15} />;
+    if (to.includes("keanggotaan") || to.includes("pengguna")) return <Users size={15} />;
+    if (to.includes("simpanan")) return <Coins size={15} />;
+    if (to.includes("pinjaman")) return <Briefcase size={15} />;
+    if (to.includes("keuangan")) return <Wallet size={15} />;
+    if (to.includes("persediaan")) return <Boxes size={15} />;
+    if (to.includes("inventaris")) return <Building2 size={15} />;
+    if (to.includes("akuntansi")) return <BookOpen size={15} />;
+    if (to.includes("laporan") || to.includes("shu")) return <FileSpreadsheet size={15} />;
+    if (to.includes("konten")) return <Globe size={15} />;
+    if (to.includes("audit") || to.includes("hak-akses") || to.includes("peran")) return <ShieldCheck size={15} />;
+    return <Settings size={15} />;
+  };
+
   return (
-    <div className="flex min-h-screen bg-[#F7F8F5] font-sans antialiased text-[#17211C]">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#F2F6F4] font-sans antialiased text-[#17211C] selection:bg-[#09A46E]/15 selection:text-[#09A46E]">
       <AdminSidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />
 
-      <div className="flex min-h-screen flex-1 flex-col transition-all duration-300 lg:ml-72">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-stone-200/80 bg-white/95 px-4 shadow-2xs backdrop-blur-md sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 bg-[#F2F6F4]/90 px-3 pt-3 pb-2 backdrop-blur-md print:hidden sm:px-5 sm:pt-3.5 lg:px-6">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 rounded-[28px] border border-[#E4EDE8] bg-white/95 px-3 py-2.5 shadow-[0_4px_20px_rgba(9,164,110,0.05)] sm:px-4 xl:gap-4">
+          <div className="flex min-w-0 shrink-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="cursor-pointer rounded-xl p-2 text-stone-700 transition-colors hover:bg-stone-100 lg:hidden"
-              aria-label="Buka menu navigasi sidebar"
+              className="rounded-full p-2 text-[#526158] transition-colors hover:bg-[#E8F7F1] hover:text-[#09A46E] lg:hidden"
+              aria-label="Buka menu navigasi"
             >
-              <svg
-                className="h-5 w-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              </svg>
+              <Menu size={19} />
             </button>
 
-            <div>
-              <div className="flex items-center gap-1.5 font-mono text-[11px] text-stone-400">
-                <span>Pengurus Koperasi</span>
-                <span>/</span>
-                <span className="font-semibold text-emerald-800">
-                  {currentTitle}
+            <NavLink
+              to={ROUTES.admin.dashboard.root}
+              className="group flex shrink-0 items-center gap-2.5 text-left"
+              aria-label="Dashboard Pengurus"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#09A46E] text-white shadow-sm transition-transform group-hover:scale-105">
+                <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white" aria-hidden="true">
+                  <path d="M17 8C8 10 5.9 16.17 3.82 19.28C6.17 20.41 8.89 21 12 21C17.5 21 22 17.5 22 12C22 8.5 20 5.5 17 4C17.5 5.5 17.5 7 17 8Z" />
+                  <path d="M7 4C7 9 9 12 11.5 14.5C14 17 16 18 17 18C14 19 11 19 8 17C5.5 15 4 12 4 9C4 6.5 5 4.5 7 4Z" fillOpacity="0.6" />
+                </svg>
+              </span>
+              <span className="hidden min-w-0 sm:block">
+                <span className="block whitespace-nowrap text-sm font-black leading-tight tracking-tight text-[#17211C] transition-colors group-hover:text-[#09A46E] xl:text-base">
+                  berkahbersama<span className="text-[#09A46E]">.</span>
                 </span>
-              </div>
+                <span className="mt-0.5 block whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-wider text-[#09A46E]">
+                  Panel Pengurus
+                </span>
+              </span>
+            </NavLink>
+          </div>pppp
 
-              <h2 className="text-base font-bold leading-tight tracking-tight text-stone-900 sm:text-lg">
-                {currentTitle}
-              </h2>
-            </div>
-          </div>
+          <nav aria-label="Navigasi utama pengurus" className="hidden min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto px-1 [scrollbar-width:none] lg:flex [&::-webkit-scrollbar]:hidden">
+            <span className="sr-only">{currentTitle}</span>
+            {visibleMenuItems.map((item) => {
+              const isActive = location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={`group inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-2 text-[10px] font-bold transition-all duration-200 xl:px-3 xl:text-[11px] ${
+                    isActive
+                      ? "bg-[#09A46E] text-white shadow-sm shadow-[#09A46E]/25"
+                      : "text-[#526158] hover:bg-[#E8F7F1] hover:text-[#09A46E]"
+                  }`}
+                >
+                  <span className={isActive ? "text-white" : "text-[#09A46E]"}>{getMenuIcon(item.to)}</span>
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
+          </nav>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-2 rounded-full border border-stone-200/80 bg-stone-100 px-3 py-1.5 font-mono text-xs text-stone-500 sm:flex">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <div className="hidden items-center gap-2 rounded-full border border-[#E4EDE8] bg-[#F2F6F4] px-3 py-1.5 font-mono text-[10px] text-[#6B7280] xl:flex">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#09A46E]" />
               <span>
                 {new Date().toLocaleDateString("id-ID", {
                   weekday: "short",
@@ -282,75 +334,73 @@ export default function AdminLayout() {
               </span>
             </div>
 
-            <div className="flex items-center gap-2 border-l border-stone-200 pl-3">
-              <div className="hidden text-right md:block">
-                <div className="text-xs font-bold leading-tight text-stone-900">
+            <div className="flex items-center gap-2 rounded-full border border-[#E4EDE8] bg-white py-1 pl-1 pr-2 sm:pr-3">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#09A46E] text-xs font-bold text-white sm:h-8 sm:w-8">
+                {pengguna?.name?.charAt(0)?.toUpperCase() ?? "P"}
+              </span>
+              <span className="hidden min-w-0 sm:block">
+                <span className="block max-w-[100px] truncate text-[11px] font-bold leading-tight text-[#17211C]">
                   {pengguna?.name?.split(" ")[0] ?? "Pengurus"}
-                </div>
-                <div className="text-[10px] font-semibold text-emerald-800">
+                </span>
+                <span className="mt-0.5 block text-[9px] font-semibold capitalize text-[#09A46E]">
                   {pengguna?.role?.replaceAll("_", " ") ?? "Pengurus"}
-                </div>
-              </div>
-
-              <div className="flex h-8 w-8 items-center justify-center rounded-full border border-stone-300 bg-emerald-800 text-xs font-bold text-white">
-                {pengguna?.name?.charAt(0) ?? "P"}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  void dispatch(logoutPengguna());
-                  navigate(ROUTES.auth.login, { replace: true });
-                }}
-                className="cursor-pointer rounded-xl border border-stone-200 px-2.5 py-1.5 text-xs font-semibold text-stone-600 transition-colors hover:bg-rose-50 hover:text-rose-700"
-              >
-                Keluar
-              </button>
+                </span>
+              </span>
             </div>
-          </div>
-        </header>
 
-        <main className="mx-auto relative w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
+            <button
+              type="button"
+              onClick={() => {
+                void dispatch(logoutPengguna());
+                navigate(ROUTES.auth.login, { replace: true });
+              }}
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#E4EDE8] bg-white text-[#7A857F] shadow-2xs transition-all hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 sm:h-10 sm:w-10"
+              aria-label="Keluar dari akun"
+              title="Keluar"
+            >
+              <LogOut size={15} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto flex w-full max-w-[1440px] flex-1 items-start gap-4 px-3 pb-10 pt-2 sm:gap-5 sm:px-5 lg:gap-6 lg:px-6">
+        <SectionNav />
+
+        <main className="relative min-h-[calc(100vh-140px)] min-w-0 w-full flex-1 pt-1 sm:pt-2 print:m-0 print:max-w-none print:p-0">
           {pengguna?.role === "pengawas" && (
-            <div className="mb-6 flex flex-col justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4 text-xs text-slate-100 shadow-sm sm:flex-row sm:items-center">
+            <div className="mb-5 flex flex-col justify-between gap-3 rounded-2xl border border-[#09A46E]/25 bg-white p-4 text-xs text-[#17211C] shadow-xs sm:flex-row sm:items-center print:hidden">
               <div className="flex items-start gap-2.5 sm:items-center">
-                <IconLogAudit
-                  size={18}
-                  className="mt-0.5 shrink-0 text-emerald-400 sm:mt-0"
-                />
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E8F7F1] text-[#09A46E]">
+                  <IconLogAudit size={16} />
+                </span>
                 <span>
-                  <strong className="text-emerald-400">
-                    Mode Badan Pengawas (Read-Only Audit):
-                  </strong>{" "}
-                  Anda memiliki akses untuk meninjau data kas, saldo, portofolio
-                  pinjaman, dan log audit. Hak eksekusi mutasi kas dinonaktifkan
-                  sesuai aturan pengawasan.
+                  <strong className="text-[#09A46E]">Mode Badan Pengawas (Read-Only Audit):</strong>{" "}
+                  Anda memiliki akses untuk meninjau data kas, saldo, portofolio pinjaman, dan log audit. Hak eksekusi mutasi kas dinonaktifkan sesuai aturan pengawasan.
                 </span>
               </div>
-
-              <span className="shrink-0 self-start rounded-full border border-slate-700 bg-slate-800 px-2.5 py-1 font-mono text-[11px] text-slate-300 sm:self-center">
+              <span className="shrink-0 self-start rounded-full bg-[#E8F7F1] px-3 py-1 font-mono text-[10px] font-bold text-[#09A46E] sm:self-center">
                 AUDIT_ACTIVE
               </span>
             </div>
           )}
 
-          <SectionNav />
+          <div className="w-full min-w-0">
             <Outlet />
-        </main>
-
-        <footer className="mt-auto border-t border-stone-200/80 bg-white py-6 text-center text-xs text-stone-500">
-          <div className="mx-auto max-w-7xl space-y-1 px-4">
-            <p className="font-semibold text-stone-700">
-              © {new Date().getFullYear()} Berkah Bersama — Panel Eksekutif &
-              Operasional Pengurus
-            </p>
-            <p className="text-stone-400">
-              Sistem tata kelola keuangan berpedoman pada UU Koperasi No.
-              25/1992 dan AD/ART Berkah Bersama.
-            </p>
           </div>
-        </footer>
+        </main>
       </div>
+
+      <footer className="mt-auto border-t border-[#DCE3DE] bg-white py-6 text-center text-xs text-[#7A857F] print:hidden">
+        <div className="mx-auto max-w-[1440px] space-y-1 px-4 sm:px-6">
+          <p className="font-semibold text-[#526158]">
+            © {new Date().getFullYear()} Berkah Bersama — Panel Eksekutif & Operasional Pengurus
+          </p>
+          <p className="text-[11px] text-[#7A857F]/80">
+            Sistem tata kelola keuangan berpedoman pada UU Koperasi No. 25/1992 dan AD/ART Berkah Bersama.
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -34,12 +34,12 @@ export default function AdminPinjamanAngsuranPage() {
   const overdue = all.filter((r) => r.inst.status !== "PAID" && r.inst.dueDate < today);
 
   const columns: Column<Row>[] = [
-    { key: "l", header: "Pinjaman", render: ({ loan: pinjaman }) => <div><span className="font-mono font-semibold text-[#0B6B4F]">{pinjaman.loanNumber}</span><div className="text-[10px] text-[#7A857F]">{pinjaman.memberName}</div></div> },
+    { key: "l", header: "Pinjaman", render: ({ loan: pinjaman }) => <div><span className="font-mono font-semibold text-[#09A46E]">{pinjaman.loanNumber}</span><div className="text-[10px] text-[#7A857F]">{pinjaman.memberName}</div></div> },
     { key: "b", header: "Bulan ke", align: "right", render: ({ inst }) => `${inst.monthNumber} (periode ${inst.periodNumber})` },
     { key: "d", header: "Jatuh Tempo", render: ({ inst }) => <span className={inst.dueDate < today && inst.status !== "PAID" ? "text-rose-700 font-semibold" : ""}>{fmtDate(inst.dueDate)}</span> },
     { key: "a", header: "Angsuran Pokok", align: "right", render: ({ inst }) => <span className="tabular-nums font-bold">{rp(inst.amount)}</span> },
     { key: "s", header: "Status", render: ({ inst }) => <StatusBadge status={inst.status === "UPCOMING" ? "PENDING" : inst.status === "DUE" ? "UNPAID" : "PAID"} /> },
-    { key: "x", header: "", align: "right", render: (r) => can("cash.create") && nextOf(r.loan)?.id === r.inst.id ? <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={() => setTarget(r)}>Catat Bayar</button> : null },
+    { key: "x", header: "", align: "right", render: (r) => can("cash.create") && nextOf(r.loan)?.id === r.inst.id ? <button type="button" className="text-[#09A46E] font-semibold hover:underline cursor-pointer" onClick={() => setTarget(r)}>Catat Bayar</button> : null },
   ];
 
   return (

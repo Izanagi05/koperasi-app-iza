@@ -234,7 +234,7 @@ export function PinjamanDetailModal({
               Plafon Pinjaman
             </span>
 
-            <div className="text-2xl font-bold text-[#0B6B4F] mt-1 tabular-nums">
+            <div className="text-2xl font-bold text-[#09A46E] mt-1 tabular-nums">
               Rp
               {formatCurrency(
                 pinjaman.jumlah_pokok_disetujui ??
@@ -261,7 +261,7 @@ export function PinjamanDetailModal({
               onClick={() => setActiveTab(tab.id)}
               className={`shrink-0 border-b-2 px-3 py-2.5 text-xs font-semibold ${
                 activeTab === tab.id
-                  ? "border-[#0B6B4F] text-[#0B6B4F]"
+                  ? "border-[#09A46E] text-[#09A46E]"
                   : "border-transparent text-[#7A857F] hover:text-[#17211C]"
               }`}
             >
@@ -318,14 +318,14 @@ export function PinjamanDetailModal({
                   Progres Pembayaran
                 </h3>
 
-                <strong className="text-[#0B6B4F]">
+                <strong className="text-[#09A46E]">
                   {progress.toFixed(1)}%
                 </strong>
               </div>
 
               <div className="h-2.5 rounded-full bg-[#E8EEE9] overflow-hidden">
                 <div
-                  className="h-full bg-[#0B6B4F] rounded-full"
+                  className="h-full bg-[#09A46E] rounded-full"
                   style={{ width: `${progress}%` }}
                 />
               </div>
@@ -353,7 +353,7 @@ export function PinjamanDetailModal({
                   <span className="text-[#7A857F]">
                     Sisa Pinjaman
                   </span>
-                  <p className="font-bold text-[#0B6B4F] mt-1">
+                  <p className="font-bold text-[#09A46E] mt-1">
                     Rp{formatCurrency(sisaPinjaman)}
                   </p>
                 </div>
@@ -371,7 +371,7 @@ export function PinjamanDetailModal({
             {/* PERIODE SAAT INI */}
             <section className="rounded-xl border border-[#DCE3DE] p-4">
               <h3 className="font-bold text-sm text-[#17211C] mb-2 flex items-center gap-2">
-                <IconShield size={16} className="text-[#0B6B4F]" />
+                <IconShield size={16} className="text-[#09A46E]" />
                 Periode Pinjaman
               </h3>
 
@@ -576,7 +576,7 @@ export function PinjamanDetailModal({
                     </div>
 
                     <div className="sm:text-right">
-                      <p className="font-bold text-[#0B6B4F]">
+                      <p className="font-bold text-[#09A46E]">
                         Rp
                         {formatCurrency(payment.nominal_diterima)}
                       </p>

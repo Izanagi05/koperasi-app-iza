@@ -28,7 +28,7 @@ export default function AdminShuIndexPage() {
       <PageHeader title="Sisa Hasil Usaha (SHU)" description="SHU dihitung dari PHU yang bersumber dari jurnal; pembagian mengikuti skema yang disetujui untuk tahun buku tersebut."
         actions={shu.calculations.length > 0 && <CalcSelect calculations={shu.calculations} periods={shu.periods} value={calc?.id} onChange={setId} />} />
       {!calc ? (
-        <Card><p className="text-sm text-[#526158]">Belum ada perhitungan SHU. Mulai dari <Link className="text-[#0B6B4F] font-semibold" to={ROUTES.admin.shu.perhitungan.root}>menu Perhitungan</Link>.</p></Card>
+        <Card><p className="text-sm text-[#526158]">Belum ada perhitungan SHU. Mulai dari <Link className="text-[#09A46E] font-semibold" to={ROUTES.admin.shu.perhitungan.root}>menu Perhitungan</Link>.</p></Card>
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -40,13 +40,13 @@ export default function AdminShuIndexPage() {
           <Card title={`Alokasi SHU ${period?.fiscalYear ?? ""}`} description={`Skema: ${scheme?.name ?? "-"} • selisih alokasi ${rp(calc.allocationDifference)}`} actions={<StatusBadge status={calc.status} />}>
             <div className="space-y-3">
               {topAlloc.map((a) => { const c = shu.schemeComponents.find((x) => x.id === a.schemeComponentId)!; const pct = calc.distributionBasis ? (a.allocatedAmount / calc.distributionBasis) * 100 : 0;
-                return (<div key={a.id}><div className="flex justify-between text-xs mb-1"><span className="font-semibold text-[#17211C]">{c.name} <span className="text-[#7A857F] font-normal">({c.percentage}%)</span></span><span className="tabular-nums font-bold">{rp(a.allocatedAmount)}</span></div><div className="h-2 rounded-full bg-[#F0F3EF] overflow-hidden"><div className="h-full bg-[#0B6B4F] rounded-full" style={{ width: `${pct}%` }} /></div></div>); })}
+                return (<div key={a.id}><div className="flex justify-between text-xs mb-1"><span className="font-semibold text-[#17211C]">{c.name} <span className="text-[#7A857F] font-normal">({c.percentage}%)</span></span><span className="tabular-nums font-bold">{rp(a.allocatedAmount)}</span></div><div className="h-2 rounded-full bg-[#F0F3EF] overflow-hidden"><div className="h-full bg-[#09A46E] rounded-full" style={{ width: `${pct}%` }} /></div></div>); })}
             </div>
           </Card>
         </>
       )}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        {steps.map((s) => (<Link key={s.to} to={s.to} className="bg-white rounded-2xl p-5 border border-[#DCE3DE] shadow-xs hover:border-[#0B6B4F]/50 hover:shadow-md transition-all"><div className="font-bold text-sm text-[#17211C]">{s.t}</div><div className="text-xs text-[#526158] mt-1">{s.d}</div></Link>))}
+        {steps.map((s) => (<Link key={s.to} to={s.to} className="bg-white rounded-2xl p-5 border border-[#DCE3DE] shadow-xs hover:border-[#09A46E]/50 hover:shadow-md transition-all"><div className="font-bold text-sm text-[#17211C]">{s.t}</div><div className="text-xs text-[#526158] mt-1">{s.d}</div></Link>))}
       </div>
     </div>
   );

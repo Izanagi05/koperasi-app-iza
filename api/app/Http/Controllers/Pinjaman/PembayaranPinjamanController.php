@@ -28,6 +28,11 @@ class PembayaranPinjamanController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
+            if (!$request->filled('nomor_kwitansi')) {
+                $request->merge([
+                    'nomor_kwitansi' => sprintf('KW-%s-%04d', now()->format('Ymd'), mt_rand(1000, 9999))
+                ]);
+            }
             $validated = $request->validate([
                 'id_pinjaman' => ['required', 'integer', 'exists:pinjaman,id_pinjaman'],
                 'id_angsuran' => ['nullable', 'integer', 'exists:angsuran_pinjaman,id_angsuran'],
@@ -43,7 +48,13 @@ class PembayaranPinjamanController extends Controller
                 'catatan' => ['nullable', 'string'],
             ]);
             $item = PembayaranPinjaman::query()->create($validated);
-            return $this->success('Data pembayaran pinjaman berhasil ditambahkan.', $item, 201);
+
+            // Integrasi otomatis pencatatan penerimaan kas di transaksi_keuangan
+            try {
+                \App\Services\KeuanganService::recordPembayaranPinjaman($item, $item->dicatat_oleh);
+            } catch (\Throwable $e) {}
+
+            return $this->success('Data pembayaran pinjaman berhasil ditambahkan.', $item->fresh(), 201);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {
@@ -89,6 +100,13 @@ class PembayaranPinjamanController extends Controller
             ]);
             $item->fill($validated);
             $item->save();
+
+            if (!$item->id_transaksi_keuangan) {
+                try {
+                    \App\Services\KeuanganService::recordPembayaranPinjaman($item, $item->dicatat_oleh);
+                } catch (\Throwable $e) {}
+            }
+
             return $this->success('Data pembayaran pinjaman berhasil diperbarui.', $item->fresh());
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);

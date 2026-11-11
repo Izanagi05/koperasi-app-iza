@@ -1,27 +1,24 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useModules } from "@/context/ModulesContext";
-import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
+import PageHeader from "@/components/common/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
+import { Button } from "@/components/ui/Button";
 import { IconPlus } from "@/components/ui/Icons";
-import PageHeader, { Card } from "@/components/common/PageHeader";
-import DataTable, { type Column } from "@/components/common/DataTable";
-import StatusBadge from "@/components/common/StatusBadge";
-import Tabs from "@/components/common/Tabs";
-import { Field, FormError, MoneyInput, SelectInput, TextInput } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";
-import { cashBalance } from "@/services/ops/financeOps";
-import { fmtDate, rp, todayStr } from "@/utils/format";
-import type { KeuanganTransaksi } from "@/types/cooperative-modules";
-import DetailTransaksiKeuanganModal from "@/components/keuangan/DetailTransaksiKeuanganModal";
-import { useAppDispatch } from "@/store/hooks";
+import { rp } from "@/utils/format";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   createKeuanganTransaksi,
-  cancelKeuanganTransaksi,
-  postKeuanganTransaksi,
   verifyKeuanganTransaksi,
+  postKeuanganTransaksi,
+  cancelKeuanganTransaksi,
 } from "@/store/slices/keuanganSlice";
+import TransaksiKeuanganTable from "@/components/keuangan/TransaksiKeuanganTable";
+import CreateTransaksiKeuanganModal, {
+  type CreateTransaksiKeuanganForm,
+} from "@/components/keuangan/CreateTransaksiKeuanganModal";
+import DetailTransaksiKeuanganModal from "@/components/keuangan/DetailTransaksiKeuanganModal";
+import type { KeuanganTransaksi } from "@/types/cooperative-modules";
 
 type Props = {
   direction?: "INCOME" | "EXPENSE";
@@ -29,157 +26,179 @@ type Props = {
   description?: string;
   autoOpenCreate?: boolean;
   openDetailId?: string;
-  /** Rute tujuan saat modal ditutup (dipakai halaman /baru dan /:id). */
   returnTo?: string;
 };
 
-export default function TransaksiView({ direction, title = "Transaksi Kas & Bank", description = "Daftar dan pencatatan transaksi kas/bank dari buku keuangan.", autoOpenCreate, openDetailId, returnTo }: Props) {
-  const { keuangan, can, actor } = useModules();
+export default function TransactionsView({
+  direction,
+  title = "Transaksi Kas & Bank",
+  description = "Daftar dan pencatatan transaksi kas/bank dari buku keuangan koperasi.",
+  autoOpenCreate,
+  openDetailId,
+  returnTo,
+}: Props) {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const canWrite = can("cash.create");
+  const { categories, cashBankAccounts, transactions } = useAppSelector(
+    (state) => state.keuangan,
+  );
+  const currentUser = useAppSelector((state) => state.autentikasi.currentUser);
+
   const [notice, notify] = useNotice();
-  const [tab, setTab] = useState<"ALL" | KeuanganTransaksi["status"]>("ALL");
-  const [createOpen, setCreateOpen] = useState(!!autoOpenCreate && canWrite);
+  const [createOpen, setCreateOpen] = useState(!!autoOpenCreate);
   const [selectedDetailId, setSelectedDetailId] = useState<string | null>(null);
+  const [directionFilter, setDirectionFilter] = useState<
+    "ALL" | "INCOME" | "EXPENSE" | "TRANSFER"
+  >(direction ?? "ALL");
+  const [statusTab, setStatusTab] = useState<"ALL" | KeuanganTransaksi["status"]>(
+    "ALL",
+  );
+
   const detailId = openDetailId ?? selectedDetailId;
-
-  const [form, setForm] = useState({ date: todayStr(), direction: direction ?? "INCOME", categoryId: "", cashBankAccountId: "", paymentMethod: "tunai", amount: 0, description: "" });
-  const [error, setError] = useState("");
-
-  const leave = () => { if (returnTo) navigate(returnTo, { replace: true }); };
-  const closeCreate = () => { setCreateOpen(false); setError(""); leave(); };
-  const closeDetail = () => { setSelectedDetailId(null); leave(); };
-
-  const rows = keuangan.transactions
-    .filter((t) => (!direction || t.direction === direction) && (tab === "ALL" || t.status === tab))
-    .slice().sort((a, b) => b.date.localeCompare(a.date) || b.referenceNumber.localeCompare(a.referenceNumber));
-  const posted = keuangan.transactions.filter((t) => t.status === "POSTED" && (!direction || t.direction === direction));
-  const totalIn = posted.filter((t) => t.direction === "INCOME").reduce((s, t) => s + t.amount, 0);
-  const totalOut = posted.filter((t) => t.direction === "EXPENSE").reduce((s, t) => s + t.amount, 0);
-  const pending = keuangan.transactions.filter((t) =>
-    ["PENDING_VERIFICATION", "VERIFIED"].includes(t.status) &&
-    (!direction || t.direction === direction),
-  ).length;
-
-  const catName = (id: string) => keuangan.categories.find((c) => c.id === id)?.name ?? id;
-  const accName = (id: string) => keuangan.cashBankAccounts.find((a) => a.id === id)?.name ?? id;
-  const accountDescription = (transaction: KeuanganTransaksi) =>
-    transaction.direction === "TRANSFER"
-      ? `${accName(transaction.sourceCashBankAccountId ?? "")} → ${accName(transaction.targetCashBankAccountId ?? "")}`
-      : accName(transaction.cashBankAccountId);
   const detail = detailId
-    ? keuangan.transactions.find((transaction) => transaction.id === detailId)
+    ? transactions.find((t) => String(t.id) === String(detailId))
     : undefined;
-  const cats = keuangan.categories.filter((c) => c.isActive && c.direction === form.direction);
 
-  const columns: Column<KeuanganTransaksi>[] = [
-    { key: "ref", header: "Referensi", render: (t) => <span className="font-mono font-semibold text-[#0B6B4F]">{t.referenceNumber}</span> },
-    { key: "d", header: "Tanggal", render: (t) => fmtDate(t.date) },
-    { key: "u", header: "Uraian", render: (t) => <div><div className="font-medium text-[#17211C]">{t.description}</div><div className="text-[10px] text-[#7A857F]">{catName(t.categoryId)} • {accountDescription(t)}</div></div> },
-    { key: "a", header: "Nominal", align: "right", render: (t) => <span className={`tabular-nums font-bold ${t.direction === "INCOME" ? "text-emerald-700" : t.direction === "EXPENSE" ? "text-rose-700" : "text-slate-700"}`}>{t.direction === "INCOME" ? "+" : t.direction === "EXPENSE" ? "-" : ""}{rp(t.amount)}</span> },
-    { key: "m", header: "Metode", render: (t) => t.paymentMethod ?? "-" },
-    { key: "s", header: "Status", render: (t) => <StatusBadge status={t.status} /> },
-  ];
-
-  const create = async () => {
-    setError("");
-    try {
-      const transaksi = await dispatch(createKeuanganTransaksi({
-        ...form,
-        direction: direction ?? form.direction,
-        recordedBy: actor.id,
-      })).unwrap();
-      notify(`Transaksi ${transaksi.referenceNumber} berhasil dicatat.`);
-      setForm({ ...form, amount: 0, description: "" });
-      setCreateOpen(false);
-      leave();
-    } catch (caught) {
-      setError(typeof caught === "string" ? caught : "Gagal mencatat transaksi.");
-    }
+  const leave = () => {
+    if (returnTo) navigate(returnTo, { replace: true });
+  };
+  const closeCreate = () => {
+    setCreateOpen(false);
+    leave();
+  };
+  const closeDetail = () => {
+    setSelectedDetailId(null);
+    leave();
   };
 
-  const act = async (fn: () => Promise<unknown>, okMsg: string) => {
-    try {
-      await fn();
-      notify(okMsg);
-    } catch (caught) {
-      return typeof caught === "string" ? caught : "Gagal memproses transaksi.";
-    }
+  // Metrics
+  const filteredTx = transactions.filter(
+    (t) => !direction || t.direction === direction,
+  );
+  const posted = filteredTx.filter((t) => t.status === "POSTED");
+  const totalIn = posted
+    .filter((t) => t.direction === "INCOME")
+    .reduce((s, t) => s + t.amount, 0);
+  const totalOut = posted
+    .filter((t) => t.direction === "EXPENSE")
+    .reduce((s, t) => s + t.amount, 0);
+  const pendingCount = filteredTx.filter((t) =>
+    ["PENDING_VERIFICATION", "VERIFIED"].includes(t.status),
+  ).length;
+
+  const handleCreate = async (data: CreateTransaksiKeuanganForm) => {
+    const res = await dispatch(
+      createKeuanganTransaksi({
+        date: data.date,
+        direction: direction ?? data.direction,
+        categoryId: data.categoryId,
+        cashBankAccountId: data.cashBankAccountId,
+        paymentMethod: data.paymentMethod,
+        amount: data.amount,
+        description: data.description,
+        recordedBy: String(currentUser?.id || 1),
+      }),
+    ).unwrap();
+    notify(`Transaksi ${res.referenceNumber} berhasil dicatat.`);
+    closeCreate();
+  };
+
+  const handleVerify = async (id: string) => {
+    await dispatch(
+      verifyKeuanganTransaksi({
+        id,
+        verifiedBy: String(currentUser?.id || 1),
+      }),
+    ).unwrap();
+    notify("Transaksi berhasil diverifikasi.");
+    closeDetail();
+  };
+
+  const handlePost = async (id: string) => {
+    await dispatch(postKeuanganTransaksi(id)).unwrap();
+    notify("Status transaksi berhasil diposting / dibukukan.");
+    closeDetail();
+  };
+
+  const handleCancel = async (id: string) => {
+    await dispatch(cancelKeuanganTransaksi(id)).unwrap();
+    notify("Transaksi berhasil dibatalkan.");
+    closeDetail();
   };
 
   return (
     <div className="space-y-6">
-      <PageHeader title={title} description={description} actions={canWrite && <Button size="sm" onClick={() => { setError(""); setCreateOpen(true); }} className="flex items-center gap-1.5"><IconPlus size={16} />Catat Transaksi</Button>} />
+      <PageHeader
+        title={title}
+        description={description}
+        actions={
+          <Button
+            size="sm"
+            onClick={() => setCreateOpen(true)}
+            className="flex items-center gap-1.5"
+          >
+            <IconPlus size={16} />
+            Catat Transaksi
+          </Button>
+        }
+      />
+
       {notice}
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {direction !== "EXPENSE" && <StatCard label="Total Masuk (Diposting)" value={rp(totalIn)} />}
-        {direction !== "INCOME" && <StatCard label="Total Keluar (Diposting)" value={rp(totalOut)} />}
-        <StatCard label="Belum Diposting" value={pending} subValue="menunggu verifikasi / posting" />
+        {direction !== "EXPENSE" && (
+          <StatCard label="Total Masuk (Dibukukan)" value={rp(totalIn)} />
+        )}
+        {direction !== "INCOME" && (
+          <StatCard label="Total Keluar (Dibukukan)" value={rp(totalOut)} />
+        )}
+        <StatCard
+          label="Menunggu Verifikasi"
+          value={pendingCount}
+          subValue="Perlu ditinjau / dibukukan"
+        />
       </div>
-      <Card actions={<Tabs value={tab} onChange={setTab} tabs={[{ id: "ALL", label: "Semua" }, { id: "PENDING_VERIFICATION", label: "Menunggu" }, { id: "VERIFIED", label: "Terverifikasi" }, { id: "POSTED", label: "Diposting" }, { id: "CANCELLED", label: "Batal" }]} />}>
-        <DataTable rows={rows} columns={columns} rowKey={(t) => t.id} searchText={(t) => `${t.referenceNumber} ${t.description} ${catName(t.categoryId)}`} searchPlaceholder="Cari referensi / uraian..." onRowClick={(t) => setSelectedDetailId(t.id)} />
-      </Card>
 
-      <Modal isOpen={createOpen} onClose={closeCreate} title="Catat Transaksi Kas/Bank" subtitle="Transaksi disimpan melalui endpoint buku kas keuangan." maxWidth="md">
-        <div className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Tanggal"><TextInput type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></Field>
-            <Field label="Jenis">
-              <SelectInput disabled={!!direction} value={direction ?? form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value as "INCOME" | "EXPENSE", categoryId: "" })}>
-                <option value="INCOME">Pemasukan</option><option value="EXPENSE">Pengeluaran</option>
-              </SelectInput>
-            </Field>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Kategori"><SelectInput value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}><option value="">Pilih...</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</SelectInput></Field>
-            <Field label="Kas / Bank"><SelectInput value={form.cashBankAccountId} onChange={(e) => { const account = keuangan.cashBankAccounts.find((item) => item.id === e.target.value); setForm({ ...form, cashBankAccountId: e.target.value, paymentMethod: account?.type === "BANK" ? "transfer" : "tunai" }); }}><option value="">Pilih...</option>{keuangan.cashBankAccounts.filter((a) => a.isActive).map((a) => <option key={a.id} value={a.id}>{a.name} ({rp(cashBalance(keuangan.transactions, a.id, a.openingBalance, a.openingBalanceDate))})</option>)}</SelectInput></Field>
-          </div>
-          <Field label="Metode Pembayaran">
-            <SelectInput value={form.paymentMethod} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}>
-              <option value="tunai">Tunai</option>
-              <option value="transfer">Transfer</option>
-            </SelectInput>
-          </Field>
-          <Field label="Nominal"><MoneyInput value={form.amount} onChange={(n) => setForm({ ...form, amount: n })} /></Field>
-          <Field label="Uraian"><TextInput value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
-          <FormError message={error} />
-          <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={closeCreate}>Batal</Button><Button size="sm" onClick={create}>Simpan</Button></div>
-        </div>
-      </Modal>
+      <div className="bg-white p-5 sm:p-6 rounded-2xl border border-[#DCE3DE] shadow-xs">
+        <TransaksiKeuanganTable
+          transactions={filteredTx}
+          categories={categories}
+          cashBankAccounts={cashBankAccounts}
+          directionFilter={directionFilter}
+          statusTab={statusTab}
+          onDirectionFilterChange={setDirectionFilter}
+          onStatusTabChange={setStatusTab}
+          onRowClick={(tx) => setSelectedDetailId(tx.id)}
+        />
+      </div>
 
-      {detail && <DetailTransaksiKeuanganModal
-        transaction={detail}
-        categoryName={catName}
-        accountDescription={accountDescription}
-        currentUserId={actor.id}
-        canWrite={canWrite}
-        onClose={closeDetail}
-        onVerify={() =>
-          act(
-            () =>
-              dispatch(
-                verifyKeuanganTransaksi({
-                  id: detail.id,
-                  verifiedBy: actor.id,
-                }),
-              ).unwrap(),
-            "Transaksi diverifikasi.",
-          )
-        }
-        onPost={() =>
-          act(
-            () => dispatch(postKeuanganTransaksi(detail.id)).unwrap(),
-            "Status transaksi diperbarui.",
-          )
-        }
-        onCancel={() =>
-          act(
-            () => dispatch(cancelKeuanganTransaksi(detail.id)).unwrap(),
-            "Transaksi dibatalkan.",
-          )
-        }
-      />}
+      <CreateTransaksiKeuanganModal
+        isOpen={createOpen}
+        fixedDirection={direction}
+        categories={categories}
+        cashBankAccounts={cashBankAccounts}
+        transactions={transactions}
+        onClose={closeCreate}
+        onSubmit={handleCreate}
+      />
+
+      {detail && (
+        <DetailTransaksiKeuanganModal
+          transaction={detail}
+          categoryName={(id) => categories.find((c) => c.id === id)?.name ?? id}
+          accountDescription={(tx) =>
+            tx.direction === "TRANSFER"
+              ? `${cashBankAccounts.find((a) => a.id === tx.sourceCashBankAccountId)?.name ?? "Kas"} → ${cashBankAccounts.find((a) => a.id === tx.targetCashBankAccountId)?.name ?? "Bank"}`
+              : cashBankAccounts.find((a) => a.id === tx.cashBankAccountId)?.name ?? "-"
+          }
+          currentUserId={String(currentUser?.id || 1)}
+          canWrite={true}
+          onClose={closeDetail}
+          onVerify={() => handleVerify(detail.id)}
+          onPost={() => handlePost(detail.id)}
+          onCancel={() => handleCancel(detail.id)}
+        />
+      )}
     </div>
   );
 }

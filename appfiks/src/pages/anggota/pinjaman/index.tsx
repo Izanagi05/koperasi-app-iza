@@ -163,7 +163,7 @@ export default function AnggotaPinjamanIndexPage() {
       </div>
 
       {/* Reassurance Banner: Zero Penalty Rule */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-[#064E3B] text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xs">
+      <div className="p-5 sm:p-6 rounded-2xl bg-[#078559] text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-start gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-emerald-800/80 text-emerald-200 flex items-center justify-center shrink-0">
             <IconShield size={22} />
@@ -271,7 +271,7 @@ export default function AnggotaPinjamanIndexPage() {
                     key={p.id}
                     className={`rounded-xl p-4 border transition-all ${
                       isCurrent
-                        ? "border-[#0B6B4F] bg-emerald-50/40 shadow-xs ring-1 ring-[#0B6B4F]/20"
+                        ? "border-[#09A46E] bg-emerald-50/40 shadow-xs ring-1 ring-[#09A46E]/20"
                         : isExtended
                           ? "border-amber-300 bg-amber-50/40"
                           : "border-[#DCE3DE] bg-[#F8FAF7]"
@@ -309,7 +309,7 @@ export default function AnggotaPinjamanIndexPage() {
                         Selesai: <strong>{p.endDate}</strong>
                       </div>
 
-                      <div className="pt-2 border-t border-inherit/20 text-[#0B6B4F] font-semibold flex justify-between font-mono tabular-nums">
+                      <div className="pt-2 border-t border-inherit/20 text-[#09A46E] font-semibold flex justify-between font-mono tabular-nums">
                         <span>Biaya Administrasi:</span>
 
                         <span>
@@ -531,7 +531,7 @@ export default function AnggotaPinjamanIndexPage() {
       ) : (
         /* Empty State */
         <div className="bg-white rounded-2xl p-8 sm:p-12 text-center border border-[#DCE3DE] shadow-xs max-w-2xl mx-auto space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-[#0B6B4F] flex items-center justify-center mx-auto shadow-2xs">
+          <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-[#09A46E] flex items-center justify-center mx-auto shadow-2xs">
             <IconPinjaman size={32} />
           </div>
 
@@ -583,7 +583,7 @@ export default function AnggotaPinjamanIndexPage() {
                     key={l.id}
                     className="hover:bg-[#F8FAF7] transition-colors"
                   >
-                    <td className="py-3 font-mono text-xs text-[#0B6B4F] font-semibold">
+                    <td className="py-3 font-mono text-xs text-[#09A46E] font-semibold">
                       {l.loanNumber}
                     </td>
 
@@ -647,7 +647,7 @@ export default function AnggotaPinjamanIndexPage() {
                 step={500_000}
                 value={amount}
                 onChange={(e) => setAmount(Number(e.target.value))}
-                className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-[#DCE3DE] focus:border-[#0B6B4F] focus:outline-none font-bold font-mono tabular-nums"
+                className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-[#DCE3DE] focus:border-[#09A46E] focus:outline-none font-bold font-mono tabular-nums"
                 required
               />
             </div>
@@ -673,7 +673,7 @@ export default function AnggotaPinjamanIndexPage() {
                   onClick={() => setTenor(t)}
                   className={`py-2 px-3 rounded-xl text-xs font-medium border cursor-pointer transition-all ${
                     tenor === t
-                      ? "border-[#0B6B4F] bg-emerald-50 text-[#0B6B4F] font-bold shadow-xs"
+                      ? "border-[#09A46E] bg-emerald-50 text-[#09A46E] font-bold shadow-xs"
                       : "border-[#DCE3DE] text-[#526158] hover:bg-stone-50"
                   }`}
                 >
@@ -693,7 +693,7 @@ export default function AnggotaPinjamanIndexPage() {
               value={purpose}
               onChange={(e) => setPurpose(e.target.value)}
               placeholder="Contoh: Pembelian etalase baru dan bahan baku kedai makanan..."
-              className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#0B6B4F] focus:outline-none resize-none"
+              className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#09A46E] focus:outline-none resize-none"
               required
             />
           </div>
@@ -734,7 +734,7 @@ export default function AnggotaPinjamanIndexPage() {
             <div className="border-t border-[#DCE3DE] pt-2 flex justify-between font-bold text-sm text-[#17211C]">
               <span>Total Estimasi Pengembalian:</span>
 
-              <span className="text-[#0B6B4F] font-mono tabular-nums">
+              <span className="text-[#09A46E] font-mono tabular-nums">
                 Rp{(amount + estAdminFees).toLocaleString("id-ID")}
               </span>
             </div>

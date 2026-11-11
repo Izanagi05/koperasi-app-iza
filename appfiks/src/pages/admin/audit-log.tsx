@@ -62,7 +62,7 @@ export default function AdminLogAuditLogPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari petugas, modul, atau ID data..."
-              className="w-full sm:w-52 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#0B6B4F] focus:outline-none bg-[#F8FAF7]"
+              className="w-full sm:w-52 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#09A46E] focus:outline-none bg-[#F8FAF7]"
             />
 
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7A857F]">
@@ -100,7 +100,7 @@ export default function AdminLogAuditLogPage() {
             )}
           </span>
 
-          <span className="font-mono text-[11px] bg-[#F8FAF7] px-2.5 py-1 rounded-lg border border-[#DCE3DE] text-[#0B6B4F] font-semibold flex items-center gap-1.5">
+          <span className="font-mono text-[11px] bg-[#F8FAF7] px-2.5 py-1 rounded-lg border border-[#DCE3DE] text-[#09A46E] font-semibold flex items-center gap-1.5">
             <IconShield size={12} />
             AUDIT_SERVER
           </span>
@@ -194,7 +194,7 @@ export default function AdminLogAuditLogPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedLog(log)}
-                        className="text-xs text-[#0B6B4F] font-semibold hover:underline cursor-pointer"
+                        className="text-xs text-[#09A46E] font-semibold hover:underline cursor-pointer"
                       >
                         Detail ↗
                       </button>
@@ -238,7 +238,7 @@ export default function AdminLogAuditLogPage() {
 
               <div>
                 ID Data Terkait:{" "}
-                <span className="font-mono text-[#0B6B4F] font-semibold">
+                <span className="font-mono text-[#09A46E] font-semibold">
                   {selectedLog.dataId ?? "—"}
                 </span>
               </div>

@@ -123,7 +123,7 @@ export default function Dashboard() {
         {/* 4-Step Verification Timeline */}
         <div className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs">
           <h2 className="text-base font-bold text-[#17211C] mb-6 flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#0B6B4F]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#09A46E]" />
             Alur Aktivasi Keanggotaan Koperasi
           </h2>
 
@@ -131,7 +131,7 @@ export default function Dashboard() {
             {/* Step 1 */}
             <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 shadow-2xs">
               <div className="flex items-center gap-2 mb-2 text-emerald-800 font-bold text-xs uppercase tracking-wider">
-                <span className="w-5 h-5 rounded-full bg-[#0B6B4F] text-white flex items-center justify-center text-[10px]">
+                <span className="w-5 h-5 rounded-full bg-[#09A46E] text-white flex items-center justify-center text-[10px]">
                   <IconCheck size={12} />
                 </span>
                 Tahap 01
@@ -161,7 +161,7 @@ export default function Dashboard() {
               >
                 <span
                   className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-white ${
-                    isStep2 ? "bg-amber-600" : "bg-[#0B6B4F]"
+                    isStep2 ? "bg-amber-600" : "bg-[#09A46E]"
                   }`}
                 >
                   {isStep2 ? (
@@ -207,7 +207,7 @@ export default function Dashboard() {
                 <span
                   className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
                     anggotaProfile?.simpananPokokPaid
-                      ? "bg-[#0B6B4F] text-white"
+                      ? "bg-[#09A46E] text-white"
                       : isStep3
                         ? "bg-amber-600 text-white"
                         : "bg-[#DCE3DE] text-[#7A857F]"
@@ -255,7 +255,7 @@ export default function Dashboard() {
         {/* Petunjuk Kantor Sekretariat */}
         <div className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-3">
           <h3 className="font-bold text-sm text-[#17211C] flex items-center gap-2">
-            <IconAlertCircle className="text-[#0B6B4F]" size={18} />
+            <IconAlertCircle className="text-[#09A46E]" size={18} />
             Persyaratan yang Wajib Dibawa ke Kantor Koperasi
           </h3>
 
@@ -297,7 +297,7 @@ export default function Dashboard() {
                   <IconCheck size={14} />
                 </span>
                 Menunjukkan nomor registrasi pendaftaran:{" "}
-                <strong className="text-[#0B6B4F] font-mono">
+                <strong className="text-[#09A46E] font-mono">
                   {anggotaProfile?.nomor_anggota || "CALON-NEW"}
                 </strong>
               </li>
@@ -457,7 +457,7 @@ export default function Dashboard() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#F0F3EF] pb-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-semibold text-[#0B6B4F] font-mono">
+                <span className="text-xs font-semibold text-[#09A46E] font-mono">
                   {anggotaActivePinjaman.loanNumber}
                 </span>
 
@@ -506,7 +506,7 @@ export default function Dashboard() {
                   key={p.id}
                   className={`p-4 rounded-xl border text-xs transition-all ${
                     p.status === "ACTIVE"
-                      ? "border-[#0B6B4F] bg-emerald-50/50 ring-1 ring-[#0B6B4F]/20"
+                      ? "border-[#09A46E] bg-emerald-50/50 ring-1 ring-[#09A46E]/20"
                       : p.status === "EXTENDED"
                         ? "border-amber-300 bg-amber-50/50"
                         : "border-stone-200 bg-[#F8FAF7]"
@@ -531,7 +531,7 @@ export default function Dashboard() {
                     {p.startDate} s/d {p.endDate}
                   </div>
 
-                  <div className="mt-2 text-[11px] text-[#0B6B4F] font-semibold font-mono tabular-nums">
+                  <div className="mt-2 text-[11px] text-[#09A46E] font-semibold font-mono tabular-nums">
                     Biaya Admin: Rp{p.adminFee.toLocaleString("id-ID")}
                   </div>
 
@@ -561,7 +561,7 @@ export default function Dashboard() {
           <button
             type="button"
             onClick={() => navigateToTab("savings")}
-            className="text-xs text-[#0B6B4F] font-bold hover:underline cursor-pointer flex items-center gap-1"
+            className="text-xs text-[#09A46E] font-bold hover:underline cursor-pointer flex items-center gap-1"
           >
             Lihat Semua
             <IconArrowRight size={12} />
@@ -596,7 +596,7 @@ export default function Dashboard() {
                       key={s.id}
                       className="hover:bg-[#F8FAF7] transition-colors"
                     >
-                      <td className="py-3 font-mono text-xs text-[#0B6B4F] font-semibold">
+                      <td className="py-3 font-mono text-xs text-[#09A46E] font-semibold">
                         {s.referenceNumber}
                       </td>
 
@@ -637,7 +637,7 @@ export default function Dashboard() {
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-[#0B6B4F]">
+                      <span className="font-mono text-xs font-bold text-[#09A46E]">
                         {s.referenceNumber}
                       </span>
 
@@ -654,7 +654,7 @@ export default function Dashboard() {
                     </div>
                   </div>
 
-                  <div className="text-right font-mono font-bold text-sm text-[#0B6B4F]">
+                  <div className="text-right font-mono font-bold text-sm text-[#09A46E]">
                     +Rp{s.amount.toLocaleString("id-ID")}
                   </div>
                 </div>
@@ -685,7 +685,7 @@ export default function Dashboard() {
                   onClick={() => setDepositMonths(m)}
                   className={`py-2 px-3 rounded-xl text-xs font-medium border cursor-pointer transition-all ${
                     depositMonths === m
-                      ? "border-[#0B6B4F] bg-emerald-50 text-[#0B6B4F] font-bold shadow-xs"
+                      ? "border-[#09A46E] bg-emerald-50 text-[#09A46E] font-bold shadow-xs"
                       : "border-[#DCE3DE] text-[#526158] hover:bg-stone-50"
                   }`}
                 >
@@ -712,7 +712,7 @@ export default function Dashboard() {
             <div className="border-t border-[#DCE3DE] pt-2 flex justify-between font-bold text-sm text-[#17211C]">
               <span>Total Setoran:</span>
 
-              <span className="text-[#0B6B4F] font-mono tabular-nums">
+              <span className="text-[#09A46E] font-mono tabular-nums">
                 Rp
                 {(
                   depositMonths * COOPERATIVE_RULES.MONTHLY_SAVINGS

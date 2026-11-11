@@ -287,6 +287,11 @@ $durasiPeriode = $tenorDisetujui;
                     'catatan' => $validated['catatan'] ?? null,
                 ]);
 
+                // Integrasi otomatis pencatatan pengeluaran kas di transaksi_keuangan
+                try {
+                    \App\Services\KeuanganService::recordPencairanPinjaman($pencairan, (int) $user->getAuthIdentifier());
+                } catch (\Throwable $e) {}
+
                 /*
                  * Membuat periode pertama.
                  *

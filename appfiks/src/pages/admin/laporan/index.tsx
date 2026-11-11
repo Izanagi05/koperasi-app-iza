@@ -29,7 +29,7 @@ export default function AdminLaporanIndexPage() {
         <StatCard label="Kas & Bank Akhir" value={rp(s.cashFlow.closingCash)} subValue={s.balanceSheet.isBalanced ? "Neraca seimbang" : "Neraca TIDAK seimbang"} />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {cards.map((c) => (<Link key={c.to} to={c.to} className="bg-white rounded-2xl p-5 border border-[#DCE3DE] shadow-xs hover:border-[#0B6B4F]/50 hover:shadow-md transition-all"><div className="font-bold text-sm text-[#17211C]">{c.title}</div><div className="text-xs text-[#526158] mt-1">{c.desc}</div></Link>))}
+        {cards.map((c) => (<Link key={c.to} to={c.to} className="bg-white rounded-2xl p-5 border border-[#DCE3DE] shadow-xs hover:border-[#09A46E]/50 hover:shadow-md transition-all"><div className="font-bold text-sm text-[#17211C]">{c.title}</div><div className="text-xs text-[#526158] mt-1">{c.desc}</div></Link>))}
       </div>
     </div>
   );

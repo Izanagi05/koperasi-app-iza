@@ -23,7 +23,7 @@ export default function AdminKeanggotaanAnggotaAktifPage() {
   const debt = (id: string) => pinjaman.filter((l) => l.memberId === id && ["ACTIVE", "EXTENDED"].includes(l.status)).reduce((s, l) => s + l.remainingBalance, 0);
 
   const columns: Column<Anggota>[] = [
-    { key: "n", header: "No. Anggota", render: (m) => <span className="font-mono font-semibold text-[#0B6B4F]">{m.memberNumber}</span> },
+    { key: "n", header: "No. Anggota", render: (m) => <span className="font-mono font-semibold text-[#09A46E]">{m.memberNumber}</span> },
     { key: "m", header: "Anggota", render: (m) => <div><div className="font-semibold text-[#17211C]">{m.fullName}</div><div className="text-[10px] text-[#7A857F]">NIK {m.nik}</div></div> },
     { key: "a", header: "Aktif Sejak", render: (m) => fmtDate(m.activatedAt) },
     { key: "s", header: "Simpanan", align: "right", render: (m) => rp(simpananSummary(m.id).total) },

@@ -10,7 +10,7 @@ export default function CalonAnggotaRiwayatPembayaranPage() {
   if (!me) return <NoAnggotaProfile />;
   const columns: Column<SimpananTransaksi>[] = [
     { key: "d", header: "Tanggal", render: (s) => fmtDate(s.transactionDate) },
-    { key: "r", header: "Referensi", render: (s) => <span className="font-mono font-semibold text-[#0B6B4F]">{s.referenceNumber}</span> },
+    { key: "r", header: "Referensi", render: (s) => <span className="font-mono font-semibold text-[#09A46E]">{s.referenceNumber}</span> },
     { key: "t", header: "Jenis", render: (s) => (s.type === "POKOK" ? "Simpanan Pokok" : "Simpanan Wajib") },
     { key: "a", header: "Nominal", align: "right", render: (s) => <span className="font-bold tabular-nums">{rp(s.amount)}</span> },
     { key: "b", header: "Dicatat Oleh", render: (s) => s.recordedBy },

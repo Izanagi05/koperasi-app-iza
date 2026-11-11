@@ -171,7 +171,7 @@ export default function AdminPersediaanMutasiPage() {
 
         return (
           <span>
-            <span className="font-mono font-semibold text-[#0B6B4F]">
+            <span className="font-mono font-semibold text-[#09A46E]">
               {item?.code ?? "-"}
             </span>{" "}
             {item?.name ?? `Barang #${movement.itemId}`}

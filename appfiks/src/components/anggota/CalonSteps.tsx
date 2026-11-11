@@ -16,7 +16,7 @@ export default function CalonSteps({ status }: { status: AnggotaStatus }) {
         const current = i === currentIdx;
         return (
           <li key={s.key} className="flex gap-3">
-            <span className={`mt-0.5 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${done ? "bg-[#0B6B4F] text-white" : current ? "bg-amber-100 text-amber-800 border border-amber-300" : "bg-stone-100 text-stone-400"}`}>{done ? "✓" : i + 1}</span>
+            <span className={`mt-0.5 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${done ? "bg-[#09A46E] text-white" : current ? "bg-amber-100 text-amber-800 border border-amber-300" : "bg-stone-100 text-stone-400"}`}>{done ? "✓" : i + 1}</span>
             <div className="text-xs"><div className={`font-semibold ${done || current ? "text-[#17211C]" : "text-[#7A857F]"}`}>{s.label}{current && <span className="ml-2 text-[10px] font-bold text-amber-700">SAAT INI</span>}</div><div className="text-[#526158]">{s.desc}</div></div>
           </li>
         );

@@ -67,7 +67,7 @@ export function JenisSimpananTable({
       key: "kode",
       header: "Kode",
       render: (item) => (
-        <span className="font-mono font-semibold text-[#0B6B4F] whitespace-nowrap">
+        <span className="font-mono font-semibold text-[#09A46E] whitespace-nowrap">
           {item.kode}
         </span>
       ),

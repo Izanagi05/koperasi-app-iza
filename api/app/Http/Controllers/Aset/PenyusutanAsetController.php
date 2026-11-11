@@ -12,6 +12,17 @@ use Throwable;
 
 class PenyusutanAsetController extends Controller
 {
+    public function hitungTahunan(Request $request): JsonResponse
+    {
+        try {
+            $tahunBuku = (int) $request->input('tahun_buku', $request->input('tahun', date('Y')));
+            $results = \App\Services\KeuanganService::processPenyusutanTahunan($tahunBuku);
+            return $this->success("Perhitungan penyusutan aset tahun buku {$tahunBuku} berhasil diproses.", $results);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal memproses perhitungan penyusutan aset.', $e);
+        }
+    }
+
     public function index(Request $request): JsonResponse
     {
         try {
@@ -28,6 +39,17 @@ class PenyusutanAsetController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
+            // Jika request berupa kalkulasi batch penyusutan untuk periode tertentu
+            if ($request->has('accountingPeriodId') || $request->has('tahun') || !$request->filled('id_aset')) {
+                $tahunBuku = (int) $request->input('tahun_buku', $request->input('tahun', date('Y')));
+                if (!$tahunBuku && $request->filled('accountingPeriodId')) {
+                    preg_match('/\d{4}/', (string)$request->input('accountingPeriodId'), $m);
+                    $tahunBuku = !empty($m[0]) ? (int)$m[0] : (int)date('Y');
+                }
+                $results = \App\Services\KeuanganService::processPenyusutanTahunan($tahunBuku);
+                return $this->success("Perhitungan penyusutan aset tahun buku {$tahunBuku} berhasil diproses.", $results, 201);
+            }
+
             $uniqueValues = $request->all();
             $validated = $request->validate([
                 'id_aset' => ['required', 'integer', 'exists:inventaris_aset,id_aset'],

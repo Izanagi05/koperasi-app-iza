@@ -46,15 +46,15 @@ export default function ExpensesView({ autoOpenCreate, returnTo }: { autoOpenCre
   const close = () => { setOpen(false); setError(""); if (returnTo) navigate(returnTo, { replace: true }); };
 
   const columns: Column<OperatingExpense>[] = [
-    { key: "r", header: "Referensi", render: (e) => <span className="font-mono font-semibold text-[#0B6B4F]">{e.referenceNumber}</span> },
+    { key: "r", header: "Referensi", render: (e) => <span className="font-mono font-semibold text-[#09A46E]">{e.referenceNumber}</span> },
     { key: "d", header: "Tanggal", render: (e) => fmtDate(e.date) },
     { key: "u", header: "Uraian", render: (e) => <div><div className="font-medium text-[#17211C]">{e.description}</div><div className="text-[10px] text-[#7A857F]">{accLabel(e)}{e.payee ? ` • ${e.payee}` : ""}</div></div> },
     { key: "a", header: "Nominal", align: "right", render: (e) => <span className="tabular-nums font-bold">{rp(e.amount)}</span> },
     { key: "s", header: "Status", render: (e) => <StatusBadge status={e.status} /> },
     ...(canWrite ? [{ key: "x", header: "Aksi", align: "right" as const, render: (e: OperatingExpense) => (
       <div className="flex justify-end gap-3 font-semibold">
-        {e.status === "PENDING_APPROVAL" && can("accounting.manage") && <button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => setDialog({ kind: "approve", e })}>Setujui</button>}
-        {e.status === "APPROVED" && <button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => { setPay(e); setPayError(""); }}>Bayar</button>}
+        {e.status === "PENDING_APPROVAL" && can("accounting.manage") && <button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => setDialog({ kind: "approve", e })}>Setujui</button>}
+        {e.status === "APPROVED" && <button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => { setPay(e); setPayError(""); }}>Bayar</button>}
         {["PENDING_APPROVAL", "APPROVED", "DRAFT"].includes(e.status) && <button type="button" className="text-rose-700 hover:underline cursor-pointer" onClick={() => setDialog({ kind: "cancel", e })}>Batal</button>}
       </div>) }] : []),
   ];

@@ -32,7 +32,7 @@ export default function AdminAkuntansiJurnalIndexPage() {
     .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number));
 
   const columns: Column<GeneralJournal>[] = [
-    { key: "no", header: "No. Jurnal", render: (j) => <span className="font-mono font-semibold text-[#0B6B4F]">{j.number}</span> },
+    { key: "no", header: "No. Jurnal", render: (j) => <span className="font-mono font-semibold text-[#09A46E]">{j.number}</span> },
     { key: "d", header: "Tanggal", render: (j) => fmtDate(j.date) },
     { key: "t", header: "Jenis", render: (j) => TYPE_LABEL[j.type] },
     { key: "u", header: "Uraian", render: (j) => <span className="text-[#17211C]">{j.description}</span> },

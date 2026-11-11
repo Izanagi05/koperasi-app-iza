@@ -78,7 +78,7 @@ export function JenisPinjamanFormModal({
                   )
                 }
                 placeholder="1000000"
-                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#0B6B4F]"
+                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
               />
             </Field>
 
@@ -95,7 +95,7 @@ export function JenisPinjamanFormModal({
                   )
                 }
                 placeholder="10000000"
-                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#0B6B4F]"
+                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
               />
             </Field>
           </div>
@@ -114,7 +114,7 @@ export function JenisPinjamanFormModal({
                   )
                 }
                 placeholder="30000"
-                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#0B6B4F]"
+                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
               />
             </Field>
 
@@ -132,7 +132,7 @@ export function JenisPinjamanFormModal({
                   )
                 }
                 placeholder="1"
-                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#0B6B4F]"
+                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
               />
             </Field>
           </div>
@@ -143,7 +143,7 @@ export function JenisPinjamanFormModal({
               onChange={(event) =>
                 onChange("status", event.target.value)
               }
-              className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
             >
               <option value="aktif">Aktif</option>
               <option value="nonaktif">Nonaktif</option>

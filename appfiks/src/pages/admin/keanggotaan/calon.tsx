@@ -19,7 +19,7 @@ export default function AdminKeanggotaanCalonPage() {
   const rows = anggota.filter((m) => m.status === "PENDING_VERIFICATION" || m.status === "PAYMENT_PENDING");
 
   const columns: Column<Anggota>[] = [
-    { key: "n", header: "No. Pendaftaran", render: (m) => <span className="font-mono font-semibold text-[#0B6B4F]">{m.memberNumber}</span> },
+    { key: "n", header: "No. Pendaftaran", render: (m) => <span className="font-mono font-semibold text-[#09A46E]">{m.memberNumber}</span> },
     { key: "m", header: "Calon", render: (m) => <div><div className="font-semibold text-[#17211C]">{m.fullName}</div><div className="text-[10px] text-[#7A857F]">{m.occupation}</div></div> },
     { key: "k", header: "Kontak", render: (m) => <div>{m.phone}<div className="text-[10px] text-[#7A857F]">{m.email}</div></div> },
     { key: "d", header: "Daftar", render: (m) => fmtDate(m.registrationDate) },
@@ -27,8 +27,8 @@ export default function AdminKeanggotaanCalonPage() {
     { key: "s", header: "Status", render: (m) => <AnggotaStatusBadge status={(m.status as any) || 'PENDING_VERIFICATION'} /> },
     { key: "x", header: "", align: "right", render: (m) => (
       <div className="flex justify-end gap-3 font-semibold" onClick={(e) => e.stopPropagation()}>
-        {m.status === "PENDING_VERIFICATION" && canVerify && <button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => setDialog({ kind: "verify", m })}>Verifikasi</button>}
-        {m.status === "PAYMENT_PENDING" && canReceiveCash && <button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => setDialog({ kind: "activate", m })}>Terima Simp. Pokok</button>}
+        {m.status === "PENDING_VERIFICATION" && canVerify && <button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => setDialog({ kind: "verify", m })}>Verifikasi</button>}
+        {m.status === "PAYMENT_PENDING" && canReceiveCash && <button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => setDialog({ kind: "activate", m })}>Terima Simp. Pokok</button>}
       </div>) },
   ];
 

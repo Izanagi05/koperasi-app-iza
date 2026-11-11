@@ -10,7 +10,7 @@ export default function NoAnggotaProfile() {
     <EmptyState
       title="Halaman Khusus Anggota"
       description="Akun ini tidak memiliki profil keanggotaan. Halaman ini hanya menampilkan data pribadi anggota atau calon anggota."
-      action={<Link to={HOME_BY_ROLE[currentPengguna.role]} className="text-[#0B6B4F] font-semibold text-sm">← Kembali ke beranda</Link>}
+      action={<Link to={HOME_BY_ROLE[currentPengguna.role]} className="text-[#09A46E] font-semibold text-sm">← Kembali ke beranda</Link>}
     />
   );
 }

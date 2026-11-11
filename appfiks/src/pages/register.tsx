@@ -41,7 +41,7 @@ export default function RegisterPage() {
   return (
     <div className="space-y-5">
       <div><h1 className="text-xl font-bold text-[#17211C]">Daftar Calon Anggota</h1><p className="text-xs text-[#526158] mt-1">Langkah {step} dari 2 — {step === 1 ? "Buat akun" : "Isi biodata"}</p></div>
-      <div className="h-1.5 rounded-full bg-[#F0F3EF] overflow-hidden"><div className="h-full bg-[#0B6B4F] transition-all" style={{ width: step === 1 ? "50%" : "100%" }} /></div>
+      <div className="h-1.5 rounded-full bg-[#F0F3EF] overflow-hidden"><div className="h-full bg-[#09A46E] transition-all" style={{ width: step === 1 ? "50%" : "100%" }} /></div>
 
       <form onSubmit={submit} className="space-y-3 text-xs">
         {step === 1 ? (<>
@@ -62,7 +62,7 @@ export default function RegisterPage() {
           <div className="flex gap-2"><Button type="button" variant="secondary" onClick={() => { setError(""); setStep(1); }}>Kembali</Button><Button type="submit" className="flex-1">Daftar</Button></div>
         </>)}
       </form>
-      <p className="text-center text-xs text-[#526158]">Sudah punya akun? <Link to={ROUTES.auth.login} className="font-semibold text-[#0B6B4F] hover:underline">Masuk</Link></p>
+      <p className="text-center text-xs text-[#526158]">Sudah punya akun? <Link to={ROUTES.auth.login} className="font-semibold text-[#09A46E] hover:underline">Masuk</Link></p>
     </div>
   );
 }

@@ -37,7 +37,7 @@ export default function AdminAkuntansiIndexPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {links.map((l) => (
-          <Link key={l.to} to={l.to} className="bg-white rounded-2xl p-5 border border-[#DCE3DE] shadow-xs hover:border-[#0B6B4F]/50 hover:shadow-md transition-all">
+          <Link key={l.to} to={l.to} className="bg-white rounded-2xl p-5 border border-[#DCE3DE] shadow-xs hover:border-[#09A46E]/50 hover:shadow-md transition-all">
             <div className="font-bold text-sm text-[#17211C]">{l.title}</div>
             <div className="text-xs text-[#526158] mt-1">{l.desc}</div>
           </Link>
@@ -49,7 +49,7 @@ export default function AdminAkuntansiIndexPage() {
           {recent.map((j) => (
             <Link key={j.id} to={ROUTES.admin.akuntansi.jurnal.detail.replace(":id", j.id)} className="flex items-center justify-between py-2.5 text-xs hover:bg-[#F8FAF7] px-1 rounded-lg">
               <div>
-                <span className="font-mono font-semibold text-[#0B6B4F]">{j.number}</span>
+                <span className="font-mono font-semibold text-[#09A46E]">{j.number}</span>
                 <span className="ml-2 text-[#17211C]">{j.description}</span>
               </div>
               <div className="flex items-center gap-3">

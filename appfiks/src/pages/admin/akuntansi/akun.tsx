@@ -33,7 +33,7 @@ export default function AdminAkuntansiAkunPage() {
   const rows = akuntansi.accounts.filter((a) => filter === "ALL" || a.type === filter).sort((a, b) => a.code.localeCompare(b.code));
 
   const columns: Column<AkuntansiAccount>[] = [
-    { key: "code", header: "Kode", render: (a) => <span className="font-mono font-semibold text-[#0B6B4F]">{a.code}</span> },
+    { key: "code", header: "Kode", render: (a) => <span className="font-mono font-semibold text-[#09A46E]">{a.code}</span> },
     { key: "name", header: "Nama Akun", render: (a) => <span className="font-semibold text-[#17211C]">{a.name}</span> },
     { key: "type", header: "Jenis", render: (a) => <Badge variant="neutral" size="sm">{TYPE_LABEL[a.type]}</Badge> },
     { key: "group", header: "Kelompok", render: (a) => a.group },
@@ -41,7 +41,7 @@ export default function AdminAkuntansiAkunPage() {
     { key: "bal", header: "Saldo", align: "right", render: (a) => <span className="tabular-nums font-semibold">{rp(naturalBalance(a, totals.get(a.id)))}</span> },
     { key: "st", header: "Status", render: (a) => <Badge variant={a.isActive ? "success" : "neutral"} size="sm">{a.isActive ? "Aktif" : "Nonaktif"}</Badge> },
     ...(canEdit ? [{ key: "act", header: "", align: "right" as const, render: (a: AkuntansiAccount) => (
-      <button type="button" onClick={() => { setError(""); setForm({ ...a }); }} className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer">Ubah</button>
+      <button type="button" onClick={() => { setError(""); setForm({ ...a }); }} className="text-[#09A46E] font-semibold hover:underline cursor-pointer">Ubah</button>
     ) }] : []),
   ];
 

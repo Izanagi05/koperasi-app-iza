@@ -238,7 +238,7 @@ export default function SalesView({
       key: "number",
       header: "No. Dokumen",
       render: (sale) => (
-        <span className="font-mono font-semibold text-[#0B6B4F]">
+        <span className="font-mono font-semibold text-[#09A46E]">
           {sale.number}
         </span>
       ),

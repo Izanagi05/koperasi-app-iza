@@ -59,7 +59,7 @@ export default function TabelAset({
       header: "Kode & Nama Aset",
       render: (inventaris) => (
         <div>
-          <div className="font-mono text-xs font-semibold text-[#0B6B4F]">
+          <div className="font-mono text-xs font-semibold text-[#09A46E]">
             {inventaris.kode}
           </div>
           <div className="font-semibold text-[#17211C]">
@@ -126,7 +126,7 @@ export default function TabelAset({
         <div className="flex justify-end gap-3 whitespace-nowrap">
           <button
             type="button"
-            className="font-semibold text-[#0B6B4F] hover:underline"
+            className="font-semibold text-[#09A46E] hover:underline"
             onClick={() => saatLihatRincian(inventaris)}
           >
             Rincian

@@ -43,7 +43,7 @@ export default function AdminInventarisKantorRincianPage() {
         action={
           <Link
             to={ROUTES.admin.inventarisKantor.root}
-            className="text-[#0B6B4F] font-semibold text-sm"
+            className="text-[#09A46E] font-semibold text-sm"
           >
             ← Daftar inventaris
           </Link>

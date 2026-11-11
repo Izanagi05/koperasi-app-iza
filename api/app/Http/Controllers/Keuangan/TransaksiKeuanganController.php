@@ -12,11 +12,24 @@ use Throwable;
 
 class TransaksiKeuanganController extends Controller
 {
+    public function overview(): JsonResponse
+    {
+        try {
+            $data = \App\Services\KeuanganService::getRingkasanKeuangan();
+            return $this->success('Ringkasan keuangan berhasil diambil.', $data);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal mengambil ringkasan keuangan.', $e);
+        }
+    }
+
     public function index(Request $request): JsonResponse
     {
         try {
             $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
-            $items = TransaksiKeuangan::query()->orderBy('id_transaksi_keuangan', 'desc')->paginate($perPage);
+            $items = TransaksiKeuangan::query()
+                ->with(['kategori', 'akunKasAsal', 'akunKasTujuan', 'pencatat:id,name,email', 'pemeriksa:id,name,email'])
+                ->orderBy('id_transaksi_keuangan', 'desc')
+                ->paginate($perPage);
             return $this->success('Data transaksi keuangan berhasil diambil.', $items);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
@@ -28,6 +41,11 @@ class TransaksiKeuanganController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
+            if (!$request->filled('nomor_transaksi')) {
+                $request->merge([
+                    'nomor_transaksi' => sprintf('TRX-%s-%04d', now()->format('Ymd'), mt_rand(1000, 9999))
+                ]);
+            }
             $validated = $request->validate([
                 'nomor_transaksi' => ['required', 'string', Rule::unique('transaksi_keuangan', 'nomor_transaksi')],
                 'id_kategori_transaksi' => ['required', 'integer', 'exists:kategori_transaksi_keuangan,id_kategori_transaksi'],
@@ -44,6 +62,21 @@ class TransaksiKeuanganController extends Controller
                 'diverifikasi_oleh' => ['nullable', 'integer', 'exists:users,id'],
                 'diverifikasi_pada' => ['nullable', 'date'],
             ]);
+
+            // Isi akun kas default jika keduanya null
+            if (empty($validated['id_akun_kas_asal']) && empty($validated['id_akun_kas_tujuan'])) {
+                $kategori = \App\Models\Keuangan\KategoriTransaksiKeuangan::find($validated['id_kategori_transaksi']);
+                $arah = $kategori ? strtolower($kategori->arah_transaksi) : 'masuk';
+                $akunDefault = \App\Services\KeuanganService::getDefaultAkunKasBank($validated['metode_pembayaran'] ?? 'tunai', $arah);
+                if ($akunDefault) {
+                    if ($arah === 'masuk') {
+                        $validated['id_akun_kas_tujuan'] = $akunDefault->id_akun_kas_bank;
+                    } else {
+                        $validated['id_akun_kas_asal'] = $akunDefault->id_akun_kas_bank;
+                    }
+                }
+            }
+
             $item = TransaksiKeuangan::query()->create($validated);
             return $this->success('Data transaksi keuangan berhasil ditambahkan.', $item, 201);
         } catch (ValidationException $e) {

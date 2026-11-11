@@ -70,7 +70,15 @@ class TransaksiSimpananController extends Controller
                 'catatan' => ['nullable', 'string'],
             ]);
             $item = TransaksiSimpanan::query()->create($validated);
-            return $this->success('Data transaksi simpanan berhasil ditambahkan.', $item->load(['simpanan.jenisSimpanan', 'anggota']), 201);
+
+            // Jika status langsung diterima, otomatis catat ke transaksi_keuangan
+            if (in_array(strtolower($item->status ?? ''), ['diterima', 'confirmed', 'terverifikasi'])) {
+                try {
+                    \App\Services\KeuanganService::recordSimpanan($item, $item->dicatat_oleh);
+                } catch (\Throwable $e) {}
+            }
+
+            return $this->success('Data transaksi simpanan berhasil ditambahkan.', $item->fresh()->load(['simpanan.jenisSimpanan', 'anggota']), 201);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {
@@ -114,7 +122,16 @@ class TransaksiSimpananController extends Controller
             ]);
             $item->fill($validated);
             $item->save();
-            return $this->success('Data transaksi simpanan berhasil diperbarui.', $item->fresh());
+
+            // Jika status berubah jadi diterima, otomatis catat ke transaksi_keuangan
+            if (in_array(strtolower($item->status ?? ''), ['diterima', 'confirmed', 'terverifikasi']) && !$item->id_transaksi_keuangan) {
+                try {
+                    $user = $request->user('api');
+                    \App\Services\KeuanganService::recordSimpanan($item, $user ? $user->id : $item->dicatat_oleh);
+                } catch (\Throwable $e) {}
+            }
+
+            return $this->success('Data transaksi simpanan berhasil diperbarui.', $item->fresh()->load(['simpanan.jenisSimpanan', 'anggota']));
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {

@@ -626,4 +626,12 @@ export const keuanganApi = {
     throw new Error("Pembatalan dilakukan dari detail transaksi keuangan.");
   },
 
+  getOverview: async (): Promise<KeuanganOverview> => {
+    try {
+      const response = await apiRequest<ApiEnvelope<KeuanganOverview>>("/transaksi-keuangan/overview");
+      return unwrap(response);
+    } catch (error) {
+      handleServiceError(error, "Gagal mengambil ringkasan keuangan.");
+    }
+  },
 };

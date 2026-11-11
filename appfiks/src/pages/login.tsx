@@ -128,10 +128,10 @@ export default function LoginPage(): React.JSX.Element {
             <button
               type="button"
               onClick={() => navigate(ROUTES.home)}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-[#526158] hover:text-[#0B6B4F] transition-colors cursor-pointer group"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[#526158] hover:text-[#09A46E] transition-colors cursor-pointer group"
             >
-              <div className="w-7 h-7 rounded-xl border border-[#DCE3DE] bg-white flex items-center justify-center group-hover:border-[#0B6B4F] group-hover:bg-emerald-50/50 transition-colors shadow-2xs">
-                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5 text-[#526158] group-hover:text-[#0B6B4F]" />
+              <div className="w-7 h-7 rounded-xl border border-[#DCE3DE] bg-white flex items-center justify-center group-hover:border-[#09A46E] group-hover:bg-emerald-50/50 transition-colors shadow-2xs">
+                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5 text-[#526158] group-hover:text-[#09A46E]" />
               </div>
 
               <span>Kembali ke Beranda</span>
@@ -245,7 +245,7 @@ export default function LoginPage(): React.JSX.Element {
                         'Untuk bantuan reset password, silakan hubungi pengurus atau administrator koperasi.'
                       )
                     }}
-                    className="text-[11px] font-semibold text-[#0B6B4F] hover:underline cursor-pointer"
+                    className="text-[11px] font-semibold text-[#09A46E] hover:underline cursor-pointer"
                   >
                     Lupa password?
                   </button>
@@ -306,7 +306,7 @@ export default function LoginPage(): React.JSX.Element {
                 id="btn-login-submit"
                 type="submit"
                 disabled={loading}
-                className="animate-element animate-delay-600 w-full min-h-[46px] rounded-2xl bg-[#0B6B4F] hover:bg-[#064E3B] py-3.5 font-bold text-xs sm:text-sm text-white transition-all cursor-pointer shadow-md shadow-[#0B6B4F]/20 active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed mt-1"
+                className="animate-element animate-delay-600 w-full min-h-[46px] rounded-2xl bg-[#09A46E] hover:bg-[#078559] py-3.5 font-bold text-xs sm:text-sm text-white transition-all cursor-pointer shadow-md shadow-[#09A46E]/20 active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed mt-1"
               >
                 {loading ? (
                   <>
@@ -332,7 +332,7 @@ export default function LoginPage(): React.JSX.Element {
               <button
                 type="button"
                 onClick={() => navigate(ROUTES.auth.register)}
-                className="text-[#0B6B4F] font-bold hover:underline cursor-pointer"
+                className="text-[#09A46E] font-bold hover:underline cursor-pointer"
               >
                 Daftar Calon Anggota Baru &rarr;
               </button>

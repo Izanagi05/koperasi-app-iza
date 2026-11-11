@@ -303,6 +303,13 @@ export const fetchKeuanganOverview = createAsyncThunk<
   "keuangan/fetchFinanceOverview",
   async (_year, { getState, rejectWithValue }) => {
     try {
+      try {
+        const liveOverview = await keuanganApi.getOverview();
+        if (liveOverview) {
+          return liveOverview;
+        }
+      } catch {}
+
       const state = getState();
       const saldoKas = state.keuangan.cashBankAccounts.reduce(
         (total, account) => {

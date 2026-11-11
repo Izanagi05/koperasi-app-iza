@@ -1,357 +1,338 @@
-import { useMemo, useState } from "react";
-import PageHeader, { Card } from "@/components/common/PageHeader";
-import DataTable, { type Column } from "@/components/common/DataTable";
-import { StatCard } from "@/components/ui/StatCard";
-import { Button } from "@/components/ui/Button";
-import { FormError } from "@/components/common/Field";
-import { useAppSelector } from "@/store/hooks";
-import { cashBalance } from "@/services/ops/financeOps";
-import { fmtDate, rp } from "@/utils/format";
-import type {
-  CashBankAccount,
-  KeuanganTransaksi,
-} from "@/types/cooperative-modules";
-import type { KeuanganCategory } from "@/types/cooperative-extra";
+import { useEffect, useState } from "react";
+import PageHeader from "@/components/common/PageHeader";
+import { useNotice } from "@/hooks/useNotice";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import {
+  fetchKeuanganOverview,
+  fetchCashBankAccounts,
+  fetchKeuanganCategories,
+  fetchCashTransaksi,
+  createKeuanganTransaksi,
+  verifyKeuanganTransaksi,
+  postKeuanganTransaksi,
+  cancelKeuanganTransaksi,
+  saveCashBankAccount,
+  saveKeuanganCategory,
+} from "@/store/slices/keuanganSlice";
+import { RingkasanKpiCards } from "./RingkasanKpiCards";
+import { AkunKasBankTable } from "./AkunKasBankTable";
+import { TransaksiKeuanganTable } from "./TransaksiKeuanganTable";
+import { PendapatanBebanSummaryTable } from "./PendapatanBebanSummaryTable";
+import { KategoriKeuanganTable } from "./KategoriKeuanganTable";
+import {
+  CreateTransaksiKeuanganModal,
+  type CreateTransaksiKeuanganForm,
+} from "./CreateTransaksiKeuanganModal";
+import DetailTransaksiKeuanganModal from "./DetailTransaksiKeuanganModal";
+import ModalAkunKasBank, { type FormulirAkunKasBank } from "./ModalAkunKasBank";
+import ModalKategoriTransaksiKeuangan, {
+  type FormulirKategoriKeuangan,
+} from "./ModalKategoriTransaksiKeuangan";
+import type { KeuanganTransaksi } from "@/types/cooperative-modules";
 
-function movementForAccount(
-  transaction: KeuanganTransaksi,
-  accountId: string,
-): number {
-  if (transaction.status !== "POSTED") return 0;
-  if (transaction.direction === "TRANSFER") {
-    if (transaction.sourceCashBankAccountId === accountId) return -transaction.amount;
-    if (transaction.targetCashBankAccountId === accountId) return transaction.amount;
-    return 0;
-  }
-  if (transaction.cashBankAccountId !== accountId) return 0;
-  return transaction.direction === "INCOME"
-    ? transaction.amount
-    : -transaction.amount;
-}
-
-interface CategorySummary {
-  id: string;
-  code: string;
-  name: string;
-  reportGroup: string;
-  income: number;
-  expense: number;
-}
+type ActiveTab = "TRANSAKSI" | "AKUN" | "PHU" | "KATEGORI";
 
 export default function RingkasanKeuangan() {
-  const { categories, cashBankAccounts, transactions, error } = useAppSelector(
-    (state) => state.keuangan,
+  const dispatch = useAppDispatch();
+  const {
+    overview,
+    categories,
+    cashBankAccounts,
+    transactions,
+    loadingOverview,
+  } = useAppSelector((state) => state.keuangan);
+  const currentUser = useAppSelector((state) => state.autentikasi.currentUser);
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>("TRANSAKSI");
+  const [directionFilter, setDirectionFilter] = useState<
+    "ALL" | "INCOME" | "EXPENSE" | "TRANSFER"
+  >("ALL");
+  const [statusTab, setStatusTab] = useState<"ALL" | KeuanganTransaksi["status"]>(
+    "ALL",
   );
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
 
-  const postedTransactions = useMemo(
-    () =>
-      transactions.filter(
-        (transaction) =>
-          transaction.status === "POSTED" &&
-          (!from || transaction.date >= from) &&
-          (!to || transaction.date <= to),
-      ),
-    [transactions, from, to],
+  // Modal States
+  const [isCreateTxModalOpen, setIsCreateTxModalOpen] = useState(false);
+  const [isSubmittingTx, setIsSubmittingTx] = useState(false);
+  const [selectedTxDetail, setSelectedTxDetail] = useState<KeuanganTransaksi | null>(
+    null,
   );
-  const totalMasuk = postedTransactions
-    .filter((transaction) => transaction.direction === "INCOME")
-    .reduce((total, transaction) => total + transaction.amount, 0);
-  const totalKeluar = postedTransactions
-    .filter((transaction) => transaction.direction === "EXPENSE")
-    .reduce((total, transaction) => total + transaction.amount, 0);
-  const saldoKasBank = cashBankAccounts.reduce(
-    (total, account) =>
-      total +
-        cashBalance(
-          transactions,
-          account.id,
-          account.openingBalance,
-          account.openingBalanceDate,
-        ),
-    0,
+  const [accountForm, setAccountForm] = useState<FormulirAkunKasBank | null>(null);
+  const [accountFormError, setAccountFormError] = useState("");
+  const [categoryForm, setCategoryForm] = useState<FormulirKategoriKeuangan | null>(
+    null,
   );
-  const categorySummaries: CategorySummary[] = categories
-    .filter((category) =>
-      ["PENDAPATAN", "BEBAN"].includes(category.reportGroup.toUpperCase()),
-    )
-    .map((category) => {
-      const related = postedTransactions.filter(
-        (transaction) => transaction.categoryId === category.id,
-      );
-      return {
-        id: category.id,
-        code: category.code,
-        name: category.name,
-        reportGroup: category.reportGroup,
-        income: related
-          .filter((transaction) => transaction.direction === "INCOME")
-          .reduce((total, transaction) => total + transaction.amount, 0),
-        expense: related
-          .filter((transaction) => transaction.direction === "EXPENSE")
-          .reduce((total, transaction) => total + transaction.amount, 0),
-      };
-    });
+  const [categoryFormError, setCategoryFormError] = useState("");
 
-  const categoryName = (id: string) =>
-    categories.find((category) => category.id === id)?.name ?? id;
-  const accountName = (id: string) =>
-    cashBankAccounts.find((account) => account.id === id)?.name ?? id;
-  const transactionAccounts = (transaction: KeuanganTransaksi) =>
-    transaction.direction === "TRANSFER"
-      ? `${accountName(transaction.sourceCashBankAccountId ?? "")} → ${accountName(transaction.targetCashBankAccountId ?? "")}`
-      : accountName(transaction.cashBankAccountId);
+  const [notice, notify] = useNotice();
 
-  const accountColumns: Column<CashBankAccount>[] = [
-    {
-      key: "account",
-      header: "Kas / Bank",
-      render: (account) => (
-        <div>
-          <div className="font-semibold text-[#17211C]">{account.name}</div>
-          <div className="text-[10px] text-[#7A857F]">
-            {account.code} · {account.type === "BANK" ? "Bank" : "Kas"}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "opening",
-      header: "Saldo Awal",
-      align: "right",
-      render: (account) => rp(account.openingBalance ?? 0),
-    },
-    {
-      key: "movement",
-      header: "Mutasi Periode",
-      align: "right",
-      render: (account) =>
-        rp(
-          postedTransactions.reduce(
-            (total, transaction) =>
-              total + movementForAccount(transaction, account.id),
-            0,
-          ),
-        ),
-    },
-    {
-      key: "balance",
-      header: "Saldo Saat Ini",
-      align: "right",
-      render: (account) => (
-        <span className="font-bold tabular-nums">
-          {rp(
-            cashBalance(
-              transactions,
-              account.id,
-              account.openingBalance,
-              account.openingBalanceDate,
-            ),
-          )}
-        </span>
-      ),
-    },
-  ];
+  const handleSyncOverview = () => {
+    dispatch(fetchKeuanganOverview());
+    dispatch(fetchCashBankAccounts());
+    dispatch(fetchKeuanganCategories());
+    dispatch(fetchCashTransaksi());
+  };
 
-  const transactionColumns: Column<KeuanganTransaksi>[] = [
-    {
-      key: "reference",
-      header: "Nomor Transaksi",
-      render: (transaction) => (
-        <span className="font-mono font-semibold text-[#0B6B4F]">
-          {transaction.referenceNumber}
-        </span>
-      ),
-    },
-    {
-      key: "date",
-      header: "Tanggal",
-      render: (transaction) => fmtDate(transaction.date),
-    },
-    {
-      key: "description",
-      header: "Uraian",
-      render: (transaction) => (
-        <div>
-          <div className="font-medium text-[#17211C]">
-            {transaction.description || "-"}
-          </div>
-          <div className="text-[10px] text-[#7A857F]">
-            {categoryName(transaction.categoryId)} ·{" "}
-            {transactionAccounts(transaction)}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "direction",
-      header: "Arah",
-      render: (transaction) =>
-        transaction.direction === "INCOME"
-          ? "Masuk"
-          : transaction.direction === "EXPENSE"
-            ? "Keluar"
-            : "Mutasi",
-    },
-    {
-      key: "method",
-      header: "Metode",
-      render: (transaction) => transaction.paymentMethod ?? "-",
-    },
-    {
-      key: "amount",
-      header: "Nominal",
-      align: "right",
-      render: (transaction) => (
-        <span className="font-semibold tabular-nums">
-          {rp(transaction.amount)}
-        </span>
-      ),
-    },
-  ];
+  useEffect(() => {
+    handleSyncOverview();
+  }, [dispatch]);
 
-  const categoryColumns: Column<KeuanganCategory>[] = [
-    {
-      key: "code",
-      header: "Kode",
-      render: (category) => (
-        <span className="font-mono text-[#0B6B4F]">{category.code}</span>
-      ),
-    },
-    { key: "name", header: "Kategori", render: (category) => category.name },
-    {
-      key: "direction",
-      header: "Arah",
-      render: (category) =>
-        category.direction === "INCOME"
-          ? "Pemasukan"
-          : category.direction === "EXPENSE"
-            ? "Pengeluaran"
-            : "Mutasi",
-    },
-    { key: "group", header: "Kelompok Laporan", render: (category) => category.reportGroup },
-  ];
+  // Transaksi Handlers
+  const handleCreateTransaction = async (data: CreateTransaksiKeuanganForm) => {
+    setIsSubmittingTx(true);
+    try {
+      const res = await dispatch(
+        createKeuanganTransaksi({
+          date: data.date,
+          direction: data.direction,
+          categoryId: data.categoryId,
+          cashBankAccountId: data.cashBankAccountId,
+          paymentMethod: data.paymentMethod,
+          amount: data.amount,
+          description: data.description,
+          recordedBy: String(currentUser?.id || 1),
+        }),
+      ).unwrap();
+      notify(`Transaksi ${res.referenceNumber} berhasil dibukukan.`);
+      handleSyncOverview();
+    } finally {
+      setIsSubmittingTx(false);
+    }
+  };
 
-  const reportColumns: Column<CategorySummary>[] = [
-    { key: "code", header: "Kode", render: (category) => category.code },
-    { key: "name", header: "Kategori", render: (category) => category.name },
-    { key: "group", header: "Kelompok", render: (category) => category.reportGroup },
-    {
-      key: "income",
-      header: "Pendapatan",
-      align: "right",
-      render: (category) => rp(category.income),
-    },
-    {
-      key: "expense",
-      header: "Beban",
-      align: "right",
-      render: (category) => rp(category.expense),
-    },
-  ];
+  const handleVerifyTx = async (txId: string) => {
+    try {
+      await dispatch(
+        verifyKeuanganTransaksi({
+          id: txId,
+          verifiedBy: String(currentUser?.id || 1),
+        }),
+      ).unwrap();
+      notify("Transaksi berhasil diverifikasi.");
+      setSelectedTxDetail(null);
+      handleSyncOverview();
+    } catch (err: any) {
+      notify(err.message || "Gagal memverifikasi transaksi.", "error");
+    }
+  };
+
+  const handlePostTx = async (txId: string) => {
+    try {
+      await dispatch(postKeuanganTransaksi(txId)).unwrap();
+      notify("Status transaksi berhasil diposting / dibukukan.");
+      setSelectedTxDetail(null);
+      handleSyncOverview();
+    } catch (err: any) {
+      notify(err.message || "Gagal membukukan transaksi.", "error");
+    }
+  };
+
+  const handleCancelTx = async (txId: string) => {
+    try {
+      await dispatch(cancelKeuanganTransaksi(txId)).unwrap();
+      notify("Transaksi berhasil dibatalkan.");
+      setSelectedTxDetail(null);
+      handleSyncOverview();
+    } catch (err: any) {
+      notify(err.message || "Gagal membatalkan transaksi.", "error");
+    }
+  };
+
+  // Akun Kas & Bank Handlers
+  const handleSaveAccount = async () => {
+    if (!accountForm) return;
+    setAccountFormError("");
+    try {
+      const res = await dispatch(saveCashBankAccount(accountForm)).unwrap();
+      notify(`Akun ${res.name} berhasil disimpan.`);
+      setAccountForm(null);
+      handleSyncOverview();
+    } catch (err: any) {
+      setAccountFormError(err.message || "Gagal menyimpan akun kas/bank.");
+    }
+  };
+
+  // Kategori Keuangan Handlers
+  const handleSaveCategory = async () => {
+    if (!categoryForm) return;
+    setCategoryFormError("");
+    try {
+      const res = await dispatch(saveKeuanganCategory(categoryForm)).unwrap();
+      notify(`Kategori ${res.name} berhasil disimpan.`);
+      setCategoryForm(null);
+      handleSyncOverview();
+    } catch (err: any) {
+      setCategoryFormError(err.message || "Gagal menyimpan kategori.");
+    }
+  };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 sm:space-y-8">
+      {/* Header */}
       <PageHeader
-        title="Ringkasan Keuangan"
-        description="Ringkasan kas, bank, dan transaksi berdasarkan data akun, kategori, serta buku kas yang tersedia di API."
-        actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => window.print()}
-            className="print:hidden"
-          >
-            Cetak
-          </Button>
-        }
+        title="Ringkasan & Jurnal Keuangan"
+        description="Pusat pengendalian arus kas, likuiditas bank, inventaris, dan neraca pembukuan koperasi."
       />
-      <FormError message={error ?? ""} />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="Saldo Kas & Bank" value={rp(saldoKasBank)} variant="highlight" />
-        <StatCard label="Pemasukan Dibukukan" value={rp(totalMasuk)} />
-        <StatCard label="Pengeluaran Dibukukan" value={rp(totalKeluar)} />
+      {notice}
+
+      {/* KPI Cards Terintegrasi */}
+      <RingkasanKpiCards
+        overview={overview}
+        isLoading={loadingOverview}
+        onRefresh={handleSyncOverview}
+      />
+
+      {/* Tab Navigasi Modul Keuangan */}
+      <div className="bg-white p-2 rounded-2xl border border-[#DCE3DE] shadow-xs flex flex-wrap gap-2">
+        {[
+          { key: "TRANSAKSI", label: "Jurnal Transaksi Kas/Bank" },
+          { key: "AKUN", label: "Rekening Kas & Bank" },
+          { key: "PHU", label: "Pendapatan & Beban (PHU)" },
+          { key: "KATEGORI", label: "Kategori Akuntansi" },
+        ].map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setActiveTab(t.key as ActiveTab)}
+            className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all cursor-pointer ${
+              activeTab === t.key
+                ? "bg-[#09A46E] text-white shadow-xs"
+                : "text-[#526158] hover:bg-[#F2F6F3]"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      <Card
-        title="Arus Kas Periode"
-        actions={
-          <div className="flex items-center gap-2 text-xs">
-            <label>
-              Dari{" "}
-              <input
-                aria-label="Tanggal mulai periode"
-                className="rounded border border-[#DCE3DE] px-2 py-1"
-                type="date"
-                value={from}
-                onChange={(event) => setFrom(event.target.value)}
-              />
-            </label>
-            <label>
-              Sampai{" "}
-              <input
-                aria-label="Tanggal akhir periode"
-                className="rounded border border-[#DCE3DE] px-2 py-1"
-                type="date"
-                value={to}
-                onChange={(event) => setTo(event.target.value)}
-              />
-            </label>
+      {/* Konten Berdasarkan Tab yang Aktif */}
+      {activeTab === "TRANSAKSI" && (
+        <div className="bg-white p-5 sm:p-6 rounded-2xl border border-[#DCE3DE] shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-[#17211C]">
+                Jurnal Mutasi Kas & Bank
+              </h3>
+              <p className="text-xs text-[#526158]">
+                Seluruh arus dana masuk, keluar, dan mutasi antar rekening yang tercatat di sistem.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsCreateTxModalOpen(true)}
+              className="px-4 py-2 bg-[#09A46E] hover:bg-[#095740] text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+            >
+              + Catat Transaksi Baru
+            </button>
           </div>
-        }
-      >
-        <p className="mb-3 text-xs text-[#7A857F]">
-          Perhitungan menggunakan transaksi berstatus dibukukan; mutasi antar-akun
-          mengubah saldo akun tetapi tidak dihitung sebagai pemasukan atau
-          pengeluaran koperasi.
-        </p>
-        <DataTable
-          rows={cashBankAccounts}
-          columns={accountColumns}
-          rowKey={(account) => account.id}
-          emptyTitle="Belum Ada Akun Kas/Bank"
-        />
-      </Card>
 
-      <Card title="Mutasi Keuangan Terbaru">
-        <DataTable
-          rows={transactions
-            .slice()
-            .sort(
-              (first, second) =>
-                second.date.localeCompare(first.date) ||
-                second.referenceNumber.localeCompare(first.referenceNumber),
-            )
-            .slice(0, 20)}
-          columns={transactionColumns}
-          rowKey={(transaction) => transaction.id}
-          emptyTitle="Belum Ada Transaksi Keuangan"
-        />
-      </Card>
+          <TransaksiKeuanganTable
+            transactions={transactions}
+            categories={categories}
+            cashBankAccounts={cashBankAccounts}
+            directionFilter={directionFilter}
+            statusTab={statusTab}
+            onDirectionFilterChange={setDirectionFilter}
+            onStatusTabChange={setStatusTab}
+            onRowClick={(tx) => setSelectedTxDetail(tx)}
+          />
+        </div>
+      )}
 
-      <Card title="Ringkasan Pendapatan & Beban">
-        <p className="mb-3 text-xs text-[#7A857F]">
-          Nilai dihitung dari transaksi yang dibukukan dan kategori berkelompok
-          PENDAPATAN atau BEBAN pada periode yang dipilih.
-        </p>
-        <DataTable
-          rows={categorySummaries}
-          columns={reportColumns}
-          rowKey={(category) => category.id}
-          emptyTitle="Belum Ada Transaksi Pendapatan atau Beban"
+      {activeTab === "AKUN" && (
+        <AkunKasBankTable
+          accounts={cashBankAccounts}
+          transactions={transactions}
+          canEdit={true}
+          onAddAccount={() =>
+            setAccountForm({
+              code: "",
+              name: "",
+              type: "CASH",
+              openingBalance: 0,
+              openingBalanceDate: new Date().toISOString().slice(0, 10),
+              isActive: true,
+            })
+          }
+          onEditAccount={(acc) => setAccountForm({ ...acc })}
         />
-      </Card>
+      )}
 
-      <Card title="Kategori Transaksi">
-        <DataTable
-          rows={categories}
-          columns={categoryColumns}
-          rowKey={(category) => category.id}
-          emptyTitle="Belum Ada Kategori"
+      {activeTab === "PHU" && (
+        <PendapatanBebanSummaryTable
+          transactions={transactions}
+          categories={categories}
         />
-      </Card>
+      )}
+
+      {activeTab === "KATEGORI" && (
+        <div className="bg-white p-5 sm:p-6 rounded-2xl border border-[#DCE3DE] shadow-xs">
+          <KategoriKeuanganTable
+            categories={categories}
+            canEdit={true}
+            onAddCategory={() =>
+              setCategoryForm({
+                code: "",
+                name: "",
+                direction: "INCOME",
+                reportGroup: "PENDAPATAN",
+                requiresVerification: false,
+                isActive: true,
+              })
+            }
+            onEditCategory={(c) => setCategoryForm({ ...c })}
+          />
+        </div>
+      )}
+
+      {/* Modal Tambah Transaksi Keuangan */}
+      <CreateTransaksiKeuanganModal
+        isOpen={isCreateTxModalOpen}
+        categories={categories}
+        cashBankAccounts={cashBankAccounts}
+        transactions={transactions}
+        isSubmitting={isSubmittingTx}
+        onClose={() => setIsCreateTxModalOpen(false)}
+        onSubmit={handleCreateTransaction}
+      />
+
+      {/* Modal Detail Transaksi */}
+      {selectedTxDetail && (
+        <DetailTransaksiKeuanganModal
+          transaction={selectedTxDetail}
+          categoryName={(id) => categories.find((c) => c.id === id)?.name ?? id}
+          accountDescription={(tx) =>
+            tx.direction === "TRANSFER"
+              ? `${cashBankAccounts.find((a) => a.id === tx.sourceCashBankAccountId)?.name ?? "Kas"} → ${cashBankAccounts.find((a) => a.id === tx.targetCashBankAccountId)?.name ?? "Bank"}`
+              : cashBankAccounts.find((a) => a.id === tx.cashBankAccountId)?.name ?? "-"
+          }
+          currentUserId={String(currentUser?.id || 1)}
+          canWrite={true}
+          onClose={() => setSelectedTxDetail(null)}
+          onVerify={() => handleVerifyTx(selectedTxDetail.id)}
+          onPost={() => handlePostTx(selectedTxDetail.id)}
+          onCancel={() => handleCancelTx(selectedTxDetail.id)}
+        />
+      )}
+
+      {/* Modal Akun Kas & Bank */}
+      <ModalAkunKasBank
+        value={accountForm}
+        error={accountFormError}
+        onChange={(val) => setAccountForm(val)}
+        onClose={() => setAccountForm(null)}
+        onSave={handleSaveAccount}
+      />
+
+      {/* Modal Kategori Keuangan */}
+      <ModalKategoriTransaksiKeuangan
+        value={categoryForm}
+        error={categoryFormError}
+        onChange={(val) => setCategoryForm(val)}
+        onClose={() => setCategoryForm(null)}
+        onSave={handleSaveCategory}
+      />
     </div>
   );
 }

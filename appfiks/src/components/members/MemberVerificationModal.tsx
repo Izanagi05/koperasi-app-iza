@@ -351,7 +351,7 @@ function DocumentPreview({
           href={url}
           target="_blank"
           rel="noreferrer"
-          className="text-xs font-semibold text-[#0B6B4F] hover:underline"
+          className="text-xs font-semibold text-[#09A46E] hover:underline"
         >
           Buka dokumen
         </a>
@@ -381,7 +381,7 @@ function DocumentPreview({
             href={url}
             target="_blank"
             rel="noreferrer"
-            className="mt-3 text-xs font-semibold text-[#0B6B4F] hover:underline"
+            className="mt-3 text-xs font-semibold text-[#09A46E] hover:underline"
           >
             Lihat atau unduh dokumen
           </a>
@@ -883,7 +883,7 @@ function KeanggotaanPaymentPanel({
               Sudah Terverifikasi
             </p>
 
-            <p className="font-bold text-sm text-[#0B6B4F] mt-1">
+            <p className="font-bold text-sm text-[#09A46E] mt-1">
               {formatRupiah(totalPaid)}
             </p>
           </div>
@@ -902,7 +902,7 @@ function KeanggotaanPaymentPanel({
 
           <div className="h-2 bg-[#E8ECE8] rounded-full overflow-hidden mt-2">
             <div
-              className="h-full bg-[#0B6B4F] rounded-full transition-all"
+              className="h-full bg-[#09A46E] rounded-full transition-all"
               style={{
                 width: `${Math.min(
                   100,
@@ -945,7 +945,7 @@ function KeanggotaanPaymentPanel({
                     </p>
                   </div>
 
-                  <span className="text-xs font-semibold text-[#0B6B4F] tabular-nums">
+                  <span className="text-xs font-semibold text-[#09A46E] tabular-nums">
                     {formatRupiah(transaksi.nominal)}
                   </span>
                 </div>
@@ -1057,7 +1057,7 @@ function KeanggotaanPaymentPanel({
                           }
                           className={`rounded-lg border p-2 text-[11px] font-semibold transition-colors ${
                             selected
-                              ? "border-[#0B6B4F] bg-[#EAF3EE] text-[#0B6B4F]"
+                              ? "border-[#09A46E] bg-[#EAF3EE] text-[#09A46E]"
                               : "border-[#DCE3DE] bg-white text-[#526158] hover:bg-[#F8FAF7]"
                           } ${
                             option.value === "pinjaman" && hasPinjaman
@@ -1109,7 +1109,7 @@ function KeanggotaanPaymentPanel({
                             setPaymentAmount(event.target.value)
                           }
                           placeholder="Masukkan nominal angsuran"
-                          className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0B6B4F]"
+                          className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#09A46E]"
                         />
                       )}
 
@@ -1137,7 +1137,7 @@ function KeanggotaanPaymentPanel({
                                   | "bebas",
                               )
                             }
-                            className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0B6B4F]"
+                            className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#09A46E]"
                           >
                             <option value="kesepakatan">
                               Sesuai Kesepakatan
@@ -1161,7 +1161,7 @@ function KeanggotaanPaymentPanel({
                             onChange={(event) =>
                               setTenor(event.target.value)
                             }
-                            className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0B6B4F]"
+                            className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#09A46E]"
                           />
                         </div>
                       </div>
@@ -1182,7 +1182,7 @@ function KeanggotaanPaymentPanel({
                               | "qris",
                           )
                         }
-                        className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0B6B4F]"
+                        className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#09A46E]"
                       >
                         <option value="tunai">Tunai</option>
                         <option value="transfer">Transfer</option>
@@ -1200,7 +1200,7 @@ function KeanggotaanPaymentPanel({
                         onChange={(event) =>
                           setCashAccountId(event.target.value)
                         }
-                        className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0B6B4F]"
+                        className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#09A46E]"
                       >
                         <option value="">
                           Pilih akun kas/bank penerima
@@ -1344,7 +1344,7 @@ function KeanggotaanPaymentPanel({
                         onChange={(event) =>
                           setTenor(event.target.value)
                         }
-                        className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0B6B4F]"
+                        className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#09A46E]"
                       />
                     </div>
 
@@ -1359,7 +1359,7 @@ function KeanggotaanPaymentPanel({
                         onChange={(event) =>
                           setPinjamanPurpose(event.target.value)
                         }
-                        className="w-full resize-none rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#0B6B4F]"
+                        className="w-full resize-none rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#09A46E]"
                       />
                     </div>
 
@@ -1558,7 +1558,7 @@ export default function AnggotaVerificationModal({
           {/* KANAN: STATUS DAN PROSES */}
           <div className="min-w-0 space-y-4">
             <div className="flex items-start gap-2 border-b border-[#F0F3EF] pb-3">
-              <div className="w-8 h-8 shrink-0 rounded-lg bg-[#E6F1EB] text-[#0B6B4F] flex items-center justify-center">
+              <div className="w-8 h-8 shrink-0 rounded-lg bg-[#E6F1EB] text-[#09A46E] flex items-center justify-center">
                 <IconShield size={17} />
               </div>
 

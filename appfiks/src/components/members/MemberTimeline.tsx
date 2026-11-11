@@ -28,7 +28,7 @@ export default function AnggotaTimeline({ anggotaId }: { anggotaId: string }) {
     <div className="space-y-4">
       {items.map((h, i) => (
         <div key={h.id} className="flex gap-3">
-          <div className="flex flex-col items-center"><span className={`w-2.5 h-2.5 rounded-full mt-1 ${i === 0 ? "bg-[#0B6B4F]" : "bg-stone-300"}`} />{i < items.length - 1 && <span className="flex-1 w-px bg-stone-200" />}</div>
+          <div className="flex flex-col items-center"><span className={`w-2.5 h-2.5 rounded-full mt-1 ${i === 0 ? "bg-[#09A46E]" : "bg-stone-300"}`} />{i < items.length - 1 && <span className="flex-1 w-px bg-stone-200" />}</div>
           <div className="text-xs pb-2"><div className="font-semibold text-[#17211C]">{LABEL[h.nextStatus] ?? h.nextStatus}</div><div className="text-[#7A857F]">{fmtDate(h.createdAt)} • {h.changedBy}</div>{h.reason && <div className="text-[#526158] mt-0.5">{h.reason}</div>}</div>
         </div>
       ))}

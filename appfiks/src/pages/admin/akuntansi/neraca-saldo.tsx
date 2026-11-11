@@ -26,7 +26,7 @@ export default function AdminAkuntansiNeracaSaldoPage() {
           <table className="w-full text-xs">
             <thead><tr className="border-b border-[#DCE3DE] text-[#7A857F] uppercase tracking-wider text-[10px]"><th className="py-2 text-left font-medium">Kode</th><th className="text-left font-medium">Nama Akun</th><th className="text-right font-medium">Debit</th><th className="text-right font-medium">Kredit</th></tr></thead>
             <tbody className="divide-y divide-[#F0F3EF]">
-              {tb.rows.map((r) => (<tr key={r.accountingAccountId}><td className="py-2.5 font-mono font-semibold text-[#0B6B4F]">{r.accountCode}</td><td className="font-medium">{r.accountName}</td><td className="text-right tabular-nums">{r.debit ? rp(r.debit) : ""}</td><td className="text-right tabular-nums">{r.credit ? rp(r.credit) : ""}</td></tr>))}
+              {tb.rows.map((r) => (<tr key={r.accountingAccountId}><td className="py-2.5 font-mono font-semibold text-[#09A46E]">{r.accountCode}</td><td className="font-medium">{r.accountName}</td><td className="text-right tabular-nums">{r.debit ? rp(r.debit) : ""}</td><td className="text-right tabular-nums">{r.credit ? rp(r.credit) : ""}</td></tr>))}
             </tbody>
             <tfoot><tr className="font-bold border-t-2 border-[#17211C]/20 text-sm"><td colSpan={2} className="pt-3">Jumlah</td><td className="pt-3 text-right tabular-nums">{rp(tb.totalDebit)}</td><td className="pt-3 text-right tabular-nums">{rp(tb.totalCredit)}</td></tr></tfoot>
           </table>

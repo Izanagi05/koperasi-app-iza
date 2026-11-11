@@ -53,7 +53,7 @@ export default function ResetPasswordPage() {
         <Button type="submit" className="w-full">Simpan Password</Button>
       </form>
       <p className="text-center text-xs">
-        <Link to={ROUTES.auth.login} className="font-semibold text-[#0B6B4F] hover:underline">← Kembali ke login</Link>
+        <Link to={ROUTES.auth.login} className="font-semibold text-[#09A46E] hover:underline">← Kembali ke login</Link>
       </p>
     </div>
   );

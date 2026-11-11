@@ -311,7 +311,7 @@ export function PinjamanTable({
       header: "No. Pengajuan",
       render: (loan) => (
         <div>
-          <div className="font-mono text-xs font-semibold text-[#0B6B4F] whitespace-nowrap">
+          <div className="font-mono text-xs font-semibold text-[#09A46E] whitespace-nowrap">
             {loan.nomor_pengajuan}
           </div>
 

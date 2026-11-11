@@ -32,12 +32,12 @@ export default function AdminShuPotonganPage() {
   const deds = shu.deductions.filter((d) => recipients.some((r) => r.id === d.recipientResultId));
 
   const ruleCols: Column<ShuDeductionRule>[] = [
-    { key: "c", header: "Kode", render: (r) => <span className="font-mono font-semibold text-[#0B6B4F]">{r.code}</span> },
+    { key: "c", header: "Kode", render: (r) => <span className="font-mono font-semibold text-[#09A46E]">{r.code}</span> },
     { key: "n", header: "Aturan", render: (r) => <div><div className="font-semibold text-[#17211C]">{r.name}</div>{r.legalBasis && <div className="text-[10px] text-[#7A857F] max-w-sm">{r.legalBasis}</div>}</div> },
     { key: "m", header: "Nilai", render: (r) => (r.method === "PERCENTAGE" ? `${r.percentageValue}% dari ${r.basis}` : rp(r.fixedAmount ?? 0)) },
     { key: "v", header: "Berlaku", render: (r) => r.validFrom },
     { key: "s", header: "Status", render: (r) => <Badge variant={r.isActive ? "success" : "neutral"} size="sm">{r.isActive ? "Aktif" : "Nonaktif"}</Badge> },
-    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (r: ShuDeductionRule) => <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: r.id, code: r.code, name: r.name, type: r.type, method: r.method, percentageValue: r.percentageValue ?? 0, fixedAmount: r.fixedAmount ?? 0, basis: r.basis, legalBasis: r.legalBasis ?? "", validFrom: r.validFrom, isActive: r.isActive }); }}>Ubah</button> }] : []),
+    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (r: ShuDeductionRule) => <button type="button" className="text-[#09A46E] font-semibold hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: r.id, code: r.code, name: r.name, type: r.type, method: r.method, percentageValue: r.percentageValue ?? 0, fixedAmount: r.fixedAmount ?? 0, basis: r.basis, legalBasis: r.legalBasis ?? "", validFrom: r.validFrom, isActive: r.isActive }); }}>Ubah</button> }] : []),
   ];
   const dedCols: Column<ShuDeduction>[] = [
     { key: "r", header: "Penerima", render: (d) => recName(d.recipientResultId) },

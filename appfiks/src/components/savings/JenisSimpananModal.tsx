@@ -101,7 +101,7 @@ export function JenisSimpananFormModal({
                 )
               }
               placeholder="Kosongkan jika nominal fleksibel"
-              className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
             />
 
             <p className="text-[11px] text-[#7A857F] mt-1">
@@ -120,7 +120,7 @@ export function JenisSimpananFormModal({
                     event.target.checked,
                   )
                 }
-                className="mt-0.5 accent-[#0B6B4F]"
+                className="mt-0.5 accent-[#09A46E]"
               />
 
               <span>
@@ -142,7 +142,7 @@ export function JenisSimpananFormModal({
                     event.target.checked,
                   )
                 }
-                className="mt-0.5 accent-[#0B6B4F]"
+                className="mt-0.5 accent-[#09A46E]"
               />
 
               <span>

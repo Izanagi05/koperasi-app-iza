@@ -33,7 +33,7 @@ export default function AdminKontenHalamanDetailPage() {
   }, [dispatch, slug]);
 
   const page = konten.pages.find((p) => p.slug === slug);
-  if (!page) return <EmptyState title="Halaman Tidak Ditemukan" action={<Link to={ROUTES.admin.konten.halaman.root} className="text-[#0B6B4F] font-semibold text-sm">← Daftar halaman</Link>} />;
+  if (!page) return <EmptyState title="Halaman Tidak Ditemukan" action={<Link to={ROUTES.admin.konten.halaman.root} className="text-[#09A46E] font-semibold text-sm">← Daftar halaman</Link>} />;
   const blocks = konten.blocks.filter((b) => b.pageId === page.id).sort((a, b) => a.displayOrder - b.displayOrder);
 
   const save = async () => {
@@ -67,7 +67,7 @@ export default function AdminKontenHalamanDetailPage() {
         {blocks.length === 0 ? <EmptyState title="Belum Ada Blok" description="Tambahkan blok pertama untuk halaman ini." /> : (
           <div className="space-y-3">{blocks.map((b) => (
             <div key={b.id} className={`p-4 rounded-xl border border-[#DCE3DE] ${b.isActive ? "bg-[#F8FAF7]" : "bg-stone-50 opacity-60"}`}>
-              <div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2"><Badge variant="info" size="sm">{b.type}</Badge><span className="font-semibold text-xs text-[#17211C]">{b.title ?? b.code}</span><span className="font-mono text-[10px] text-[#7A857F]">{b.code} • #{b.displayOrder}</span></div>{canEdit && <div className="flex gap-3 text-xs font-semibold"><button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: b.id, code: b.code, type: b.type, title: b.title ?? "", json: JSON.stringify(b.content, null, 2), displayOrder: b.displayOrder, isActive: b.isActive }); }}>Ubah</button><button type="button" className="text-rose-700 hover:underline cursor-pointer" onClick={() => setDel(b)}>Hapus</button></div>}</div>
+              <div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2"><Badge variant="info" size="sm">{b.type}</Badge><span className="font-semibold text-xs text-[#17211C]">{b.title ?? b.code}</span><span className="font-mono text-[10px] text-[#7A857F]">{b.code} • #{b.displayOrder}</span></div>{canEdit && <div className="flex gap-3 text-xs font-semibold"><button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: b.id, code: b.code, type: b.type, title: b.title ?? "", json: JSON.stringify(b.content, null, 2), displayOrder: b.displayOrder, isActive: b.isActive }); }}>Ubah</button><button type="button" className="text-rose-700 hover:underline cursor-pointer" onClick={() => setDel(b)}>Hapus</button></div>}</div>
               <pre className="mt-2 text-[11px] text-[#526158] whitespace-pre-wrap break-words">{JSON.stringify(b.content, null, 2)}</pre>
             </div>))}</div>)}
       </Card>

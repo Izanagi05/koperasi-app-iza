@@ -14,7 +14,7 @@ export default function AnggotaPinjamanDetailPage() {
   const { me, myPinjaman } = useMe();
   if (!me) return <NoAnggotaProfile />;
   const pinjaman = myPinjaman.find((l) => l.id === id);
-  if (!pinjaman) return <EmptyState title="Pinjaman Tidak Ditemukan" action={<Link to={ROUTES.anggota.pinjaman.root} className="text-[#0B6B4F] font-semibold text-sm">← Pinjaman saya</Link>} />;
+  if (!pinjaman) return <EmptyState title="Pinjaman Tidak Ditemukan" action={<Link to={ROUTES.anggota.pinjaman.root} className="text-[#09A46E] font-semibold text-sm">← Pinjaman saya</Link>} />;
   const active = ["ACTIVE", "EXTENDED"].includes(pinjaman.status);
 
   return (

@@ -28,6 +28,29 @@ class HasilAlokasiShuController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
+            // Deteksi jika ini adalah permintaan batch kalkulasi SHU dari frontend
+            if ($request->has('members') || $request->has('schemeId') || (!$request->filled('id_komponen') && ($request->filled('periodId') || $request->filled('id_periode_shu')))) {
+                $user = $request->user('api');
+                $userId = $user ? $user->id : 1;
+                $calcResult = \App\Services\KeuanganService::processBatchShu($request->all(), $userId);
+                
+                $periode = \App\Models\Shu\PeriodeShu::find($calcResult['id_periode_shu']);
+                $responseShape = [
+                    'id' => (string) $periode->id_periode_shu,
+                    'shuPeriodId' => (string) $periode->id_periode_shu,
+                    'schemeId' => (string) $periode->id_skema_shu,
+                    'version' => 1,
+                    'operatingSurplusBeforeTax' => (float) $periode->shu_sebelum_pajak,
+                    'taxesAndAdjustments' => (float) $periode->pajak_penghasilan,
+                    'distributionBasis' => (float) $periode->shu_setelah_pajak,
+                    'status' => 'DRAFT',
+                    'allocationDifference' => 0,
+                    'calculatedBy' => 'Bendahara',
+                    'calculatedAt' => now()->toIso8601String(),
+                ];
+                return $this->success('Kalkulasi SHU berhasil diproses.', $responseShape, 201);
+            }
+
             $uniqueValues = $request->all();
             $validated = $request->validate([
                 'id_periode_shu' => ['required', 'integer', 'exists:periode_shu,id_periode_shu'],

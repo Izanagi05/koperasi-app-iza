@@ -59,7 +59,7 @@ export default function PersediaanQuickLinks({
         <Link
           key={link.to}
           to={link.to}
-          className="group rounded-xl border border-[#DCE3DE] bg-white p-5 transition hover:border-[#0B6B4F]/50 hover:shadow-md"
+          className="group rounded-xl border border-[#DCE3DE] bg-white p-5 transition hover:border-[#09A46E]/50 hover:shadow-md"
         >
           <div className="flex items-start justify-between">
             <div>
@@ -74,7 +74,7 @@ export default function PersediaanQuickLinks({
             <span className="text-xl">{link.icon}</span>
           </div>
 
-          <div className="mt-4 text-xs font-semibold text-[#0B6B4F] group-hover:underline">
+          <div className="mt-4 text-xs font-semibold text-[#09A46E] group-hover:underline">
             Buka modul →
           </div>
         </Link>

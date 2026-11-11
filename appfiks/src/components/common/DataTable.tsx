@@ -62,7 +62,7 @@ export default function DataTable<T>({
                   setPage(1);
                 }}
                 placeholder={searchPlaceholder}
-                className="w-full sm:w-64 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#0B6B4F] focus:outline-none bg-[#F8FAF7]"
+                className="w-full sm:w-64 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#E4EDE8] focus:border-[#09A46E] focus:outline-none focus:ring-2 focus:ring-[#09A46E]/10 bg-white"
               />
               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7A857F]">
                 <IconSearch size={14} />
@@ -84,7 +84,7 @@ export default function DataTable<T>({
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider">
+              <tr className="border-b border-[#E4EDE8] text-xs text-[#7A857F] uppercase tracking-wider">
                 {columns.map((c) => (
                   <th key={c.key} className={`py-2.5 pr-3 font-medium ${align(c.align)} ${c.className ?? ""}`}>
                     {c.header}
@@ -97,7 +97,7 @@ export default function DataTable<T>({
                 <tr
                   key={rowKey(row)}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={`hover:bg-[#F8FAF7] transition-colors ${onRowClick ? "cursor-pointer" : ""}`}
+                  className={`hover:bg-[#F2F6F4] transition-colors ${onRowClick ? "cursor-pointer" : ""}`}
                 >
                   {columns.map((c) => (
                     <td key={c.key} className={`py-3 pr-3 text-xs ${align(c.align)} ${c.className ?? ""}`}>
@@ -122,7 +122,7 @@ export default function DataTable<T>({
               type="button"
               disabled={current <= 1}
               onClick={() => setPage(current - 1)}
-              className="px-3 py-1.5 rounded-lg border border-[#DCE3DE] disabled:opacity-40 cursor-pointer hover:bg-stone-50"
+              className="px-3 py-1.5 rounded-lg border border-[#E4EDE8] disabled:opacity-40 cursor-pointer hover:bg-[#E8F7F1]"
             >
               Sebelumnya
             </button>
@@ -130,7 +130,7 @@ export default function DataTable<T>({
               type="button"
               disabled={current >= pages}
               onClick={() => setPage(current + 1)}
-              className="px-3 py-1.5 rounded-lg border border-[#DCE3DE] disabled:opacity-40 cursor-pointer hover:bg-stone-50"
+              className="px-3 py-1.5 rounded-lg border border-[#E4EDE8] disabled:opacity-40 cursor-pointer hover:bg-[#E8F7F1]"
             >
               Berikutnya
             </button>

@@ -65,6 +65,8 @@
 html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+  overflow-y: scroll;
 }
 
 /* When Lenis is active, disable native smooth scrolling */
@@ -119,6 +121,28 @@ body {
 }
 
 /* ============================
+   Marquee Animation
+   ============================ */
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 20s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* ============================
    Focus Styles
    ============================ */
 :focus-visible {
@@ -153,6 +177,56 @@ body {
 /* ============================
    Animation Keyframes
    ============================ */
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-shimmer {
+  background: linear-gradient(
+    90deg,
+    #F2F8F5 0%,
+    #FFFFFF 35%,
+    #EFFBF6 50%,
+    #FFFFFF 65%,
+    #F2F8F5 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.75s ease-in-out infinite;
+}
+
+/* Mobile Apps Fresh Emerald & Soft Jade Shimmer (#CCEFE1, #EFFBF6, #FFFFFF) */
+.animate-shimmer-emerald {
+  background: linear-gradient(
+    90deg,
+    #CCEFE1 0%,
+    #EFFBF6 40%,
+    #FFFFFF 50%,
+    #EFFBF6 60%,
+    #CCEFE1 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.75s ease-in-out infinite;
+}
+
+/* Mobile Apps Deep Forest to Vibrant Emerald Shimmer (#067A51, #09A46E, #31B285) */
+.animate-shimmer-dark {
+  background: linear-gradient(
+    90deg,
+    #067A51 0%,
+    #09A46E 40%,
+    #31B285 50%,
+    #09A46E 60%,
+    #067A51 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.75s ease-in-out infinite;
+}
+
 @keyframes skeleton-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
@@ -285,14 +359,110 @@ body {
 .animate-delay-1200 { animation-delay: 1200ms; }
 .animate-delay-1400 { animation-delay: 1400ms; }
 
-/* Cetak laporan (PHU, neraca, arus kas, dll): sembunyikan sidebar/header, tampilkan isi saja. */
-@media print {
-  aside,
-  header,
-  nav {
-    display: none !important;
+/* Indeterminate progress bar for Global Action Loading Screen */
+@keyframes progressIndeterminate {
+  0% {
+    transform: translateX(-100%);
   }
-  body {
-    background: #fff !important;
+  50% {
+    transform: translateX(35%);
+  }
+  100% {
+    transform: translateX(110%);
   }
 }
+
+.animate-progress-indeterminate {
+  animation: progressIndeterminate 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* ===================================================
+   Official Financial Reports & Document Print Styles
+   =================================================== */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm 12mm 14mm 12mm;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10.5pt;
+    line-height: 1.35;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Force hide all web UI headers, sidebars, buttons, tooltips */
+  .no-print,
+  .print\:hidden,
+  nav,
+  aside,
+  header,
+  footer,
+  #role-switcher-container,
+  button:not(.print-keep),
+  [role="tooltip"] {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    opacity: 0 !important;
+  }
+
+  /* Full container expansion for print paper */
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  /* Document layout cards */
+  .print-document-sheet {
+    background: #ffffff !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+  }
+
+  /* Clean tabular printing */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  th, td {
+    border-color: #94a3b8 !important;
+  }
+
+  /* Lembar Pengesahan Signature block */
+  .print-signature-section,
+  .break-inside-avoid {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Shadows reset for crisp paper output */
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+}
+

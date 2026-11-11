@@ -42,7 +42,7 @@ export default function AdminShuPembayaranPage() {
     { key: "p", header: "Dibayar", align: "right", render: (r) => rp(paidAmount(shu.payments, r.id)) },
     { key: "s", header: "Sisa", align: "right", render: (r) => <span className="tabular-nums font-bold text-amber-700">{rp(r.netShu - paidAmount(shu.payments, r.id))}</span> },
     { key: "st", header: "Status", render: (r) => <StatusBadge status={r.paymentStatus} /> },
-    ...(canPay && approved ? [{ key: "x", header: "", align: "right" as const, render: (r: ShuRecipient) => r.paymentStatus !== "PAID" ? <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={() => { setTarget(r); setError(""); setF({ amount: r.netShu - paidAmount(shu.payments, r.id), date: todayStr(), method: "CASH", account: keuangan.cashBankAccounts[0]?.id ?? "", notes: "" }); }}>Bayar</button> : null }] : []),
+    ...(canPay && approved ? [{ key: "x", header: "", align: "right" as const, render: (r: ShuRecipient) => r.paymentStatus !== "PAID" ? <button type="button" className="text-[#09A46E] font-semibold hover:underline cursor-pointer" onClick={() => { setTarget(r); setError(""); setF({ amount: r.netShu - paidAmount(shu.payments, r.id), date: todayStr(), method: "CASH", account: keuangan.cashBankAccounts[0]?.id ?? "", notes: "" }); }}>Bayar</button> : null }] : []),
   ];
   const payCols: Column<ShuPayment>[] = [
     { key: "d", header: "Tanggal", render: (p) => fmtDate(p.paymentDate) },

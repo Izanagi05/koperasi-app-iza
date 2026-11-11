@@ -77,7 +77,7 @@ export default function AdminInventarisKantorPenyusutanPage() {
       header: "Aset",
       render: (penyusutan) => (
         <span>
-          <span className="font-mono text-[#0B6B4F] font-semibold">
+          <span className="font-mono text-[#09A46E] font-semibold">
             {cariAset(penyusutan.idAset)?.kode}
           </span>{" "}
           {cariAset(penyusutan.idAset)?.nama}
@@ -131,7 +131,7 @@ export default function AdminInventarisKantorPenyusutanPage() {
                 <div className="flex justify-end gap-3 font-semibold">
                   <button
                     type="button"
-                    className="text-[#0B6B4F] hover:underline cursor-pointer"
+                    className="text-[#09A46E] hover:underline cursor-pointer"
                     onClick={() =>
                       aturDialog({ jenis: "posting", penyusutan })
                     }

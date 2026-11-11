@@ -53,7 +53,7 @@ export default function PinjamanApplyModal({ isOpen, onClose, onSubmitted }: { i
       <div className="space-y-4 text-xs">
         <Field label="Nominal Pinjaman" hint={`Batas ${rp(COOPERATIVE_RULES.MIN_LOAN_AMOUNT)} – ${rp(COOPERATIVE_RULES.MAX_LOAN_AMOUNT)}`}><MoneyInput value={amount} onChange={setAmount} /></Field>
         <Field label="Tenor">
-          <div className="grid grid-cols-4 gap-2">{COOPERATIVE_RULES.AVAILABLE_TENORS.map((t) => (<button key={t} type="button" onClick={() => setTenor(t)} className={`py-2 rounded-xl text-xs border cursor-pointer ${tenor === t ? "border-[#0B6B4F] bg-emerald-50 text-[#0B6B4F] font-bold" : "border-[#DCE3DE] text-[#526158] hover:bg-stone-50"}`}>{t} Bulan</button>))}</div>
+          <div className="grid grid-cols-4 gap-2">{COOPERATIVE_RULES.AVAILABLE_TENORS.map((t) => (<button key={t} type="button" onClick={() => setTenor(t)} className={`py-2 rounded-xl text-xs border cursor-pointer ${tenor === t ? "border-[#09A46E] bg-emerald-50 text-[#09A46E] font-bold" : "border-[#DCE3DE] text-[#526158] hover:bg-stone-50"}`}>{t} Bulan</button>))}</div>
         </Field>
         <Field label="Keperluan"><TextArea value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Contoh: modal usaha..." /></Field>
         <div className="p-3.5 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE] space-y-1.5">

@@ -40,7 +40,7 @@ export default function PersediaanRestockList({ items }: Props) {
               className="flex flex-col justify-between gap-2 px-5 py-3 transition hover:bg-[#F8FAF7] sm:flex-row sm:items-center"
             >
               <div>
-                <div className="font-mono text-xs font-semibold text-[#0B6B4F]">
+                <div className="font-mono text-xs font-semibold text-[#09A46E]">
                   {item.code}
                 </div>
                 <div className="mt-0.5 text-sm font-semibold text-[#17211C]">

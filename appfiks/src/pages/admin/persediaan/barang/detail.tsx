@@ -29,7 +29,7 @@ export default function AdminPersediaanBarangDetailPage() {
     if (persediaan.loadingItems || (!persediaan.itemsLoaded && !persediaan.error)) {
       return <div className="py-10 text-center text-sm text-gray-500">Memuat data barang...</div>;
     }
-    return <EmptyState title="Barang Tidak Ditemukan" action={<Link to={ROUTES.admin.persediaan.barang.root} className="text-[#0B6B4F] font-semibold text-sm">← Daftar barang</Link>} />;
+    return <EmptyState title="Barang Tidak Ditemukan" action={<Link to={ROUTES.admin.persediaan.barang.root} className="text-[#09A46E] font-semibold text-sm">← Daftar barang</Link>} />;
   }
 
   const mv = persediaan.movements.filter((m) => m.itemId === item.id).slice().sort((a, b) => a.date.localeCompare(b.date));

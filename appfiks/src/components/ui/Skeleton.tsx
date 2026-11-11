@@ -36,10 +36,10 @@ export const Skeleton: React.FC<SkeletonProps> = ({
 }) => {
   const shimmerVariantClass =
     variant === 'emerald'
-      ? 'animate-shimmer-emerald border-emerald-100/60'
+      ? 'animate-shimmer-emerald border-[#CCEFE1]'
       : variant === 'dark'
-      ? 'animate-shimmer-dark border-emerald-950/40'
-      : 'animate-shimmer border-stone-200/50'
+      ? 'animate-shimmer-dark border-[#067A51]'
+      : 'animate-shimmer border-[#CCEFE1]/50'
 
   return (
     <div

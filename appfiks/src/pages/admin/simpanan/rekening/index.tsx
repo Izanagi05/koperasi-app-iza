@@ -25,7 +25,7 @@ export default function AdminSimpananRekeningIndexPage() {
   const summaryOf = (anggotaId: string) => summaries.get(anggotaId) ?? { pokok: 0, wajib: 0, total: 0 };
 
   const columns: Column<Anggota>[] = [
-    { key: "n", header: "No. Anggota", render: (m) => <span className="font-mono font-semibold text-[#0B6B4F]">{m.memberNumber}</span> },
+    { key: "n", header: "No. Anggota", render: (m) => <span className="font-mono font-semibold text-[#09A46E]">{m.memberNumber}</span> },
     { key: "m", header: "Anggota", render: (m) => <span className="font-semibold text-[#17211C]">{m.fullName}</span> },
     { key: "p", header: "Simpanan Pokok", align: "right", render: (m) => rp(summaryOf(m.id).pokok) },
     { key: "w", header: "Simpanan Wajib", align: "right", render: (m) => rp(summaryOf(m.id).wajib) },

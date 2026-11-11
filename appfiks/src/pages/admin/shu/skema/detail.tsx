@@ -34,7 +34,7 @@ export default function AdminShuSkemaDetailPage() {
   }, [dispatch, id, shu.schemeComponentsSchemeId]);
 
   const scheme = shu.schemes.find((s) => s.id === id);
-  if (!scheme) return <EmptyState title="Skema Tidak Ditemukan" action={<Link to={ROUTES.admin.shu.skema.root} className="text-[#0B6B4F] font-semibold text-sm">← Daftar skema</Link>} />;
+  if (!scheme) return <EmptyState title="Skema Tidak Ditemukan" action={<Link to={ROUTES.admin.shu.skema.root} className="text-[#09A46E] font-semibold text-sm">← Daftar skema</Link>} />;
 
   const comps = shu.schemeComponents.filter((c) => c.schemeId === scheme.id).sort((a, b) => a.displayOrder - b.displayOrder);
   const v = validateScheme(comps);
@@ -77,12 +77,12 @@ export default function AdminShuSkemaDetailPage() {
             <tbody className="divide-y divide-[#F0F3EF]">
               {comps.map((c) => (
                 <tr key={c.id} className={c.isActive ? "" : "opacity-50"}>
-                  <td className="py-2.5" style={{ paddingLeft: depth(c) * 20 }}><span className="font-mono text-[#0B6B4F] font-semibold mr-2">{c.code}</span><span className="font-semibold text-[#17211C]">{c.name}</span></td>
+                  <td className="py-2.5" style={{ paddingLeft: depth(c) * 20 }}><span className="font-mono text-[#09A46E] font-semibold mr-2">{c.code}</span><span className="font-semibold text-[#17211C]">{c.name}</span></td>
                   <td className="text-right tabular-nums font-bold">{c.percentage}%</td>
                   <td className="pl-4">{c.percentageBasis === "TOTAL_SHU" ? "Total SHU" : "Alokasi induk"}</td>
                   <td>{({ FIXED: "Tetap", SAVINGS: "Simpanan", LOAN_SERVICE: "Jasa pinjaman", PURCHASES: "Pembelian", TRAINING: "Pelatihan" } as Record<string, string>)[c.distributionMethod] ?? c.distributionMethod}</td>
                   <td>{c.recipientType}</td>
-                  <td className="text-right whitespace-nowrap">{editable && (<span className="flex justify-end gap-3 font-semibold"><button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => { setError(""); setForm(blank(c.id)); }}>+ Sub</button><button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: c.id, code: c.code, name: c.name, parentComponentId: c.parentComponentId ?? "", percentage: c.percentage, percentageBasis: c.percentageBasis, distributionMethod: c.distributionMethod, recipientType: c.recipientType, displayOrder: c.displayOrder, isActive: c.isActive }); }}>Ubah</button><button type="button" className="text-rose-700 hover:underline cursor-pointer" onClick={() => setDialog({ del: c })}>Hapus</button></span>)}</td>
+                  <td className="text-right whitespace-nowrap">{editable && (<span className="flex justify-end gap-3 font-semibold"><button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => { setError(""); setForm(blank(c.id)); }}>+ Sub</button><button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: c.id, code: c.code, name: c.name, parentComponentId: c.parentComponentId ?? "", percentage: c.percentage, percentageBasis: c.percentageBasis, distributionMethod: c.distributionMethod, recipientType: c.recipientType, displayOrder: c.displayOrder, isActive: c.isActive }); }}>Ubah</button><button type="button" className="text-rose-700 hover:underline cursor-pointer" onClick={() => setDialog({ del: c })}>Hapus</button></span>)}</td>
                 </tr>
               ))}
             </tbody>

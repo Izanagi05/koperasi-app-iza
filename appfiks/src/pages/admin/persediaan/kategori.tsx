@@ -28,12 +28,12 @@ export default function AdminPersediaanKategoriPage() {
   }, [dispatch]);
 
   const columns: Column<MerchandiseCategory>[] = [
-    { key: "c", header: "Kode", render: (c) => <span className="font-mono font-semibold text-[#0B6B4F]">{c.code}</span> },
+    { key: "c", header: "Kode", render: (c) => <span className="font-mono font-semibold text-[#09A46E]">{c.code}</span> },
     { key: "n", header: "Nama", render: (c) => <span className="font-semibold text-[#17211C]">{c.name}</span> },
     { key: "d", header: "Deskripsi", render: (c) => c.description ?? "-" },
     { key: "i", header: "Jumlah Barang", align: "right", render: (c) => persediaan.items.filter((i) => i.categoryId === c.id).length },
     { key: "s", header: "Status", render: (c) => <Badge variant={c.isActive ? "success" : "neutral"} size="sm">{c.isActive ? "Aktif" : "Nonaktif"}</Badge> },
-    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (c: MerchandiseCategory) => <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ ...c }); }}>Ubah</button> }] : []),
+    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (c: MerchandiseCategory) => <button type="button" className="text-[#09A46E] font-semibold hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ ...c }); }}>Ubah</button> }] : []),
   ];
 
   const save = async () => {

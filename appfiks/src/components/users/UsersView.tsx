@@ -37,7 +37,7 @@ export default function PenggunaView({ openDetailId, returnTo }: { openDetailId?
     { key: "r", header: "Peran", render: (u) => <Badge variant="info" size="sm">{getRoleBadgeLabel(u.role).label}</Badge> },
     { key: "s", header: "Sumber", render: (u) => (u.source === "DEMO" ? "Akun demo" : "Pendaftaran online") },
     { key: "a", header: "Status", render: (u) => <Badge variant={u.isActive ? "success" : "neutral"} size="sm">{u.isActive ? "Aktif" : "Nonaktif"}</Badge> },
-    ...(canManage ? [{ key: "x", header: "", align: "right" as const, render: (u: ManagedPengguna) => u.source === "REGISTERED" && u.id !== actor.id ? <button type="button" className={`font-semibold hover:underline cursor-pointer ${u.isActive ? "text-rose-700" : "text-[#0B6B4F]"}`} onClick={(e) => { e.stopPropagation(); setToggle(u); }}>{u.isActive ? "Nonaktifkan" : "Aktifkan"}</button> : null }] : []),
+    ...(canManage ? [{ key: "x", header: "", align: "right" as const, render: (u: ManagedPengguna) => u.source === "REGISTERED" && u.id !== actor.id ? <button type="button" className={`font-semibold hover:underline cursor-pointer ${u.isActive ? "text-rose-700" : "text-[#09A46E]"}`} onClick={(e) => { e.stopPropagation(); setToggle(u); }}>{u.isActive ? "Nonaktifkan" : "Aktifkan"}</button> : null }] : []),
   ];
 
   return (

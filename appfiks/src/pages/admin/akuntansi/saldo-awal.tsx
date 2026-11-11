@@ -68,7 +68,7 @@ export default function AdminAkuntansiSaldoAwalPage() {
             <thead><tr className="border-b border-[#DCE3DE] text-[#7A857F] uppercase tracking-wider text-[10px]"><th className="py-2 text-left font-medium">Kode</th><th className="text-left font-medium">Akun</th><th className="text-right font-medium">Debit</th><th className="text-right font-medium">Kredit</th></tr></thead>
             <tbody className="divide-y divide-[#F0F3EF]">
               {rows.map(({ a, line }) => (
-                <tr key={a.id}><td className="py-2.5 font-mono text-[#0B6B4F] font-semibold">{a.code}</td><td className="font-medium">{a.name}</td><td className="text-right tabular-nums">{line!.debit ? rp(line!.debit) : "-"}</td><td className="text-right tabular-nums">{line!.credit ? rp(line!.credit) : "-"}</td></tr>
+                <tr key={a.id}><td className="py-2.5 font-mono text-[#09A46E] font-semibold">{a.code}</td><td className="font-medium">{a.name}</td><td className="text-right tabular-nums">{line!.debit ? rp(line!.debit) : "-"}</td><td className="text-right tabular-nums">{line!.credit ? rp(line!.credit) : "-"}</td></tr>
               ))}
             </tbody>
             {opening && <tfoot><tr className="font-bold border-t border-[#DCE3DE]"><td colSpan={2} className="pt-3">Total</td><td className="pt-3 text-right tabular-nums">{rp(opening.totalDebit)}</td><td className="pt-3 text-right tabular-nums">{rp(opening.totalCredit)}</td></tr></tfoot>}
@@ -82,7 +82,7 @@ export default function AdminAkuntansiSaldoAwalPage() {
             <div className="space-y-2">
               {akuntansi.accounts.filter((a) => a.reportPosition === "BALANCE_SHEET").map((a) => (
                 <div key={a.id} className="grid grid-cols-[1fr_9rem_9rem] gap-2 items-center">
-                  <span className="font-medium"><span className="font-mono text-[#0B6B4F]">{a.code}</span> {a.name}</span>
+                  <span className="font-medium"><span className="font-mono text-[#09A46E]">{a.code}</span> {a.name}</span>
                   <MoneyInput placeholder="Debit" value={editing[a.id].debit} onChange={(n) => setEditing({ ...editing, [a.id]: { debit: n, credit: n ? 0 : editing[a.id].credit } })} />
                   <MoneyInput placeholder="Kredit" value={editing[a.id].credit} onChange={(n) => setEditing({ ...editing, [a.id]: { credit: n, debit: n ? 0 : editing[a.id].debit } })} />
                 </div>

@@ -36,9 +36,9 @@ export default function AdminAkuntansiPeriodePage() {
     { key: "c", header: "Ditutup Oleh", render: (p) => (p.closedBy ? `${p.closedBy} (${fmtDate(p.closedAt)})` : "-") },
     ...(canEdit ? [{ key: "a", header: "Aksi", align: "right" as const, render: (p: AkuntansiPeriod) => (
       <div className="flex justify-end gap-3 font-semibold">
-        {p.status === "OPEN" && <button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: p.id, name: p.name, startDate: p.startDate, endDate: p.endDate }); }}>Ubah</button>}
+        {p.status === "OPEN" && <button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: p.id, name: p.name, startDate: p.startDate, endDate: p.endDate }); }}>Ubah</button>}
         {p.status === "OPEN" && <button type="button" className="text-amber-700 hover:underline cursor-pointer" onClick={() => setAction({ kind: "close", period: p })}>Tutup</button>}
-        {p.status === "CLOSED" && <button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => setAction({ kind: "reopen", period: p })}>Buka Kembali</button>}
+        {p.status === "CLOSED" && <button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => setAction({ kind: "reopen", period: p })}>Buka Kembali</button>}
         {p.status === "CLOSED" && <button type="button" className="text-rose-700 hover:underline cursor-pointer" onClick={() => setAction({ kind: "lock", period: p })}>Kunci</button>}
       </div>
     ) }] : []),

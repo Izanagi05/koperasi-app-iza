@@ -58,7 +58,7 @@ export default function AdminPengaturanPage() {
             {konten.settings.filter((s) => s.key.startsWith(`${prefix}.`)).map((s) => (
               <div key={s.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-3 text-xs">
                 <div><div className="font-semibold text-[#17211C]">{s.description ?? s.key}</div><div className="font-mono text-[10px] text-[#7A857F]">{s.key} • diubah {s.updatedBy}, {fmtDate(s.updatedAt)}</div></div>
-                <div className="flex items-center gap-4"><span className="font-bold text-[#17211C]">{show(s)}</span>{canEdit && <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={() => { setEdit(s); setValue(String(s.value)); setError(""); }}>Ubah</button>}</div>
+                <div className="flex items-center gap-4"><span className="font-bold text-[#17211C]">{show(s)}</span>{canEdit && <button type="button" className="text-[#09A46E] font-semibold hover:underline cursor-pointer" onClick={() => { setEdit(s); setValue(String(s.value)); setError(""); }}>Ubah</button>}</div>
               </div>
             ))}
           </div>

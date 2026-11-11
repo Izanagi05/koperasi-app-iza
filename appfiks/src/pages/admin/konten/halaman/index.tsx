@@ -26,11 +26,11 @@ export default function AdminKontenHalamanIndexPage() {
 
   const columns: Column<CmsPage>[] = [
     { key: "t", header: "Judul", render: (p) => <span className="font-semibold text-[#17211C]">{p.title}</span> },
-    { key: "s", header: "Slug", render: (p) => <span className="font-mono text-[#0B6B4F]">/{p.slug}</span> },
+    { key: "s", header: "Slug", render: (p) => <span className="font-mono text-[#09A46E]">/{p.slug}</span> },
     { key: "b", header: "Blok", align: "right", render: (p) => konten.blocks.filter((b) => b.pageId === p.id).length },
     { key: "st", header: "Status", render: (p) => <StatusBadge status={p.status} /> },
     { key: "u", header: "Diubah", render: (p) => `${p.updatedBy} • ${fmtDate(p.updatedAt)}` },
-    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (p: CmsPage) => (<div className="flex justify-end gap-3 font-semibold" onClick={(e) => e.stopPropagation()}><button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: p.id, slug: p.slug, title: p.title }); }}>Ubah</button><button type="button" className="text-amber-700 hover:underline cursor-pointer" onClick={() => { void toggleStatus(p); }}>{p.status === "PUBLISHED" ? "Tarik" : "Terbitkan"}</button></div>) }] : []),
+    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (p: CmsPage) => (<div className="flex justify-end gap-3 font-semibold" onClick={(e) => e.stopPropagation()}><button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: p.id, slug: p.slug, title: p.title }); }}>Ubah</button><button type="button" className="text-amber-700 hover:underline cursor-pointer" onClick={() => { void toggleStatus(p); }}>{p.status === "PUBLISHED" ? "Tarik" : "Terbitkan"}</button></div>) }] : []),
   ];
   const toggleStatus = async (page: CmsPage) => {
     try {

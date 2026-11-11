@@ -145,7 +145,7 @@ function JournalFormModalContent({
             <tfoot>
               <tr className="font-bold text-[#17211C]">
                 <td colSpan={2} className="pt-2">
-                  <button type="button" onClick={() => setLines((ls) => [...ls, emptyLine()])} className="text-[#0B6B4F] font-semibold cursor-pointer hover:underline">+ Tambah baris</button>
+                  <button type="button" onClick={() => setLines((ls) => [...ls, emptyLine()])} className="text-[#09A46E] font-semibold cursor-pointer hover:underline">+ Tambah baris</button>
                 </td>
                 <td className="pt-2 text-right pr-2 tabular-nums">{rp(check.totalDebit)}</td>
                 <td className="pt-2 text-right pr-2 tabular-nums">{rp(check.totalCredit)}</td>

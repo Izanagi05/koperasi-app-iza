@@ -35,7 +35,7 @@ useEffect(() => {
 }, [dispatch]);
   const catName = (id?: string) => persediaan.categories.find((c) => c.id === id)?.name ?? "-";
   const columns: Column<MerchandiseItem>[] = [
-    { key: "c", header: "Kode", render: (i) => <span className="font-mono font-semibold text-[#0B6B4F]">{i.code}</span> },
+    { key: "c", header: "Kode", render: (i) => <span className="font-mono font-semibold text-[#09A46E]">{i.code}</span> },
     { key: "n", header: "Barang", render: (i) => <div><div className="font-semibold text-[#17211C]">{i.name}</div><div className="text-[10px] text-[#7A857F]">{catName(i.categoryId)}</div></div> },
     { key: "s", header: "Stok", align: "right", render: (i) => <span className={`tabular-nums font-bold ${i.currentStock <= (i.minimumStock ?? 0) ? "text-amber-700" : ""}`}>{i.currentStock} {i.unit}</span> },
     { key: "h", header: "HPP Rata-rata", align: "right", render: (i) => <span className="tabular-nums">{rp(i.averageCost)}</span> },
@@ -44,7 +44,7 @@ useEffect(() => {
     { key: "t", header: "", render: (i) => (i.isActive ? null : <Badge variant="neutral" size="sm">Nonaktif</Badge>) },
     ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (i: MerchandiseItem) => (
       <div className="flex justify-end gap-3 font-semibold" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ ...i, categoryId: i.categoryId ?? "", minimumStock: i.minimumStock ?? 0 }); }}>Ubah</button>
+        <button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ ...i, categoryId: i.categoryId ?? "", minimumStock: i.minimumStock ?? 0 }); }}>Ubah</button>
         <button type="button" className="text-amber-700 hover:underline cursor-pointer" onClick={() => { setError(""); setAdjust({ item: i, qty: i.currentStock, notes: "" }); }}>Opname</button>
       </div>) }] : []),
   ];
