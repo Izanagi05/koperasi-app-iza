@@ -21,7 +21,7 @@ export function useMe() {
     ? simpanan
         .filter((s) => String(s.memberId) === String(me.id))
         .slice()
-        .sort((a, b) => b.transactionDate.localeCompare(a.transactionDate))
+        .sort((a, b) => b.transactionDate?.localeCompare(a.transactionDate))
     : [];
 
   const summary = me

@@ -54,6 +54,7 @@ export type Permission =
 export interface AnggotaAccountProfile {
   id_anggota: number;
   nomor_anggota: string;
+  nomor_register?: string;
   nama_lengkap: string;
   status_keanggotaan: string;
   nomor_telepon?: string | null;
@@ -62,6 +63,8 @@ export interface AnggotaAccountProfile {
   simpananPokokPaid?: boolean;
   simpananPokokStatus?: string;
   simpananPokokPaidAt?: string;
+  total_simpanan_pokok?: number;
+  level_akses?: number;
   [key: string]: any;
 }
 

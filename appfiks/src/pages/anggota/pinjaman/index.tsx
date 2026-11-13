@@ -60,6 +60,32 @@ export default function AnggotaPinjamanIndexPage() {
     "ALL" | "UNPAID" | "PAID"
   >("ALL");
   const [notice, notify] = useNotice();
+
+  const simpananList = useAppSelector((state) => state.simpanan.allItems);
+  const totalSpFromSimpanan = simpananList
+    .filter(
+      (s) =>
+        (String(s.memberId) === String(anggotaId) ||
+          String(s.memberId) === String(currentPengguna.memberId)) &&
+        s.type === "POKOK"
+    )
+    .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
+
+  const totalSimpananPokok =
+    currentPengguna.anggota?.total_simpanan_pokok ?? totalSpFromSimpanan ?? 0;
+
+  const memberLevel =
+    currentPengguna.anggota?.level_akses ??
+    (totalSimpananPokok >= 1_000_000
+      ? 3
+      : totalSimpananPokok >= 500_000
+      ? 2
+      : totalSimpananPokok >= 100_000
+      ? 1
+      : 0);
+
+  const isLoanLocked = memberLevel < 2; // Level 2 (SP >= Rp 500.000) opens loan application
+
   if (!anggotaId) return <NoAnggotaProfile />;
 
   const estMonthly = calculateMonthlyInstallment(amount, tenor);
@@ -71,6 +97,14 @@ export default function AnggotaPinjamanIndexPage() {
 
   const handleApply = async (e: FormEvent) => {
     e.preventDefault();
+
+    if (isLoanLocked) {
+      notify(
+        "Pengajuan pinjaman memerlukan Simpanan Pokok minimal Rp 500.000 (Level 2).",
+        "error"
+      );
+      return;
+    }
 
     if (!purpose.trim()) return;
     if (!anggotaId) {
@@ -149,18 +183,58 @@ export default function AnggotaPinjamanIndexPage() {
         </div>
 
         <Button
-          variant="primary"
+          variant={isLoanLocked ? "secondary" : "primary"}
           size="sm"
-          onClick={() => setIsApplyModalOpen(true)}
+          onClick={() => {
+            if (isLoanLocked) {
+              notify(
+                `Fasilitas pinjaman terkunci (Level ${memberLevel}). Pengajuan pinjaman memerlukan akumulasi Simpanan Pokok minimal Rp 500.000 (Level 2). Akumulasi Anda: Rp ${totalSimpananPokok.toLocaleString("id-ID")}.`,
+                "error"
+              );
+              return;
+            }
+            setIsApplyModalOpen(true);
+          }}
           disabled={!!activePinjaman}
-          className="flex items-center justify-center gap-1.5 w-full sm:w-auto"
+          className={`flex items-center justify-center gap-1.5 w-full sm:w-auto ${isLoanLocked ? "opacity-80" : ""}`}
         >
-          <IconPlus size={16} />
+          {isLoanLocked ? <IconShield size={16} /> : <IconPlus size={16} />}
           {activePinjaman
             ? "Pinjaman Masih Berjalan"
+            : isLoanLocked
+            ? "Pinjaman Terkunci (Perlu Level 2)"
             : "Ajukan Pinjaman Baru"}
         </Button>
       </div>
+
+      {/* Lock Notice Banner if Level < 2 */}
+      {isLoanLocked && (
+        <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xs">
+          <div className="flex items-start gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-amber-200 text-amber-800 flex items-center justify-center shrink-0">
+              <IconShield size={20} />
+            </div>
+            <div>
+              <h4 className="font-bold text-sm text-amber-900 flex items-center gap-2">
+                Fasilitas Pengajuan Pinjaman Terkunci (Status: Level {memberLevel})
+              </h4>
+              <p className="text-xs text-amber-800/90 mt-1 leading-relaxed max-w-3xl">
+                Sesuai aturan operasional koperasi, pengajuan pinjaman hanya dapat diakses oleh anggota dengan akumulasi Simpanan Pokok minimal <strong>Rp 500.000 (Level 2)</strong>. Akumulasi Simpanan Pokok Anda saat ini: <strong>Rp {totalSimpananPokok.toLocaleString("id-ID")}</strong>. Silakan lakukan setoran Simpanan Pokok untuk membuka fasilitas pinjaman ini.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              window.location.href = "/anggota/simpanan";
+            }}
+            className="shrink-0 w-full sm:w-auto border-amber-300 text-amber-900 hover:bg-amber-100"
+          >
+            Top Up Simpanan Pokok
+          </Button>
+        </div>
+      )}
 
       {/* Reassurance Banner: Zero Penalty Rule */}
       <div className="p-5 sm:p-6 rounded-2xl bg-[#078559] text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xs">

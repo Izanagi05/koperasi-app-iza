@@ -122,8 +122,7 @@ class PembayaranPinjamanController extends Controller
             if (!$item) {
                 return $this->failure('Data pembayaran pinjaman tidak ditemukan.', null, 404);
             }
-            $item->delete();
-            return $this->success('Data pembayaran pinjaman berhasil dihapus.', ['id_pembayaran_pinjaman' => $id_pembayaran_pinjaman]);
+            return $this->failure('Pembayaran pinjaman merupakan riwayat pelunasan piutang. Hard delete dinonaktifkan; koreksi harus melalui pembatalan dan jurnal pembalik.', ['id_pembayaran_pinjaman' => $id_pembayaran_pinjaman], 422);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {

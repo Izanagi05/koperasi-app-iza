@@ -115,8 +115,7 @@ class PembayaranShuController extends Controller
             if (!$item) {
                 return $this->failure('Data pembayaran shu tidak ditemukan.', null, 404);
             }
-            $item->delete();
-            return $this->success('Data pembayaran shu berhasil dihapus.', ['id_pembayaran_shu' => $id_pembayaran_shu]);
+            return $this->failure('Pembayaran SHU merupakan riwayat penyelesaian kewajiban. Hard delete dinonaktifkan; koreksi harus melalui pembatalan dan jurnal pembalik.', ['id_pembayaran_shu' => $id_pembayaran_shu], 422);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {

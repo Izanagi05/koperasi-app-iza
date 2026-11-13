@@ -23,6 +23,7 @@ class TransaksiSimpanan extends Model
         'nominal',
         'tanggal_pembayaran',
         'metode_pembayaran',
+        'bukti_pembayaran',
         'periode',
         'status',
         'id_transaksi_keuangan',

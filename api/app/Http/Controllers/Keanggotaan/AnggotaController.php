@@ -24,24 +24,21 @@ public function index(Request $request): JsonResponse
         $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
 
         $items = Anggota::query()
-            ->with([
-                'pengguna',
-                'simpanan'
-            ])
-            // 1. Dapatkan akumulasi nominal setor yang sah
-            ->withSum(['transaksiSimpanan as total_setor' => function ($query) {
-                $query->where('jenis_transaksi', 'setor')
-                      ->where('status', 'diterima');
-            }], 'nominal')
-
-            // 2. Dapatkan akumulasi nominal tarik yang sah
-            ->withSum(['transaksiSimpanan as total_tarik' => function ($query) {
-                $query->where('jenis_transaksi', 'tarik')
-                      ->where('status', 'diterima');
-            }], 'nominal')
-
-            ->orderBy('id_anggota', 'desc')
-            ->paginate($perPage);
+    ->with([
+        'pengguna',
+        'simpanan',
+        'setoranAwalSp.simpanan.jenisSimpanan',
+    ])
+    ->withSum(['transaksiSimpanan as total_setor' => function ($query) {
+        $query->where('jenis_transaksi', 'setor')
+              ->where('status', 'diterima');
+    }], 'nominal')
+    ->withSum(['transaksiSimpanan as total_tarik' => function ($query) {
+        $query->where('jenis_transaksi', 'tarik')
+              ->where('status', 'diterima');
+    }], 'nominal')
+    ->orderBy('id_anggota', 'desc')
+    ->paginate($perPage);
         $items->getCollection()->transform(function ($anggota) {
             $setor = $anggota->total_setor ?? 0;
             $tarik = $anggota->total_tarik ?? 0;
@@ -58,6 +55,196 @@ public function index(Request $request): JsonResponse
         return $this->exceptionResponse('Gagal mengambil data anggota.', $e);
     }
 }
+
+    /**
+     * Terima pendaftaran online dan aktifkan anggota (Level 1).
+     * Mencatat Simpanan Pokok awal Rp 100.000 dengan status diterima.
+     */
+    public function terimaDanAktifkan(Request $request, int $id_anggota): JsonResponse
+    {
+        try {
+            $anggota = Anggota::query()->find($id_anggota);
+            if (!$anggota) {
+                return $this->failure('Data anggota tidak ditemukan.', null, 404);
+            }
+
+            $validated = $request->validate([
+                'nominal' => ['sometimes', 'numeric', 'min:100000'],
+                'metode_pembayaran' => ['sometimes', 'string'],
+                'bukti_pembayaran' => ['nullable', 'string'],
+                'catatan' => ['nullable', 'string'],
+            ]);
+
+            $nominal = $validated['nominal'] ?? 100000;
+            $metode = strtoupper($validated['metode_pembayaran'] ?? 'TUNAI');
+            $currentUser = auth('api')->user();
+            $adminId = $currentUser ? $currentUser->getKey() : ($anggota->id_pengguna ?? 1);
+
+            $result = DB::transaction(function () use ($anggota, $nominal, $metode, $validated, $adminId) {
+                $jenisPokok = JenisSimpanan::where('kode', 'POKOK')->first();
+                if (!$jenisPokok) {
+                    throw new \RuntimeException('Jenis simpanan POKOK tidak ditemukan.');
+                }
+
+                $simpanan = Simpanan::firstOrCreate(
+                    [
+                        'id_anggota' => $anggota->id_anggota,
+                        'id_jenis_simpanan' => $jenisPokok->id_jenis_simpanan,
+                    ],
+                    [
+                        'nomor_rekening_simpanan' => sprintf('SP-%04d', $anggota->id_anggota),
+                        'target_simpanan' => 1000000,
+                        'tanggal_dibuka' => now()->toDateString(),
+                        'status' => 'aktif',
+                    ]
+                );
+
+                $transaksi = TransaksiSimpanan::create([
+                    'id_simpanan' => $simpanan->id_simpanan,
+                    'id_anggota' => $anggota->id_anggota,
+                    'nominal' => $nominal,
+                    'tanggal_pembayaran' => now()->toDateString(),
+                    'metode_pembayaran' => $metode,
+                    'bukti_pembayaran' => $validated['bukti_pembayaran'] ?? null,
+                    'status' => 'diterima',
+                    'dicatat_oleh' => $adminId,
+                    'catatan' => $validated['catatan'] ?? 'Setoran Simpanan Pokok Awal - Terima & Aktifkan Anggota',
+                ]);
+
+                try {
+                    \App\Services\KeuanganService::recordSimpanan($transaksi, $adminId);
+                } catch (\Throwable $e) {}
+
+                $anggota->status_keanggotaan = 'aktif';
+                $anggota->diaktifkan_pada = now();
+
+                if (empty($anggota->nomor_anggota) || str_starts_with($anggota->nomor_anggota, 'REG-')) {
+                    $anggota->nomor_anggota = 'ANG-' . now()->format('Ym') . '-' . str_pad((string) $anggota->id_anggota, 4, '0', STR_PAD_LEFT);
+                }
+
+                $anggota->save();
+
+                return $anggota;
+            });
+
+            return $this->success('Anggota berhasil diverifikasi dan diaktifkan (Level 1).', $result->fresh());
+        } catch (ValidationException $e) {
+            return $this->failure('Validasi gagal.', $e->errors(), 422);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal mengaktifkan anggota.', $e);
+        }
+    }
+
+    /**
+     * Tambah Anggota Manual (Flow Offline Walk-in ke Kantor).
+     * Menerima KTP dan Rp 100.000 tunai langsung di kantor, bypass ke status aktif (Level 1).
+     */
+    public function tambahAnggotaManual(Request $request): JsonResponse
+    {
+        try {
+            $validated = $request->validate([
+                'nama_lengkap' => ['required', 'string'],
+                'nik' => ['required', 'string', 'max:32', Rule::unique('anggota', 'nik')],
+                'foto_ktp' => ['nullable', 'string'],
+                'tempat_lahir' => ['nullable', 'string'],
+                'tanggal_lahir' => ['nullable', 'date'],
+                'jenis_kelamin' => ['nullable', 'string', 'max:30'],
+                'alamat' => ['nullable', 'string'],
+                'nomor_telepon' => ['required', 'string', 'max:30'],
+                'email' => ['nullable', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
+                'pekerjaan' => ['nullable', 'string'],
+                'nama_perusahaan' => ['nullable', 'string'],
+                'setoran_awal_tunai' => ['sometimes', 'boolean'],
+            ]);
+
+            $currentUser = auth('api')->user();
+            $adminId = $currentUser ? $currentUser->getKey() : 1;
+
+            $result = DB::transaction(function () use ($validated, $adminId) {
+                $setoranAwal = $validated['setoran_awal_tunai'] ?? true;
+
+                $email = $validated['email'] ?? ('anggota.' . $validated['nik'] . '@koperasi.local');
+
+                $tgl = !empty($validated['tanggal_lahir']) ? date('dmY', strtotime($validated['tanggal_lahir'])) : '123456';
+                $defaultPassword = 'Kop' . $tgl;
+
+                $user = User::query()->create([
+                    'name' => $validated['nama_lengkap'],
+                    'email' => $email,
+                    'password' => bcrypt($defaultPassword),
+                    'status' => 'aktif',
+                    'id_peran' => 2,
+                ]);
+
+                $nomorAnggota = 'ANG-' . now()->format('Ym') . '-' . str_pad((string) $user->id, 4, '0', STR_PAD_LEFT);
+                $nomorRegister = 'REG-' . now()->format('Ym') . '-' . str_pad((string) $user->id, 4, '0', STR_PAD_LEFT);
+
+                $status = $setoranAwal ? 'aktif' : 'pending';
+
+                $anggota = Anggota::query()->create([
+                    'id_pengguna' => $user->id,
+                    'nomor_anggota' => $nomorAnggota,
+                    'nomor_register' => $nomorRegister,
+                    'nama_lengkap' => $validated['nama_lengkap'],
+                    'nik' => $validated['nik'],
+                    'foto_ktp' => $validated['foto_ktp'] ?? null,
+                    'tempat_lahir' => $validated['tempat_lahir'] ?? null,
+                    'tanggal_lahir' => $validated['tanggal_lahir'] ?? null,
+                    'jenis_kelamin' => $validated['jenis_kelamin'] ?? 'Laki-laki',
+                    'alamat' => $validated['alamat'] ?? null,
+                    'nomor_telepon' => $validated['nomor_telepon'],
+                    'email' => $email,
+                    'pekerjaan' => $validated['pekerjaan'] ?? null,
+                    'nama_perusahaan' => $validated['nama_perusahaan'] ?? null,
+                    'status_keanggotaan' => $status,
+                    'diaktifkan_pada' => $setoranAwal ? now() : null,
+                ]);
+
+                if ($setoranAwal) {
+                    $jenisPokok = JenisSimpanan::where('kode', 'POKOK')->first();
+                    if ($jenisPokok) {
+                        $simpanan = Simpanan::create([
+                            'id_anggota' => $anggota->id_anggota,
+                            'id_jenis_simpanan' => $jenisPokok->id_jenis_simpanan,
+                            'nomor_rekening_simpanan' => sprintf('SP-%04d', $anggota->id_anggota),
+                            'target_simpanan' => 1000000,
+                            'tanggal_dibuka' => now()->toDateString(),
+                            'status' => 'aktif',
+                        ]);
+
+                        $transaksi = TransaksiSimpanan::create([
+                            'id_simpanan' => $simpanan->id_simpanan,
+                            'id_anggota' => $anggota->id_anggota,
+                            'nominal' => 100000,
+                            'tanggal_pembayaran' => now()->toDateString(),
+                            'metode_pembayaran' => 'TUNAI',
+                            'status' => 'diterima',
+                            'dicatat_oleh' => $adminId,
+                            'catatan' => 'Setoran Simpanan Pokok Awal (Walk-in)',
+                        ]);
+
+                        try {
+                            \App\Services\KeuanganService::recordSimpanan($transaksi, $adminId);
+                        } catch (\Throwable $e) {}
+                    }
+                }
+
+                return [
+                    'anggota' => $anggota->fresh(),
+                    'user' => [
+                        'email' => $email,
+                        'default_password' => $defaultPassword,
+                    ]
+                ];
+            });
+
+            return $this->success('Anggota berhasil didaftarkan secara manual (Walk-in).', $result, 201);
+        } catch (ValidationException $e) {
+            return $this->failure('Validasi gagal.', $e->errors(), 422);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal menambahkan anggota secara manual.', $e);
+        }
+    }
 public function verifikasiOlehSekretarisBendahara(Request $request): JsonResponse
 {
     try {

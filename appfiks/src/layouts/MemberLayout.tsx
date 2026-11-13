@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { COOPERATIVE_INFO } from "@/config/constants/rules";  
 import { ROUTES } from "@/config/routes";
@@ -10,19 +10,42 @@ import {
   IconTransaksi,
 } from "@/components/ui/Icons";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
-import { logoutPengguna } from "@/store/slices/autentikasiSlice";
-
+import { fetchMe, logoutPengguna } from "@/store/slices/autentikasiSlice";
 export default function AnggotaLayout({
   status,
 }: {
   status: AnggotaStatus;
 }) {
-const pengguna = useAppSelector((state) => state.autentikasi.currentUser);
+  const pengguna = useAppSelector(
+    (state) => state.autentikasi.currentUser,
+  );
   const dispatch = useAppDispatch();
+  const sessionInitialized = useAppSelector(
+    (state) => state.autentikasi.sessionInitialized,
+  );
+  const isAuthenticated = useAppSelector(
+  (state) => state.autentikasi.isAuthenticated,
+);
+
+const hasRequestedMe = useRef(false);
+  const authStatus = useAppSelector(
+    (state) => state.autentikasi.status,
+  );
   const location = useLocation();
   const navigate = useNavigate();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);useEffect(() => {
+  if (hasRequestedMe.current || authStatus === "loading") return;
 
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  if (!sessionInitialized || isAuthenticated) {
+    hasRequestedMe.current = true;
+    void dispatch(fetchMe());
+  }
+}, [
+  dispatch,
+  sessionInitialized,
+  isAuthenticated,
+  authStatus,
+]);
 
   const isCalon = status === "calon";
 

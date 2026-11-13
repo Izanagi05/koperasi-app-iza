@@ -5,7 +5,12 @@ import {
 } from '@reduxjs/toolkit'
 
 import type { Pengguna, PenggunaRole } from '../../types'
-import { authService, type AuthPengguna } from '../../services/api/authService'
+import {
+  authService,
+  type AuthPengguna,
+  type RegisterAnggotaDto,
+  type RegisterAnggotaResult,
+} from "../../services/api/authService"
 import { clearApiAccessToken } from '../../services/api/client'
 
 export type AuthStatus =
@@ -18,12 +23,14 @@ export interface AuthState {
   currentRole: PenggunaRole
   currentUser: Pengguna
   isAuthenticated: boolean
-  /** True after the first token/profile check has completed. */
   sessionInitialized: boolean
-  /** A transient error restoring a stored session, if any. */
   sessionError: string | null
   status: AuthStatus
   error: string | null
+
+  registerStatus: AuthStatus
+  registerError: string | null
+  registeredAnggota: RegisterAnggotaResult | null
 }
 
 export interface LoginCredentials {
@@ -43,15 +50,18 @@ const EMPTY_USER: Pengguna = {
   phone: '',
   role: 'anggota',
 }
-
 const initialState: AuthState = {
-  currentRole: 'anggota',
+  currentRole: "anggota",
   currentUser: EMPTY_USER,
   isAuthenticated: false,
   sessionInitialized: false,
   sessionError: null,
-  status: 'idle',
+  status: "idle",
   error: null,
+
+  registerStatus: "idle",
+  registerError: null,
+  registeredAnggota: null,
 }
 
 // ==========================================
@@ -90,7 +100,38 @@ export function mapApiPenggunaToAppPengguna(
     anggota: pengguna.anggota ?? null,
   }
 }
+// fetch Me
+export const fetchMe = createAsyncThunk<
+  LoginPayload,
+  void,
+  { rejectValue: string }
+>(
+  'autentikasi/fetchMe',
+  async (_, { rejectWithValue }) => {
+    try {
+      const profile = await authService.me()
+      const role = resolveApiPenggunaRole(profile.user)
 
+      if (!role) {
+        clearApiAccessToken()
+        return rejectWithValue(
+          'Role akun tidak dikenali. Silakan hubungi administrator.'
+        )
+      }
+
+      return {
+        user: mapApiPenggunaToAppPengguna(profile.user, role),
+        role,
+      }
+    } catch (error: unknown) {
+      return rejectWithValue(
+        error instanceof Error
+          ? error.message
+          : 'Gagal mengambil profil pengguna.'
+      )
+    }
+  }
+)
 // ==========================================
 // ASYNC THUNKS
 // ==========================================
@@ -134,7 +175,26 @@ export const loginWithCredentials = createAsyncThunk<
     }
   }
 )
+export const registerAnggota = createAsyncThunk<
+  RegisterAnggotaResult,
+  RegisterAnggotaDto,
+  { rejectValue: string }
+>(
+  "autentikasi/registerAnggota",
+  async (data, { rejectWithValue }) => {
+    try {
+      const response = await authService.registerAnggota(data)
 
+      return response.anggota
+    } catch (error: unknown) {
+      return rejectWithValue(
+        error instanceof Error
+          ? error.message
+          : "Pendaftaran anggota gagal. Silakan coba kembali.",
+      )
+    }
+  },
+)
 export const logoutPengguna = createAsyncThunk<
   void,
   void,
@@ -167,6 +227,12 @@ const autentikasiSlice = createSlice({
   initialState,
 
   reducers: {
+    clearRegistration(state) {
+  state.registerStatus = "idle"
+  state.registerError = null
+  state.registeredAnggota = null
+},
+
     setCurrentUser(
       state,
       action: PayloadAction<{
@@ -225,6 +291,44 @@ const autentikasiSlice = createSlice({
 
   extraReducers: (builder) => {
     builder
+    // FETCH ME: pending
+.addCase(fetchMe.pending, (state) => {
+  state.status = 'loading'
+  state.sessionError = null
+  state.error = null
+})
+
+// FETCH ME: berhasil
+.addCase(fetchMe.fulfilled, (state, action) => {
+  state.currentUser = action.payload.user
+  state.currentRole = action.payload.role
+  state.isAuthenticated = true
+  state.sessionInitialized = true
+  state.sessionError = null
+  state.status = 'succeeded'
+  state.error = null
+
+  try {
+    window.sessionStorage.setItem(
+      'koperasi_auth_session',
+      JSON.stringify(action.payload)
+    )
+  } catch {}
+})
+
+// FETCH ME: gagal
+.addCase(fetchMe.rejected, (state, action) => {
+  state.currentRole = 'anggota'
+  state.currentUser = EMPTY_USER
+  state.isAuthenticated = false
+  state.sessionInitialized = true
+  state.sessionError =
+    action.payload ??
+    action.error.message ??
+    'Gagal memulihkan sesi pengguna.'
+  state.status = 'idle'
+  state.error = null
+})
       // LOGIN: pending
       .addCase(loginWithCredentials.pending, (state) => {
         state.status = 'loading'
@@ -264,7 +368,28 @@ const autentikasiSlice = createSlice({
             'Login gagal. Silakan coba kembali.'
         }
       )
+// REGISTER: pending
+.addCase(registerAnggota.pending, (state) => {
+  state.registerStatus = "loading"
+  state.registerError = null
+  state.registeredAnggota = null
+})
 
+// REGISTER: berhasil
+.addCase(registerAnggota.fulfilled, (state, action) => {
+  state.registerStatus = "succeeded"
+  state.registerError = null
+  state.registeredAnggota = action.payload
+})
+
+// REGISTER: gagal
+.addCase(registerAnggota.rejected, (state, action) => {
+  state.registerStatus = "failed"
+  state.registerError =
+    action.payload ??
+    action.error.message ??
+    "Pendaftaran anggota gagal."
+})
       // Logout langsung menutup sesi lokal saat request dimulai.
       .addCase(logoutPengguna.pending, (state) => {
         state.currentRole = 'anggota'

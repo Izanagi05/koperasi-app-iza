@@ -92,7 +92,7 @@ export const GlobalLoadingScreen: React.FC<GlobalLoadingScreenProps> = ({
 
   return (
     <>
-      {/* ─── Global Loading Screen Overlay ─── */}
+      {/* ─── Global Loading Screen Overlay (Mobile App Green Palette) ─── */}
       {isLoading && (
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-stone-950/40 backdrop-blur-sm transition-all duration-300 animate-in fade-in"
@@ -101,19 +101,27 @@ export const GlobalLoadingScreen: React.FC<GlobalLoadingScreenProps> = ({
           data-lenis-prevent
         >
           <div
-            className="relative mx-4 flex w-full max-w-sm flex-col items-center rounded-3xl border border-[#CCEFE1] bg-white/95 p-7 text-center shadow-[0_20px_60px_-15px_rgba(9,164,110,0.20)] backdrop-blur-xl animate-in zoom-in-95 duration-200 sm:p-8"
+            className="relative bg-white/95 rounded-3xl p-7 sm:p-8 max-w-sm w-full mx-4 shadow-[0_20px_60px_-15px_rgba(9,164,110,0.20)] border border-[#CCEFE1] text-center flex flex-col items-center backdrop-blur-xl animate-in zoom-in-95 duration-200"
             data-lenis-prevent
           >
             {/* Animated Cooperative Dual Ring Emblem */}
             <div className="relative w-20 h-20 mb-5 flex items-center justify-center">
-              {/* Outer rotating ring */}
-              <div className="absolute inset-0 rounded-full border-[3px] border-[#CCEFE1] border-t-[#09A46E] border-r-[#31B285] animate-spin" />
-              {/* Inner reverse ring */}
+              {/* Outer soft ambient glow */}
+              <div className="absolute inset-0 rounded-full bg-[#09A46E]/15 blur-lg animate-pulse" />
+
+              {/* Outer rotating ring (Primary Emerald #09A46E & Secondary Jade #31B285) */}
+              <div
+                className="absolute inset-0 rounded-full border-[3px] border-[#CCEFE1] border-t-[#09A46E] border-r-[#31B285] animate-spin"
+                style={{ animationDuration: '1.2s' }}
+              />
+
+              {/* Inner reverse dashed ring (Mid-tone Jade #1E9B71) */}
               <div
                 className="absolute inset-1.5 rounded-full border-2 border-dashed border-[#1E9B71]/40 animate-spin"
-                style={{ animationDirection: 'reverse', animationDuration: '6s' }}
+                style={{ animationDirection: 'reverse', animationDuration: '5s' }}
               />
-              {/* Center Icon badge */}
+
+              {/* Center Icon badge (Soft Mint Tint #EFFBF6 & Light Mint Border #CCEFE1) */}
               <div className="w-12 h-12 rounded-2xl bg-[#EFFBF6] border border-[#CCEFE1] flex items-center justify-center shadow-xs">
                 {renderIcon()}
               </div>
@@ -127,7 +135,7 @@ export const GlobalLoadingScreen: React.FC<GlobalLoadingScreenProps> = ({
               {loadingState?.description || 'Mohon tunggu sebentar, sistem sedang memproses dan menyinkronkan data koperasi.'}
             </p>
 
-            {/* Indeterminate Animated Progress Bar */}
+            {/* Indeterminate Animated Progress Bar (Mobile App Hero Gradient: #067A51 -> #09A46E -> #31B285) */}
             <div className="w-full h-1.5 bg-[#EFFBF6] border border-[#CCEFE1]/60 rounded-full overflow-hidden mt-6 relative shadow-inner">
               <div className="h-full w-2/3 bg-gradient-to-r from-[#067A51] via-[#09A46E] to-[#31B285] rounded-full animate-progress-indeterminate shadow-xs" />
             </div>
@@ -137,7 +145,7 @@ export const GlobalLoadingScreen: React.FC<GlobalLoadingScreenProps> = ({
               <button
                 type="button"
                 onClick={onDismiss}
-                className="mt-5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-[#067A51] hover:text-[#09A46E] bg-[#EFFBF6] hover:bg-[#CCEFE1] border border-[#CCEFE1] transition-colors cursor-pointer"
+                className="mt-5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-[#067A51] hover:text-[#09A46E] bg-[#EFFBF6] hover:bg-[#CCEFE1] transition-colors cursor-pointer border border-[#CCEFE1]"
               >
                 Tutup & Lanjutkan di Latar Belakang
               </button>

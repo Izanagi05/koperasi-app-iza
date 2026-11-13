@@ -25,7 +25,6 @@ export const TransaksiKeuanganTable = ({
   statusTab = "ALL",
   searchPlaceholder = "Cari nomor transaksi, uraian, akun, atau kategori...",
   onRowClick,
-  onDirectionFilterChange,
   onStatusTabChange,
 }: Props) => {
   const catMap = useMemo(() => {
@@ -193,14 +192,13 @@ export const TransaksiKeuanganTable = ({
       <BaseTable
         data={filteredData}
         columns={columns}
-        rowKey="id"
+        rowKey={(row) => row.id}
         filters={pills}
-        activeFilter={directionFilter}
-        onFilterChange={(val) => onDirectionFilterChange?.(val as any)}
+        getFilterValue={(row) => row.direction}
         searchPlaceholder={searchPlaceholder}
-        searchKeys={["referenceNumber", "description", "paymentMethod"]}
+        searchableText={(row) => `${row.referenceNumber} ${row.description} ${row.paymentMethod}`}
         onRowClick={onRowClick}
-        emptyMessage="Tidak ada transaksi keuangan yang sesuai dengan kriteria penyaringan."
+        emptyTitle="Tidak ada transaksi keuangan yang sesuai dengan kriteria penyaringan."
       />
     </div>
   );

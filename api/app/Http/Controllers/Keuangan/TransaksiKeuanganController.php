@@ -141,8 +141,7 @@ class TransaksiKeuanganController extends Controller
             if (!$item) {
                 return $this->failure('Data transaksi keuangan tidak ditemukan.', null, 404);
             }
-            $item->delete();
-            return $this->success('Data transaksi keuangan berhasil dihapus.', ['id_transaksi_keuangan' => $id_transaksi_keuangan]);
+            return $this->failure('Transaksi keuangan merupakan jejak kas/bank. Hard delete dinonaktifkan; pembatalan harus melalui proses pembatalan dan jurnal pembalik.', ['id_transaksi_keuangan' => $id_transaksi_keuangan], 422);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {

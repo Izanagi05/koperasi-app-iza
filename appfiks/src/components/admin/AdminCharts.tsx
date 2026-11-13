@@ -92,7 +92,7 @@ export const CashFlowChart: React.FC<{ data?: CashFlowDataPoint[] }> = ({
                   <div
                     style={{ height: `${inflowH}px` }}
                     className={`w-3.5 sm:w-5 rounded-t-md transition-all duration-300 ${
-                      isHovered ? 'bg-[#31B285] shadow-md shadow-emerald-700/20' : 'bg-[#09A46E]'
+                      isHovered ? 'bg-[#0FA36B] shadow-md shadow-emerald-700/20' : 'bg-[#09A46E]'
                     }`}
                   />
                   {/* Outflow bar */}

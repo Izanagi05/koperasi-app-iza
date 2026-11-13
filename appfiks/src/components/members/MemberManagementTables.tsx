@@ -55,7 +55,7 @@ interface MemberManagementTablesProps {
    CONSTANTS
 ========================================================= */
 
-const CALON_STATUS_FILTERS = [
+const CALON_STATUS_FILTERS = [ 
   {
     value: "menunggu_verifikasi",
     label: "Verifikasi",

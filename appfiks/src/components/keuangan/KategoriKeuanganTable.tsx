@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { BaseTable, type BaseTableColumn, type BaseTableFilter } from "@/components/ui/BaseTable";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -18,8 +17,6 @@ export const KategoriKeuanganTable = ({
   onAddCategory,
   onEditCategory,
 }: Props) => {
-  const [activeGroup, setActiveGroup] = useState<string>("ALL");
-
   const columns: BaseTableColumn<KeuanganCategory>[] = [
     {
       key: "code",
@@ -121,14 +118,6 @@ export const KategoriKeuanganTable = ({
     },
   ];
 
-  const filteredCategories = categories.filter((c) => {
-    if (activeGroup === "ALL") return true;
-    if (activeGroup === "NERACA") return c.reportGroup.toUpperCase() === "NERACA";
-    if (activeGroup === "PENDAPATAN") return c.reportGroup.toUpperCase().includes("PENDAPATAN");
-    if (activeGroup === "BEBAN") return c.reportGroup.toUpperCase().includes("BEBAN");
-    return true;
-  });
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -147,15 +136,20 @@ export const KategoriKeuanganTable = ({
       </div>
 
       <BaseTable
-        data={filteredCategories}
+        data={categories}
         columns={columns}
-        rowKey="id"
+        rowKey={(row) => row.id}
         filters={pills}
-        activeFilter={activeGroup}
-        onFilterChange={setActiveGroup}
+        getFilterValue={(row) => {
+          const g = row.reportGroup.toUpperCase();
+          if (g === "NERACA") return "NERACA";
+          if (g.includes("PENDAPATAN")) return "PENDAPATAN";
+          if (g.includes("BEBAN")) return "BEBAN";
+          return "ALL";
+        }}
         searchPlaceholder="Cari kode atau nama kategori..."
-        searchKeys={["code", "name", "reportGroup"]}
-        emptyMessage="Tidak ada kategori keuangan yang cocok dengan filter."
+        searchableText={(row) => `${row.code} ${row.name} ${row.reportGroup}`}
+        emptyTitle="Tidak ada kategori keuangan yang cocok dengan filter."
       />
     </div>
   );

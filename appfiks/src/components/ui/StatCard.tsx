@@ -30,60 +30,52 @@ export const StatCard: React.FC<StatCardProps> = ({
           : 'bg-white text-[#111827] border-[#DCE3DE] shadow-xs hover:border-[#09A46E]/40'
       }`}
     >
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <span
-            className={`text-xs font-bold tracking-wider uppercase ${
-              isHighlight ? 'text-white/85' : 'text-[#6B7280]'
-            }`}
-          >
-            {label}
-          </span>
-          {icon && (
-            <div
-              className={`p-2 rounded-xl text-base shrink-0 ${
-                isHighlight
-                  ? 'bg-white/20 text-white'
-                  : 'bg-[#E8F7F1] text-[#09A46E]'
-              }`}
-            >
-              {icon}
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-1">
+      <div className="flex items-center justify-between mb-3">
+        <span
+          className={`text-xs font-bold tracking-wider uppercase ${
+            isHighlight ? 'text-white/85' : 'text-[#6B7280]'
+          }`}
+        >
+          {label}
+        </span>
+        {icon && (
           <div
-            className={`text-2xl font-extrabold tracking-tight font-mono tabular-nums ${
-              isHighlight ? 'text-white' : 'text-[#111827]'
+            className={`p-2 rounded-xl text-base shrink-0 ${
+              isHighlight ? 'bg-white/20 text-white' : 'bg-[#E8F7F1] text-[#09A46E]'
             }`}
           >
-            {value}
+            {icon}
           </div>
-          {subValue && (
-            <div
-              className={`text-xs leading-snug ${
-                isHighlight ? 'text-white/80' : 'text-[#6B7280]'
-              }`}
-            >
-              {subValue}
-            </div>
-          )}
+        )}
+      </div>
+
+      <div className="space-y-1">
+        <div
+          className={`text-2xl font-extrabold tracking-tight font-mono tabular-nums ${
+            isHighlight ? 'text-white' : 'text-[#111827]'
+          }`}
+        >
+          {value}
         </div>
+        {subValue && (
+          <div
+            className={`text-xs leading-snug ${
+              isHighlight ? 'text-white/80' : 'text-[#6B7280]'
+            }`}
+          >
+            {subValue}
+          </div>
+        )}
       </div>
 
       {trend && (
-        <div
-          className={`mt-3 pt-3 border-t flex items-center gap-1.5 text-xs ${
-            isHighlight ? 'border-white/20' : 'border-[#F2F6F4]'
-          }`}
-        >
+        <div className={`mt-3 pt-3 border-t flex items-center gap-1.5 text-xs ${isHighlight ? 'border-white/20' : 'border-[#F2F6F4]'}`}>
           <span
             className={`font-semibold ${
               trend.isPositive
                 ? isHighlight
                   ? 'text-white'
-                  : 'text-[#09A46E]'
+                  : 'text-emerald-600'
                 : 'text-amber-500'
             }`}
           >
@@ -97,5 +89,3 @@ export const StatCard: React.FC<StatCardProps> = ({
     </div>
   )
 }
-
-export default StatCard

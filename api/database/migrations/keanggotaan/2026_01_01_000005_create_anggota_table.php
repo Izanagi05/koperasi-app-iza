@@ -12,6 +12,7 @@ return new class extends Migration
             $table->id('id_anggota');
             $table->foreignId('id_pengguna')->nullable()->unique()->constrained('users')->cascadeOnUpdate()->nullOnDelete();
             $table->string('nomor_anggota')->unique();
+           $table->string('nomor_register')->nullable()->unique();
             $table->string('nama_lengkap');
             $table->string('nik', 32)->unique();
             $table->string('foto_ktp')->nullable();
@@ -26,6 +27,7 @@ return new class extends Migration
             $table->string('jabatan')->nullable();
             $table->text('alamat_pekerjaan')->nullable();
             $table->enum('status_keanggotaan', [
+                // 'pending',
                 'menunggu_verifikasi',
                 'menunggu_revisi',
                 'menunggu_sp',

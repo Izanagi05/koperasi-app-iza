@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import PageHeader from "@/components/common/PageHeader";
 import { FormError } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";

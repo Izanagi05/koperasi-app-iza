@@ -7,6 +7,9 @@ export interface Anggota {
   id: string;
   id_anggota?: number | string;
   nomor_anggota?: string;
+  nomor_register?: string;
+  total_simpanan_pokok?: number;
+  level_akses?: number;
   memberNumber?: string;
   userId?: string;
   id_pengguna?: number | string | null;

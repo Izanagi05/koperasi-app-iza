@@ -3,7 +3,7 @@
 
 export const COOPERATIVE_RULES = {
   // Simpanan Pokok: Rp1.000.000 dibayarkan 1x saat aktivasi keanggotaan offline
-  BASIC_SAVINGS: 1_000_000,
+  BASIC_SAVINGS: 1_00_000,
 
   // Simpanan Wajib: Rp5.000 per bulan
   MONTHLY_SAVINGS: 5_000,

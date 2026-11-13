@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -168,34 +169,40 @@ class AuthController extends Controller
      *
      * Memerlukan middleware auth:api.
      */
-    public function me(Request $request): JsonResponse
-    {
-        try {
-            $user = auth('api')->user();
+   public function me(Request $request): JsonResponse
+{
+    try {
+        $user = auth('api')->user();
 
-            if (!$user instanceof User) {
-                return $this->failure(
-                    'Anda belum login atau sesi tidak valid.',
-                    null,
-                    401
-                );
-            }
-
-            $anggota = $user->anggota;
-
-            return $this->success(
-                'Profil pengguna berhasil diambil.',
-                [
-                    'user' => $this->userPayload($user, $anggota),
-                ]
-            );
-        } catch (Throwable $e) {
-            return $this->exceptionResponse(
-                'Gagal mengambil profil pengguna.',
-                $e
+        if (!$user instanceof User) {
+            return $this->failure(
+                'Anda belum login atau sesi tidak valid.',
+                null,
+                401
             );
         }
+
+        $anggota = $user->anggota;
+
+        if ($anggota) {
+            $anggota->load([
+                'setoranAwalSp.simpanan.jenisSimpanan',
+            ]);
+        }
+
+        return $this->success(
+            'Profil pengguna berhasil diambil.',
+            [
+                'user' => $this->userPayload($user, $anggota),
+            ]
+        );
+    } catch (Throwable $e) {
+        return $this->exceptionResponse(
+            'Gagal mengambil profil pengguna.',
+            $e
+        );
     }
+}
 
     /**
      * LOGOUT
@@ -546,28 +553,43 @@ class AuthController extends Controller
     /**
      * DATA USER UNTUK FRONTEND
      */
-    private function userPayload(
-        User $user,
-        ?Anggota $anggota
-    ): array {
-        return [
-            'id' => $user->getKey(),
-            'name' => $user->name,
-            'email' => $user->email,
-            'role' => $this->resolveRoleName($user),
+   private function userPayload(
+    User $user,
+    ?Anggota $anggota
+): array {
+    return [
+        'id' => $user->getKey(),
+        'name' => $user->name,
+        'email' => $user->email,
+        'role' => $this->resolveRoleName($user),
 
-            'anggota' => $anggota ? [
-                'id_anggota' => $anggota->id_anggota,
-                'nomor_anggota' => $anggota->nomor_anggota,
-                'nama_lengkap' => $anggota->nama_lengkap,
-                'status_keanggotaan' =>
-                $anggota->status_keanggotaan,
-                'nomor_telepon' => $anggota->nomor_telepon,
-                'email' => $anggota->email,
-                'alamat' => $anggota->alamat,
+        'anggota' => $anggota ? [
+            'id_anggota' => $anggota->id_anggota,
+            'nomor_anggota' => $anggota->nomor_anggota,
+            'nomor_register' => $anggota->nomor_register,
+            'nama_lengkap' => $anggota->nama_lengkap,
+            'status_keanggotaan' => $anggota->status_keanggotaan,
+            'nomor_telepon' => $anggota->nomor_telepon,
+            'email' => $anggota->email,
+            'alamat' => $anggota->alamat,
+            'total_simpanan_pokok' => $anggota->total_simpanan_pokok,
+            'level_akses' => $anggota->level_akses,
+
+            'setoran_awal_sp' => $anggota->setoranAwalSp ? [
+                'id_transaksi_simpanan' => $anggota->setoranAwalSp->id_transaksi_simpanan,
+                'id_simpanan' => $anggota->setoranAwalSp->id_simpanan,
+                'nominal' => $anggota->setoranAwalSp->nominal,
+                'tanggal_pembayaran' => $anggota->setoranAwalSp->tanggal_pembayaran,
+                'metode_pembayaran' => $anggota->setoranAwalSp->metode_pembayaran,
+                'bukti_pembayaran' => $anggota->setoranAwalSp->bukti_pembayaran,
+                'jenis_transaksi' => $anggota->setoranAwalSp->jenis_transaksi,
+                'status' => $anggota->setoranAwalSp->status,
+                'catatan' => $anggota->setoranAwalSp->catatan,
             ] : null,
-        ];
-    }
+        ] : null,
+    ];
+}
+
 
     /**
      * MENENTUKAN ROLE USER
@@ -790,4 +812,156 @@ class AuthController extends Controller
     //         500
     //     );
     // }
+
+
+public function registerAnggota(Request $request): JsonResponse
+{
+    $ktpPath = null;
+
+    try {
+        $validated = $request->validate([
+            'nama_lengkap' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                'unique:users,email',
+            ],
+            'password' => [
+                'required',
+                'string',
+                'min:8',
+                'confirmed',
+            ],
+            'nik' => [
+                'required',
+                'string',
+                'max:16',
+                'unique:anggota,nik',
+            ],
+            'nomor_telepon' => [
+                'required',
+                'string',
+                'max:30',
+            ],
+            'alamat' => [
+                'required',
+                'string',
+                'max:1000',
+            ],
+            'foto_ktp' => [
+                'required',
+                'image',
+                'mimes:jpg,jpeg,png',
+                'max:5120',
+            ],
+        ]);
+
+        $ktpPath = $request->file('foto_ktp')->store('ktp', 'local');
+
+        if (!$ktpPath) {
+            throw new \RuntimeException('Gagal menyimpan foto KTP.');
+        }
+
+        $data = DB::transaction(function () use ($validated, $ktpPath) {
+            $user = new User();
+            $user->id_peran = 2;
+            $user->name = $validated['nama_lengkap'];
+            $user->email = $validated['email'];
+            $user->password = Hash::make($validated['password']);
+            $user->save();
+
+            $nomorRegistrasi = 'REG-' .
+                now()->format('Ym') . '-' .
+                str_pad(
+                    (string) $user->getKey(),
+                    6,
+                    '0',
+                    STR_PAD_LEFT
+                );
+
+            $anggota = new Anggota();
+            $anggota->id_pengguna = $user->getKey();
+            $anggota->nomor_register = $nomorRegistrasi;
+            $anggota->nomor_anggota = $nomorRegistrasi;
+            $anggota->nama_lengkap = $validated['nama_lengkap'];
+            $anggota->nik = $validated['nik'];
+            $anggota->email = $validated['email'];
+            $anggota->nomor_telepon = $validated['nomor_telepon'];
+            $anggota->alamat = $validated['alamat'];
+            $anggota->foto_ktp = $ktpPath;
+            $anggota->status_keanggotaan = 'menunggu_verifikasi';
+            $anggota->save();
+
+            $jenisSimpanan = DB::table('jenis_simpanan')
+                ->where('kode', 'POKOK')
+                ->where('status_aktif', true)
+                ->first();
+
+            if (!$jenisSimpanan) {
+                throw new \RuntimeException(
+                    'Jenis Simpanan Pokok tidak ditemukan atau tidak aktif.'
+                );
+            }
+
+            $nomorRekening = 'SP-' . $nomorRegistrasi;
+
+            DB::table('simpanan')->insert([
+                'id_anggota' => $anggota->id_anggota,
+                'id_jenis_simpanan' => $jenisSimpanan->id_jenis_simpanan,
+                'nomor_rekening_simpanan' => $nomorRekening,
+                'target_simpanan' => 1000000,
+                'tanggal_dibuka' => now()->toDateString(),
+                'status' => 'aktif',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return [
+                'id_pengguna' => $user->getKey(),
+                'id_anggota' => $anggota->id_anggota,
+                'nomor_registrasi' => $nomorRegistrasi,
+                'nomor_register' => $nomorRegistrasi,
+                'nomor_anggota' => $nomorRegistrasi,
+                'nomor_rekening_simpanan' => $nomorRekening,
+                'nama_lengkap' => $anggota->nama_lengkap,
+                'email' => $anggota->email,
+                'foto_ktp' => $ktpPath,
+                'status_keanggotaan' => $anggota->status_keanggotaan,
+                'level_akses' => 0,
+                'total_simpanan_pokok' => 0,
+            ];
+        });
+
+        return $this->success(
+            'Pendaftaran anggota berhasil. Silakan lanjutkan pembayaran Simpanan Pokok.',
+            [
+                'anggota' => $data,
+            ],
+            201
+        );
+
+    } catch (ValidationException $e) {
+        return $this->failure(
+            'Validasi pendaftaran gagal.',
+            $e->errors(),
+            422
+        );
+
+    } catch (Throwable $e) {
+        if ($ktpPath) {
+            Storage::disk('local')->delete($ktpPath);
+        }
+
+        return $this->exceptionResponse(
+            'Gagal melakukan pendaftaran anggota.',
+            $e
+        );
+    }
+}
+
 }

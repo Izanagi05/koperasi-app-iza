@@ -15,11 +15,13 @@ return new class extends Migration
             $table->decimal('nominal', 18, 2);
             $table->date('tanggal_pembayaran');
             $table->string('metode_pembayaran');
+              $table->string('bukti_pembayaran')
+                ->nullable();
             $table->string('periode', 7)->nullable();
             $table->enum('jenis_transaksi', ['setor', 'tarik'])->default('setor');
             $table->enum('status', ['menunggu', 'diterima', 'ditolak'])->default('menunggu');
             $table->foreignId('id_transaksi_keuangan')->nullable()->constrained('transaksi_keuangan', 'id_transaksi_keuangan')->cascadeOnUpdate()->nullOnDelete();
-            $table->foreignId('dicatat_oleh')->constrained('users')->cascadeOnUpdate();
+            $table->foreignId('dicatat_oleh')->nullable()->constrained('users')->cascadeOnUpdate();
             $table->text('catatan')->nullable();
             $table->timestamps();
         });

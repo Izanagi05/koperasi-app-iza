@@ -15,16 +15,24 @@ class TransaksiSimpananController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
-            $items = TransaksiSimpanan::query()->orderBy('id_transaksi_simpanan', 'desc')->with('simpanan.jenisSimpanan', 'anggota')->paginate($perPage);
-            return $this->success('Data transaksi simpanan berhasil diambil.', $items);
-        } catch (ValidationException $e) {
-            return $this->failure('Validasi gagal.', $e->errors(), 422);
-        } catch (Throwable $e) {
-            return $this->exceptionResponse('Gagal mengambil data transaksi simpanan.', $e);
-        }
-    }
+    $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
 
+    $items = TransaksiSimpanan::query()
+        ->whereHas('anggota', function ($query) {
+            $query->where('status_keanggotaan', '!=', 'pending');
+        })
+        ->orderBy('id_transaksi_simpanan', 'desc')
+        ->with('simpanan.jenisSimpanan', 'anggota')
+        ->paginate($perPage);
+
+    return $this->success('Data transaksi simpanan berhasil diambil.', $items);
+} catch (ValidationException $e) {
+    return $this->failure('Validasi gagal.', $e->errors(), 422);
+} catch (Throwable $e) {
+    return $this->exceptionResponse('Gagal mengambil data transaksi simpanan.', $e);
+}
+    }
+    
     public function store(Request $request): JsonResponse
     {
         try {
@@ -34,8 +42,8 @@ class TransaksiSimpananController extends Controller
                 $idJenisSimpanan = $request->input('id_jenis_simpanan');
 
                 if (!$idJenisSimpanan && $request->filled('tipe')) {
-                    $tipeKode = strtoupper((string) $request->input('tipe'));
-                    $jenis = \App\Models\Simpanan\JenisSimpanan::where('kode', $tipeKode)->first();
+                    // $tipeKode = strtoupper((string) $request->input('tipe'));
+                    $jenis = \App\Models\Simpanan\JenisSimpanan::where('id_jenis_simpanan', $idJenisSimpanan)->first();
                     if ($jenis) {
                         $idJenisSimpanan = $jenis->id_jenis_simpanan;
                     }
@@ -66,7 +74,7 @@ class TransaksiSimpananController extends Controller
                 'periode' => ['nullable', 'string', 'max:7'],
                 'status' => ['sometimes', 'string', Rule::in(['menunggu', 'diterima', 'ditolak'])],
                 'id_transaksi_keuangan' => ['nullable', 'integer', 'exists:transaksi_keuangan,id_transaksi_keuangan'],
-                'dicatat_oleh' => ['required', 'integer', 'exists:users,id'],
+                'dicatat_oleh' => ['nullable', 'integer', 'exists:users,id'],
                 'catatan' => ['nullable', 'string'],
             ]);
             $item = TransaksiSimpanan::query()->create($validated);
@@ -85,7 +93,68 @@ class TransaksiSimpananController extends Controller
             return $this->exceptionResponse('Gagal menambahkan data transaksi simpanan.', $e);
         }
     }
+public function storeAnggotaPending(Request $request): JsonResponse
+    {
+        try {
+            // Jika id_simpanan belum ada tetapi id_jenis_simpanan atau tipe dikirim, cari atau buat akun simpanan yang sesuai
+            if (!$request->filled('id_simpanan') || (int) $request->input('id_simpanan') <= 0) {
+                $idAnggota = $request->input('id_anggota');
+                $idJenisSimpanan = $request->input('id_jenis_simpanan');
 
+                if (!$idJenisSimpanan && $request->filled('tipe')) {
+                    // $tipeKode = strtoupper((string) $request->input('tipe'));
+                    $jenis = \App\Models\Simpanan\JenisSimpanan::where('id_jenis_simpanan', $idJenisSimpanan)->first();
+                    if ($jenis) {
+                        $idJenisSimpanan = $jenis->id_jenis_simpanan;
+                    }
+                }
+
+                if ($idAnggota && $idJenisSimpanan) {
+                    $simpananAkun = \App\Models\Simpanan\Simpanan::firstOrCreate(
+                        [
+                            'id_anggota' => $idAnggota,
+                            'id_jenis_simpanan' => $idJenisSimpanan,
+                        ],
+                        [
+                            'nomor_rekening_simpanan' => sprintf('SMP-%04d-%02d', $idAnggota, $idJenisSimpanan),
+                            'tanggal_dibuka' => now()->toDateString(),
+                            'status' => 'aktif',
+                        ]
+                    );
+                    $request->merge(['id_simpanan' => $simpananAkun->id_simpanan]);
+                }
+            }
+            $rulesAmountPending= 100000;
+            $validated = $request->validate([
+                'id_simpanan' => ['required', 'integer', 'exists:simpanan,id_simpanan'],
+                'id_anggota' => ['required', 'integer', 'exists:anggota,id_anggota'],
+                'nominal' => ['required', 'numeric'],
+                'tanggal_pembayaran' => ['required', 'date'],
+                'metode_pembayaran' => ['required', 'string'],
+                'periode' => ['nullable', 'string', 'max:7'],
+                'status' => ['sometimes', 'string', Rule::in(['menunggu', 'diterima', 'ditolak'])],
+                'id_transaksi_keuangan' => ['nullable', 'integer', 'exists:transaksi_keuangan,id_transaksi_keuangan'],
+                'dicatat_oleh' => ['nullable', 'integer', 'exists:users,id'],
+                'catatan' => ['nullable', 'string'],
+                ]);
+                $validated['nominal']=$rulesAmountPending;
+            // echo $validated['nominal'];
+            $item = TransaksiSimpanan::query()->create($validated);
+
+            // Jika status langsung diterima, otomatis catat ke transaksi_keuangan
+            if (in_array(strtolower($item->status ?? ''), ['diterima', 'confirmed', 'terverifikasi'])) {
+                try {
+                    \App\Services\KeuanganService::recordSimpanan($item, $item->dicatat_oleh);
+                } catch (\Throwable $e) {}
+            }
+
+            return $this->success('Data transaksi simpanan berhasil ditambahkan.', $item->fresh()->load(['simpanan.jenisSimpanan', 'anggota']), 201);
+        } catch (ValidationException $e) {
+            return $this->failure('Validasi gagal.', $e->errors(), 422);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal menambahkan data transaksi simpanan.', $e);
+        }
+    }
     public function show(int $id_transaksi_simpanan): JsonResponse
     {
         try {
@@ -146,8 +215,7 @@ class TransaksiSimpananController extends Controller
             if (!$item) {
                 return $this->failure('Data transaksi simpanan tidak ditemukan.', null, 404);
             }
-            $item->delete();
-            return $this->success('Data transaksi simpanan berhasil dihapus.', ['id_transaksi_simpanan' => $id_transaksi_simpanan]);
+            return $this->failure('Transaksi simpanan merupakan riwayat saldo anggota. Hard delete dinonaktifkan; gunakan proses pembatalan yang menyimpan alasan dan audit.', ['id_transaksi_simpanan' => $id_transaksi_simpanan], 422);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {

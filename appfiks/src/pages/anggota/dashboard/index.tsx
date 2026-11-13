@@ -10,26 +10,23 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { DashboardTiket } from "@/components/anggota/DashboardTiket";
+import { MemberLevelCard } from "@/components/anggota/MemberLevelCard";
 import {
   IconSimpanan,
   IconPinjaman,
   IconCalendar,
-  IconCheck,
-  IconClock,
-  IconAlertCircle,
   IconArrowRight,
   IconPlus,
 } from "@/components/ui/Icons";
 import {
   COOPERATIVE_RULES,
-  COOPERATIVE_INFO,
 } from "@/config/constants/rules";
 import NoAnggotaProfile from "@/components/common/NoMemberProfile";
 import { useNotice } from "@/hooks/useNotice";
 
 export default function Dashboard() {
   const navigate = useNavigate();
-
   const dispatch = useAppDispatch();
 
   // Data pengguna dan profil anggota dari Redux Auth Slice
@@ -61,13 +58,23 @@ export default function Dashboard() {
   // Profil anggota langsung dari Auth Slice
   const anggotaProfile = currentUser.anggota;
 
-  const anggotaStatus =
-    anggotaProfile?.status_keanggotaan?.toUpperCase();
+  const rawStatus = (anggotaProfile?.status_keanggotaan || "").toLowerCase();
 
-  const isCalon =
+  const totalSp = anggotaProfile?.total_simpanan_pokok ?? (
+    anggotaProfile?.id_anggota ? getAnggotaSimpananSummary(anggotaProfile.id_anggota).pokok : 0
+  );
+
+  const levelAkses = anggotaProfile?.level_akses ?? (
+    totalSp >= 1_000_000 ? 3 : totalSp >= 500_000 ? 2 : totalSp >= 100_000 ? 1 : 0
+  );
+
+  const isPendingRegistration =
     currentUser.role === "calon_anggota" ||
-    anggotaStatus === "PENDING_VERIFICATION" ||
-    anggotaStatus === "PAYMENT_PENDING";
+    rawStatus === "pending" ||
+    rawStatus === "menunggu_verifikasi" ||
+    rawStatus === "menunggu_sp" ||
+    rawStatus === "payment_pending" ||
+    levelAkses === 0;
 
   const navigateToTab = (
     tab: "savings" | "loans" | "transactions",
@@ -81,229 +88,24 @@ export default function Dashboard() {
     navigate(routes[tab]);
   };
 
-  // --- CALON ANGGOTA VIEW ---
-  if (isCalon) {
-    const isStep2 =
-      anggotaStatus === "PENDING_VERIFICATION";
-
-    const isStep3 =
-      anggotaStatus === "PAYMENT_PENDING";
+  // --- CALON ANGGOTA / LEVEL 0 VIEW (DASHBOARD TIKET REGISTRASI) ---
+  if (isPendingRegistration) {
+    const nomorReg =
+      anggotaProfile?.nomor_register ||
+      anggotaProfile?.nomor_anggota ||
+      `REG-${new Date().getFullYear()}${(new Date().getMonth() + 1).toString().padStart(2, '0')}-001`;
 
     return (
       <div className="space-y-6 max-w-5xl mx-auto">
         {notice}
-
-        {/* Welcome Banner */}
-        <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#DCE3DE] shadow-xs">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <Badge variant="warning">
-                  Tahap Verifikasi Pendaftaran
-                </Badge>
-
-                <span className="text-xs text-[#7A857F] font-mono">
-                  ID: {anggotaProfile?.nomor_anggota || "CALON-NEW"}
-                </span>
-              </div>
-
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#17211C] tracking-tight">
-                Selamat Datang, {currentUser.name}!
-              </h1>
-
-              <p className="text-xs sm:text-sm text-[#526158] mt-1.5 leading-relaxed max-w-2xl">
-                Data pendaftaran online Anda telah tersimpan di sistem
-                koperasi. Ikuti alur 4 tahap di bawah ini untuk
-                mengaktifkan keanggotaan penuh Anda.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* 4-Step Verification Timeline */}
-        <div className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs">
-          <h2 className="text-base font-bold text-[#17211C] mb-6 flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#09A46E]" />
-            Alur Aktivasi Keanggotaan Koperasi
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Step 1 */}
-            <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 shadow-2xs">
-              <div className="flex items-center gap-2 mb-2 text-emerald-800 font-bold text-xs uppercase tracking-wider">
-                <span className="w-5 h-5 rounded-full bg-[#09A46E] text-white flex items-center justify-center text-[10px]">
-                  <IconCheck size={12} />
-                </span>
-                Tahap 01
-              </div>
-
-              <div className="font-bold text-sm text-[#17211C]">
-                Daftar Online
-              </div>
-
-              <div className="text-xs text-emerald-800/90 mt-1 leading-relaxed">
-                Biodata dan akun telah berhasil dikirim ke sekretariat.
-              </div>
-            </div>
-
-            {/* Step 2 */}
-            <div
-              className={`p-4 rounded-xl border transition-all ${
-                isStep2
-                  ? "border-amber-300 bg-amber-50/70 shadow-xs ring-2 ring-amber-300/40"
-                  : "border-emerald-200 bg-emerald-50/60"
-              }`}
-            >
-              <div
-                className={`flex items-center gap-2 mb-2 font-bold text-xs uppercase tracking-wider ${
-                  isStep2 ? "text-amber-800" : "text-emerald-800"
-                }`}
-              >
-                <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-white ${
-                    isStep2 ? "bg-amber-600" : "bg-[#09A46E]"
-                  }`}
-                >
-                  {isStep2 ? (
-                    <IconClock size={12} />
-                  ) : (
-                    <IconCheck size={12} />
-                  )}
-                </span>
-
-                Tahap 02
-              </div>
-
-              <div className="font-bold text-sm text-[#17211C]">
-                Verifikasi Fisik
-              </div>
-
-              <div className="text-xs text-[#526158] mt-1 leading-relaxed">
-                {isStep2
-                  ? "Datang ke kantor koperasi membawa KTP dan KK asli untuk validasi sekretaris."
-                  : "Dokumen fisik e-KTP & KK telah diverifikasi sekretaris."}
-              </div>
-            </div>
-
-            {/* Step 3 */}
-            <div
-              className={`p-4 rounded-xl border transition-all ${
-                isStep3
-                  ? "border-amber-300 bg-amber-50/70 shadow-xs ring-2 ring-amber-300/40"
-                  : anggotaProfile?.simpananPokokPaid
-                    ? "border-emerald-200 bg-emerald-50/60"
-                    : "border-[#DCE3DE] bg-[#F8FAF7]"
-              }`}
-            >
-              <div
-                className={`flex items-center gap-2 mb-2 font-bold text-xs uppercase tracking-wider ${
-                  isStep3
-                    ? "text-amber-800"
-                    : anggotaProfile?.simpananPokokPaid
-                      ? "text-emerald-800"
-                      : "text-[#7A857F]"
-                }`}
-              >
-                <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
-                    anggotaProfile?.simpananPokokPaid
-                      ? "bg-[#09A46E] text-white"
-                      : isStep3
-                        ? "bg-amber-600 text-white"
-                        : "bg-[#DCE3DE] text-[#7A857F]"
-                  }`}
-                >
-                  {anggotaProfile?.simpananPokokPaid ? (
-                    <IconCheck size={12} />
-                  ) : (
-                    "03"
-                  )}
-                </span>
-
-                Tahap 03
-              </div>
-
-              <div className="font-bold text-sm text-[#17211C]">
-                Simpanan Pokok
-              </div>
-
-              <div className="text-xs text-[#526158] mt-1 leading-relaxed">
-                Setoran Rp1.000.000 (satu kali) dicatat oleh Bendahara.
-              </div>
-            </div>
-
-            {/* Step 4 */}
-            <div className="p-4 rounded-xl border border-[#DCE3DE] bg-[#F8FAF7]">
-              <div className="flex items-center gap-2 mb-2 font-bold text-xs uppercase tracking-wider text-[#7A857F]">
-                <span className="w-5 h-5 rounded-full bg-[#DCE3DE] text-[#7A857F] flex items-center justify-center text-[10px]">
-                  04
-                </span>
-                Tahap 04
-              </div>
-
-              <div className="font-bold text-sm text-[#17211C]">
-                Akun Aktif Penuh
-              </div>
-
-              <div className="text-xs text-[#526158] mt-1 leading-relaxed">
-                Dapatkan nomor anggota resmi dan akses penuh pinjaman koperasi.
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Petunjuk Kantor Sekretariat */}
-        <div className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-3">
-          <h3 className="font-bold text-sm text-[#17211C] flex items-center gap-2">
-            <IconAlertCircle className="text-[#09A46E]" size={18} />
-            Persyaratan yang Wajib Dibawa ke Kantor Koperasi
-          </h3>
-
-          <p className="text-xs text-[#526158]">
-            Silakan berkunjung pada jam operasional kerja (
-            {COOPERATIVE_INFO.OFFICE_HOURS}) di alamat{" "}
-            <strong>{COOPERATIVE_INFO.ADDRESS}</strong>.
-          </p>
-
-          <div className="p-4 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE]">
-            <ul className="text-xs text-[#526158] space-y-2">
-              <li className="flex items-center gap-2">
-                <span className="text-emerald-700 font-bold">
-                  <IconCheck size={14} />
-                </span>
-                e-KTP Asli dan Fotokopi (1 lembar)
-              </li>
-
-              <li className="flex items-center gap-2">
-                <span className="text-emerald-700 font-bold">
-                  <IconCheck size={14} />
-                </span>
-                Kartu Keluarga (KK) fotokopi
-              </li>
-
-              <li className="flex items-center gap-2">
-                <span className="text-emerald-700 font-bold">
-                  <IconCheck size={14} />
-                </span>
-                Dana Simpanan Pokok:{" "}
-                <strong className="text-[#17211C]">
-                  Rp1.000.000
-                </strong>{" "}
-                (tunai/transfer kasir)
-              </li>
-
-              <li className="flex items-center gap-2">
-                <span className="text-emerald-700 font-bold">
-                  <IconCheck size={14} />
-                </span>
-                Menunjukkan nomor registrasi pendaftaran:{" "}
-                <strong className="text-[#09A46E] font-mono">
-                  {anggotaProfile?.nomor_anggota || "CALON-NEW"}
-                </strong>
-              </li>
-            </ul>
-          </div>
-        </div>
+        <DashboardTiket
+          nomorRegistrasi={nomorReg}
+          namaLengkap={currentUser.name || anggotaProfile?.nama_lengkap || 'Calon Anggota'}
+          email={currentUser.email}
+          phone={currentUser.phone || anggotaProfile?.nomor_telepon || ''}
+          nik={anggotaProfile?.nik}
+          memberId={anggotaProfile?.id_anggota}
+        />
       </div>
     );
   }
@@ -395,16 +197,24 @@ export default function Dashboard() {
           </Button>
 
           <Button
-            variant="primary"
+            variant={levelAkses >= 2 ? "primary" : "secondary"}
             size="sm"
             onClick={() => navigateToTab("loans")}
             className="flex items-center justify-center gap-1.5 w-full sm:w-auto"
+            title={levelAkses < 2 ? "Fasilitas pinjaman memerlukan Simpanan Pokok minimal Rp 500.000 (Level 2)" : undefined}
           >
-            <span>Ajukan Pinjaman</span>
+            <span>{levelAkses >= 2 ? "Ajukan Pinjaman" : "Pinjaman (Perlu Level 2)"}</span>
             <IconArrowRight size={14} />
           </Button>
         </div>
       </div>
+
+      {/* Member Leveling & Simpanan Pokok Progress Card */}
+      <MemberLevelCard
+        totalSimpananPokok={totalSp}
+        levelAkses={levelAkses}
+        onDepositSpClick={() => navigateToTab("savings")}
+      />
 
       {/* KPI Financial Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">

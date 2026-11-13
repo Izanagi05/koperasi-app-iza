@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import PageHeader, { Card } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
@@ -15,7 +15,7 @@ import type { KeuanganTransaksi } from "@/types/cooperative-modules";
 import {
   saveCashBankAccount,
   fetchCashBankAccounts,
-  fetchKeuanganTransactions,
+  fetchCashTransaksi,
 } from "@/store/slices/keuanganSlice";
 
 const blank = (): FormulirAkunKasBank => ({
@@ -42,7 +42,7 @@ export default function AdminKeuanganKasBankPage() {
 
   useEffect(() => {
     dispatch(fetchCashBankAccounts());
-    dispatch(fetchKeuanganTransactions());
+    dispatch(fetchCashTransaksi());
   }, [dispatch]);
 
   useEffect(() => {

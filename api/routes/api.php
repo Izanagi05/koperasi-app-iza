@@ -41,9 +41,41 @@ use App\Http\Controllers\Shu\HasilAlokasiShuController;
 use App\Http\Controllers\Shu\HasilShuPenerimaController;
 use App\Http\Controllers\Shu\DetailHasilShuController;
 use App\Http\Controllers\Shu\PembayaranShuController;
+use App\Http\Controllers\Akuntansi\AccountingController;
+
+// AKUNTANSI DAN LAPORAN BERBASIS JURNAL
+Route::middleware('api-auth')->group(function () {
+    Route::get('/accounting/periods', [AccountingController::class, 'periods']);
+    Route::post('/accounting/periods', [AccountingController::class, 'storePeriod']);
+    Route::patch('/accounting/periods/{id}', [AccountingController::class, 'updatePeriod']);
+    Route::post('/accounting/periods/{id}/close', [AccountingController::class, 'closePeriod']);
+    Route::post('/accounting/periods/{id}/reopen', [AccountingController::class, 'reopenPeriod']);
+    Route::put('/accounting/periods/{id}/opening-balances', [AccountingController::class, 'saveOpeningBalances']);
+
+    Route::get('/accounting/accounts', [AccountingController::class, 'accounts']);
+    Route::post('/accounting/accounts', [AccountingController::class, 'storeAccount']);
+    Route::put('/accounting/accounts/{id}', [AccountingController::class, 'updateAccount']);
+
+    Route::get('/accounting/journals', [AccountingController::class, 'journals']);
+    Route::post('/accounting/journals', [AccountingController::class, 'storeJournal']);
+    Route::get('/accounting/journals/{id}', [AccountingController::class, 'showJournal']);
+    Route::patch('/accounting/journals/{id}', [AccountingController::class, 'updateJournal']);
+    Route::post('/accounting/journals/{id}/post', [AccountingController::class, 'postJournal']);
+    Route::post('/accounting/journals/{id}/cancel', [AccountingController::class, 'cancelJournal']);
+
+    Route::get('/reports/trial-balance', [AccountingController::class, 'trialBalance']);
+    Route::get('/reports/phu', [AccountingController::class, 'profitAndLoss']);
+    Route::get('/reports/neraca', [AccountingController::class, 'balanceSheet']);
+    Route::get('/accounting/accounts/{accountId}/ledger', [AccountingController::class, 'accountLedger']);
+});
 
 // SISTEM & AKSES
 Route::post('/auth/login', [AuthController::class, 'login']);
+  Route::post('auth/register-anggota', [AuthController::class, 'registerAnggota']);
+
+// Pendaftaran calon anggota dan konten website memang dapat diakses publik.
+Route::post('anggota/store', [AnggotaController::class, 'store']);
+Route::get('/cms/content', [CmsPublicController::class, 'getContent'])->name('cms.public.content');
 
 // Protected endpoints: JWT Bearer
 Route::middleware('api-auth')->group(function () {
@@ -59,6 +91,8 @@ Route::middleware('api-auth')->group(function () {
     );
     Route::post('/auth/refresh', [AuthController::class, 'refresh']);
 });
+// Seluruh endpoint operasional dan administrasi wajib memakai autentikasi.
+Route::middleware('api-auth')->group(function () {
 Route::get('peran', [PeranController::class, 'index']);
 Route::post('peran', [PeranController::class, 'store']);
 Route::get('peran/{id_peran}', [PeranController::class, 'show']);
@@ -98,9 +132,11 @@ Route::delete('pengaturan-sistem/{id_pengaturan}', [PengaturanSistemController::
 
 Route::get('anggota', [AnggotaController::class, 'index']);
 Route::post('anggota', [AnggotaController::class, 'store']);
+Route::post('anggota/tambah-manual', [AnggotaController::class, 'tambahAnggotaManual']);
 Route::get('anggota/{id_anggota}', [AnggotaController::class, 'show']);
-Route::post('anggota/store', [AnggotaController::class, 'store']);
 Route::post('anggota/tambahAnggotaLama', [AnggotaController::class, 'tambahAnggotaLama']);
+Route::post('anggota/{id_anggota}/activation', [AnggotaController::class, 'terimaDanAktifkan']);
+Route::post('anggota/{id_anggota}/terima-dan-aktifkan', [AnggotaController::class, 'terimaDanAktifkan']);
 Route::put('anggota/update', [AnggotaController::class, 'update']);
 Route::patch('anggota/verifikasiAnggota', [AnggotaController::class, 'verifikasiOlehSekretarisBendahara']);
 Route::patch('anggota/update', [AnggotaController::class, 'update']);
@@ -150,6 +186,7 @@ Route::delete('simpanan/{id_simpanan}', [SimpananController::class, 'destroy']);
 
 Route::get('transaksi-simpanan', [TransaksiSimpananController::class, 'index']);
 Route::post('transaksi-simpanan', [TransaksiSimpananController::class, 'store']);
+Route::post('transaksi-simpanan-pending', [TransaksiSimpananController::class, 'storeAnggotaPending']);
 Route::get('transaksi-simpanan/{id_transaksi_simpanan}', [TransaksiSimpananController::class, 'show']);
 Route::put('transaksi-simpanan/{id_transaksi_simpanan}', [TransaksiSimpananController::class, 'update']);
 Route::patch('transaksi-simpanan/{id_transaksi_simpanan}', [TransaksiSimpananController::class, 'update']);
@@ -334,11 +371,7 @@ Route::put('pembayaran-shu/{id_pembayaran_shu}', [PembayaranShuController::class
 Route::patch('pembayaran-shu/{id_pembayaran_shu}', [PembayaranShuController::class, 'update']);
 Route::delete('pembayaran-shu/{id_pembayaran_shu}', [PembayaranShuController::class, 'destroy']);
 
-Route::prefix('cms')->group(function () {
-    Route::get('/content', [CmsPublicController::class, 'getContent'])->name('cms.public.content');
-    });
-    
-    Route::prefix('cms/admin')->group(function () { 
+Route::prefix('cms/admin')->group(function () {
         Route::get('/content', [CmsAdminController::class, 'getAdminContent']);
     Route::post('/bulk-update', [CmsAdminController::class, 'bulkUpdate'])->name('cms.admin.bulk-update');
     Route::post('/upload-image', [CmsAdminController::class, 'uploadImage'])->name('cms.admin.upload-image');
@@ -369,3 +402,4 @@ Route::prefix('cms')->group(function () {
     Route::put('/officers/{id}', [CmsAdminController::class, 'updateOfficer'])->name('cms.admin.officers.update');
     Route::delete('/officers/{id}', [CmsAdminController::class, 'deleteOfficer'])->name('cms.admin.officers.delete');
 });
+}); // end api-auth protected routes

@@ -20,8 +20,9 @@ class DatabaseSeeder extends Seeder
         // ]);
         //  php artisan db:seed --class=KoperasiDemoSeeder
          $this->call([
-        KoperasiDemoSeeder::class,
-        CmsContentSeeder::class,
-    ]); 
+            KoperasiDemoSeeder::class,
+            ChartOfAccountsSeeder::class,
+            CmsContentSeeder::class,
+        ]);
     }
 }

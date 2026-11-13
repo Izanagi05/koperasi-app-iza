@@ -425,13 +425,19 @@ class PinjamanController extends Controller
                     $item->waktu_penyetujuan_satu = $waktuSekarang;
                 } elseif ($persetujuanKedua) {
 
+                    if (!$item->id_penyetuju_satu) {
+                        throw ValidationException::withMessages([
+                            'persetujuan' => 'Persetujuan Bendahara tahap pertama harus dilakukan sebelum persetujuan Ketua.',
+                        ]);
+                    }
+
                     if ($item->id_penyetuju_dua) {
                         throw ValidationException::withMessages([
                             'persetujuan' => 'Persetujuan Ketua sudah dilakukan.',
                         ]);
                     }
 
-                    // Tidak perlu menunggu persetujuan Bendahara.
+                    // Ketua hanya dapat menyetujui setelah tahap Bendahara selesai.
                     if (
                         $item->id_penyetuju_satu &&
                         (int) $item->id_penyetuju_satu === (int) $idUser
@@ -487,8 +493,7 @@ class PinjamanController extends Controller
                 }
 
                 /*
-     * Status hanya berubah jika kedua persetujuan sudah terpenuhi.
-     * Urutan persetujuan tidak menjadi syarat.
+     * Status berubah setelah kedua persetujuan terpenuhi secara berurutan.
      */
                 if (
                     $item->id_penyetuju_satu &&

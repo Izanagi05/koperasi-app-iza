@@ -43,6 +43,33 @@ export interface ChangePasswordDto {
   password: string;
   password_confirmation: string;
 }
+export interface RegisterAnggotaDto {
+  nama_lengkap: string
+  email: string
+  password: string
+  password_confirmation: string
+  nik: string
+  nomor_telepon: string
+  alamat: string
+  foto_ktp: File
+}
+
+export interface RegisterAnggotaResult {
+  id_pengguna: number
+  id_anggota: number
+  nomor_registrasi: string
+  nomor_rekening_simpanan: string
+  nama_lengkap: string
+  email: string
+  foto_ktp: string
+  status_keanggotaan: string
+}
+
+export interface RegisterAnggotaResponse {
+  success: true
+  message: string
+  anggota: RegisterAnggotaResult
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -80,6 +107,22 @@ function isAuthPengguna(value: unknown): value is AuthPengguna {
     anggotaProfileIsValid
   );
 }
+function isRegisterAnggotaResult(
+  value: unknown,
+): value is RegisterAnggotaResult {
+  if (!isRecord(value)) return false
+
+  return (
+    typeof value.id_pengguna === "number" &&
+    typeof value.id_anggota === "number" &&
+    typeof value.nomor_registrasi === "string" &&
+    typeof value.nomor_rekening_simpanan === "string" &&
+    typeof value.nama_lengkap === "string" &&
+    typeof value.email === "string" &&
+    typeof value.foto_ktp === "string" &&
+    typeof value.status_keanggotaan === "string"
+  )
+}
 
 export interface LoginResponse {
   success: boolean;
@@ -90,6 +133,49 @@ export interface LoginResponse {
 }
 
 export const authService = {
+  async registerAnggota(
+  data: RegisterAnggotaDto,
+): Promise<RegisterAnggotaResponse> {
+  const formData = new FormData()
+
+  formData.append("nama_lengkap", data.nama_lengkap)
+  formData.append("email", data.email)
+  formData.append("password", data.password)
+  formData.append("password_confirmation", data.password_confirmation)
+  formData.append("nik", data.nik)
+  formData.append("nomor_telepon", data.nomor_telepon)
+  formData.append("alamat", data.alamat)
+  formData.append("foto_ktp", data.foto_ktp)
+
+  const response = await apiRequest<ApiResponse<unknown>>(
+    "/auth/register-anggota",
+    {
+      method: "POST",
+      body: formData,
+    },
+  )
+
+  const dataResponse = isRecord(response.data)
+    ? response.data
+    : null
+
+  const anggota = dataResponse?.anggota
+
+  if (
+    response.status !== true ||
+    !isRegisterAnggotaResult(anggota)
+  ) {
+    throw new Error(
+      response.message || "Respons registrasi anggota tidak valid.",
+    )
+  }
+
+  return {
+    success: true,
+    message: response.message,
+    anggota,
+  }
+},
   async login(
     login: string,
     password: string,

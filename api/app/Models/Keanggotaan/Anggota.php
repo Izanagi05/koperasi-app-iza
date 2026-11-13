@@ -21,6 +21,7 @@ class Anggota extends Model
     protected $fillable = [
         'id_pengguna',
         'nomor_anggota',
+        'nomor_register',
         'nama_lengkap',
         'nik',
         'foto_ktp',
@@ -38,10 +39,51 @@ class Anggota extends Model
         'diaktifkan_pada'
     ];
 
+    protected $appends = [
+        'total_simpanan_pokok',
+        'level_akses'
+    ];
+
     protected $casts = [
         'tanggal_lahir' => 'date',
         'diaktifkan_pada' => 'datetime',
     ];
+
+    /**
+     * Total Simpanan Pokok yang sah (terverifikasi / diterima).
+     * Murni hanya dari transaksi simpanan POKOK.
+     */
+    public function getTotalSimpananPokokAttribute(): float
+    {
+        return (float) $this->transaksiSimpanan()
+            ->whereHas('simpanan.jenisSimpanan', function ($query) {
+                $query->where('kode', 'POKOK');
+            })
+            ->whereIn('status', ['diterima', 'confirmed', 'terverifikasi'])
+            ->sum('nominal');
+    }
+
+    /**
+     * Level akses dinamis berdasarkan akumulasi Simpanan Pokok:
+     * - Level 0: SP < 100.000 (Terkunci / Pending)
+     * - Level 1: SP >= 100.000 & < 500.000 (Aktif Dasar, Simpanan Wajib terbuka, Pinjaman terkunci)
+     * - Level 2: SP >= 500.000 & < 1.000.000 (Aktif Menengah, Pinjaman terbuka)
+     * - Level 3: SP >= 1.000.000 (Full Access, Hak Penuh Koperasi & SHU)
+     */
+    public function getLevelAksesAttribute(): int
+    {
+        $sp = $this->total_simpanan_pokok;
+        if ($sp >= 1000000) {
+            return 3;
+        }
+        if ($sp >= 500000) {
+            return 2;
+        }
+        if ($sp >= 100000) {
+            return 1;
+        }
+        return 0;
+    }
 
     // Relationships
 
@@ -74,4 +116,12 @@ class Anggota extends Model
     {
         return $this->hasMany(\App\Models\Shu\HasilShuPenerima::class, 'id_anggota', 'id_anggota');
     }
+   public function setoranAwalSp()
+{
+    return $this->hasOne(TransaksiSimpanan::class, 'id_anggota', 'id_anggota')
+        ->whereHas('simpanan.jenisSimpanan', function ($query) {
+            $query->where('kode', 'POKOK');
+        })
+        ->oldestOfMany('id_transaksi_simpanan');
+}
 }

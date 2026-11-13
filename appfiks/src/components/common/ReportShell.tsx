@@ -24,9 +24,9 @@ export default function ReportShell({
 }) {
   return (
     <div className="space-y-6">
-      <div className="flex min-w-0 flex-col items-start justify-between gap-4 rounded-[24px] border border-[#E4EDE8] bg-white p-5 shadow-xs print:hidden sm:flex-row sm:items-center sm:p-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#DCE3DE] shadow-xs print:hidden">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-[#17211C] sm:text-2xl">{title}</h1>
+          <h1 className="text-2xl font-bold text-[#17211C] tracking-tight">{title}</h1>
           <p className="text-xs sm:text-sm text-[#526158] mt-0.5">Dihitung otomatis dari jurnal yang sudah diposting.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -37,7 +37,7 @@ export default function ReportShell({
           <Button variant="outline" size="sm" onClick={() => window.print()} className="flex items-center gap-1.5"><IconPrinter size={16} />Cetak</Button>
         </div>
       </div>
-      <div className="min-w-0 rounded-[24px] border border-[#E4EDE8] bg-white p-5 shadow-xs sm:p-8 print:border-0 print:shadow-none">
+      <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#DCE3DE] shadow-xs print:border-0 print:shadow-none">
         <div className="text-center border-b-2 border-[#17211C]/80 pb-4 mb-5">
           <div className="text-sm font-black tracking-wide uppercase text-[#17211C]">{COOPERATIVE_INFO.NAME}</div>
           <div className="text-base font-bold text-[#17211C] mt-1">{title}</div>

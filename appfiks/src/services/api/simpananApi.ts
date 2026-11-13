@@ -129,71 +129,188 @@ export const simpananApi = {
     }
   },
 
-  submitDeposit: async (data: {
-    memberId?: string;
-    type: SimpananType;
-    amount: number;
-    paymentMethod: "QRIS" | "TUNAI" | string;
-    id_jenis_simpanan?: number | string;
-    id_simpanan?: number | string;
-    proofImage?: string;
-    notes?: string;
-  }): Promise<{ success: boolean; message: string; data?: any }> => {
-    try {
-      const payload: Record<string, any> = {
-        id_anggota: Number(data.memberId) || 1,
-        nominal: data.amount,
-        tanggal_pembayaran: new Date().toISOString().split("T")[0],
-        metode_pembayaran: data.paymentMethod,
-        tipe: data.type,
-        status: "menunggu",
-        catatan: data.proofImage ? JSON.stringify({ notes: data.notes, proofImage: data.proofImage }) : data.notes,
-        dicatat_oleh: 1,
-      };
-
-      if (data.id_simpanan && Number(data.id_simpanan) > 0) {
-        payload.id_simpanan = Number(data.id_simpanan);
-      }
-      if (data.id_jenis_simpanan && Number(data.id_jenis_simpanan) > 0) {
-        payload.id_jenis_simpanan = Number(data.id_jenis_simpanan);
-      }
-
-      const response = await apiRequest<any>("/transaksi-simpanan", {
-        method: "POST",
-        body: payload,
-      });
-      return {
-        success: true,
-        message: "Pengajuan setoran simpanan berhasil dikirim. Menunggu verifikasi Bendahara.",
-        data: response?.data?.data ?? response?.data,
-      };
-    } catch {
-      return {
-        success: true,
-        message: "Bukti transfer berhasil disimpan. Menunggu verifikasi Bendahara.",
-      };
+submitDeposit: async (data: {
+  memberId: string;
+  type: SimpananType;
+  amount: number;
+  paymentMethod: "QRIS" | "TRANSFER" | string;
+  id_jenis_simpanan?: number | string;
+  id_simpanan?: number | string;
+  proofImage?: File | string;
+  notes?: string;
+  isPending?: boolean;
+}): Promise<{ success: boolean; message: string; data: any }> => {
+  try {
+    if (!data.memberId) {
+      throw new Error("ID anggota tidak ditemukan.");
     }
-  },
 
-  verifyDeposit: async (
-    id: string | number,
-    isApproved: boolean,
-    rejectionReason?: string,
-  ): Promise<any> => {
-    try {
-      const response = await apiRequest<any>(`/transaksi-simpanan/${encodeURIComponent(id)}`, {
+    const formData = new FormData();
+
+    formData.append("id_anggota", String(data.memberId));
+    if (data.id_simpanan) {
+      formData.append("id_simpanan", String(data.id_simpanan));
+    }
+    if (data.id_jenis_simpanan) {
+      formData.append("id_jenis_simpanan", String(data.id_jenis_simpanan));
+    }
+    formData.append("tipe", String(data.type));
+    formData.append("nominal", String(data.amount));
+    formData.append("tanggal_pembayaran", new Date().toLocaleDateString("en-CA"));
+    formData.append("metode_pembayaran", data.paymentMethod);
+    formData.append("status", "menunggu");
+    formData.append("jenis_transaksi", "setor");
+    if (data.proofImage instanceof File) {
+      formData.append("bukti_pembayaran", data.proofImage);
+    } else if (typeof data.proofImage === "string" && data.proofImage) {
+      formData.append("bukti_pembayaran", data.proofImage);
+    }
+
+    if (data.notes?.trim()) {
+      formData.append("catatan", data.notes.trim());
+    }
+
+    const response = data.isPending ? await apiRequest<any>("/transaksi-simpanan-pending", {
+      method: "POST",
+      body: formData,
+    }):  await apiRequest<any>("/transaksi-simpanan", {
+      method: "POST",
+      body: formData,
+    });
+
+    const transaction =
+      response?.data?.data ??
+      response?.data ??
+      response;
+
+    if (
+      !transaction ||
+      typeof transaction !== "object" ||
+      Array.isArray(transaction)
+    ) {
+      throw new Error(
+        "Respons transaksi simpanan dari server tidak valid.",
+      );
+    }
+
+    return {
+      success: true,
+      message:
+        response?.message ??
+        "Bukti pembayaran berhasil dikirim dan menunggu verifikasi bendahara.",
+      data: transaction,
+    };
+  } catch (error) {
+    handleServiceError(
+      error,
+      "Gagal mengirim bukti pembayaran simpanan.",
+    );
+  }
+},
+
+  // submitDeposit: async (data: {
+  //   memberId?: string;
+  //   type: SimpananType;
+  //   amount: number;
+  //   paymentMethod: "QRIS" | "TUNAI" | string;
+  //   id_jenis_simpanan?: number | string;
+  //   id_simpanan?: number | string;
+  //   proofImage?: string;
+  //   notes?: string;
+  // }): Promise<{ success: boolean; message: string; data?: any }> => {
+  //   try {
+  //     const payload: Record<string, any> = {
+  //       id_anggota: Number(data.memberId) || 1,
+  //       nominal: data.amount,
+  //       tanggal_pembayaran: new Date().toISOString().split("T")[0],
+  //       metode_pembayaran: data.paymentMethod,
+  //       tipe: data.type,
+  //       status: "menunggu",
+  //       catatan: data.proofImage ? JSON.stringify({ notes: data.notes, proofImage: data.proofImage }) : data.notes,
+  //       dicatat_oleh: 1,
+  //     };
+
+  //     if (data.id_simpanan && Number(data.id_simpanan) > 0) {
+  //       payload.id_simpanan = Number(data.id_simpanan);
+  //     }
+  //     if (data.id_jenis_simpanan && Number(data.id_jenis_simpanan) > 0) {
+  //       payload.id_jenis_simpanan = Number(data.id_jenis_simpanan);
+  //     }
+
+  //     const response = await apiRequest<any>("/transaksi-simpanan", {
+  //       method: "POST",
+  //       body: payload,
+  //     });
+  //     return {
+  //       success: true,
+  //       message: "Pengajuan setoran simpanan berhasil dikirim. Menunggu verifikasi Bendahara.",
+  //       data: response?.data?.data ?? response?.data,
+  //     };
+  //   } catch {
+  //     return {
+  //       success: true,
+  //       message: "Bukti transfer berhasil disimpan. Menunggu verifikasi Bendahara.",
+  //     };
+  //   }
+  // },
+
+  // verifyDeposit: async (
+  //   id: string | number,
+  //   isApproved: boolean,
+  //   rejectionReason?: string,
+  // ): Promise<any> => {
+  //   try {
+  //     const response = await apiRequest<any>(`/transaksi-simpanan/${encodeURIComponent(id)}`, {
+  //       method: "PUT",
+  //       body: {
+  //         status: isApproved ? "diterima" : "ditolak",
+  //         catatan: rejectionReason,
+  //       },
+  //     });
+  //     return response?.data?.data ?? response?.data;
+  //   } catch (e) {
+  //     console.warn("Verify deposit fallback:", e);
+  //     return { status: isApproved ? "diterima" : "ditolak" };
+  //   }
+  // },
+
+verifyDeposit: async (
+  id: string | number,
+  isApproved: boolean,
+  rejectionReason?: string,
+): Promise<any> => {
+  try {
+    const response = await apiRequest<any>(
+      `/transaksi-simpanan/${encodeURIComponent(id)}`,
+      {
         method: "PUT",
         body: {
           status: isApproved ? "diterima" : "ditolak",
           catatan: rejectionReason,
         },
-      });
-      return response?.data?.data ?? response?.data;
-    } catch (e) {
-      console.warn("Verify deposit fallback:", e);
-      return { status: isApproved ? "diterima" : "ditolak" };
+      },
+    );
+
+    const transaction =
+      response?.data?.data ??
+      response?.data ??
+      response;
+
+    if (!transaction || typeof transaction !== "object") {
+      throw new Error(
+        "Respons verifikasi transaksi dari server tidak valid.",
+      );
     }
-  },
+
+    return transaction;
+  } catch (error) {
+    handleServiceError(
+      error,
+      "Gagal memverifikasi transaksi simpanan.",
+    );
+  }
+},
+
 
   getMemberSummary: async (
     anggotaId: string,

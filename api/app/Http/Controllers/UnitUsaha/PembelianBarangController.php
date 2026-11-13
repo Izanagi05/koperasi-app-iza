@@ -107,8 +107,7 @@ class PembelianBarangController extends Controller
             if (!$item) {
                 return $this->failure('Data pembelian barang tidak ditemukan.', null, 404);
             }
-            $item->delete();
-            return $this->success('Data pembelian barang berhasil dihapus.', ['id_pembelian_barang' => $id_pembelian_barang]);
+            return $this->failure('Pembelian barang memengaruhi persediaan dan kewajiban/kas. Hard delete dinonaktifkan; koreksi harus melalui transaksi pembalik.', ['id_pembelian_barang' => $id_pembelian_barang], 422);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {
