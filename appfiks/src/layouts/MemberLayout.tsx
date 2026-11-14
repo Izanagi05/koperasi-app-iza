@@ -1,6 +1,7 @@
+
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { COOPERATIVE_INFO } from "@/config/constants/rules";  
+import { COOPERATIVE_INFO } from "@/config/constants/rules";
 import { ROUTES } from "@/config/routes";
 import type { AnggotaStatus } from "@/types/auth";
 import {
@@ -11,6 +12,7 @@ import {
 } from "@/components/ui/Icons";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { fetchMe, logoutPengguna } from "@/store/slices/autentikasiSlice";
+
 export default function AnggotaLayout({
   status,
 }: {
@@ -19,33 +21,41 @@ export default function AnggotaLayout({
   const pengguna = useAppSelector(
     (state) => state.autentikasi.currentUser,
   );
+
   const dispatch = useAppDispatch();
+
   const sessionInitialized = useAppSelector(
     (state) => state.autentikasi.sessionInitialized,
   );
-  const isAuthenticated = useAppSelector(
-  (state) => state.autentikasi.isAuthenticated,
-);
 
-const hasRequestedMe = useRef(false);
+  const isAuthenticated = useAppSelector(
+    (state) => state.autentikasi.isAuthenticated,
+  );
+
+  const hasRequestedMe = useRef(false);
+
   const authStatus = useAppSelector(
     (state) => state.autentikasi.status,
   );
+
   const location = useLocation();
   const navigate = useNavigate();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);useEffect(() => {
-  if (hasRequestedMe.current || authStatus === "loading") return;
 
-  if (!sessionInitialized || isAuthenticated) {
-    hasRequestedMe.current = true;
-    void dispatch(fetchMe());
-  }
-}, [
-  dispatch,
-  sessionInitialized,
-  isAuthenticated,
-  authStatus,
-]);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (hasRequestedMe.current || authStatus === "loading") return;
+
+    if (!sessionInitialized || isAuthenticated) {
+      hasRequestedMe.current = true;
+      void dispatch(fetchMe());
+    }
+  }, [
+    dispatch,
+    sessionInitialized,
+    isAuthenticated,
+    authStatus,
+  ]);
 
   const isCalon = status === "calon";
 
@@ -53,7 +63,8 @@ const hasRequestedMe = useRef(false);
     ? ROUTES.calonAnggota.dashboard
     : ROUTES.anggota.dashboard;
 
-  const displayName = pengguna?.name ?? (isCalon ? "Calon Anggota" : "Anggota");
+  const displayName =
+    pengguna?.name ?? (isCalon ? "Calon Anggota" : "Anggota");
 
   const avatarUrl =
     pengguna &&
@@ -68,6 +79,20 @@ const hasRequestedMe = useRef(false);
     typeof pengguna.memberNumber === "string"
       ? pengguna.memberNumber
       : undefined;
+
+  // Hak akses berdasarkan total Simpanan Pokok terverifikasi
+  const totalSimpananPokok = Number(
+    pengguna?.anggota?.total_simpanan_pokok ?? 0,
+  );
+
+  const levelAkses =
+    totalSimpananPokok >= 1_000_000
+      ? 3
+      : totalSimpananPokok >= 500_000
+        ? 2
+        : totalSimpananPokok >= 100_000
+          ? 1
+          : 0;
 
   const officerRoles = [
     "ketua",
@@ -85,27 +110,28 @@ const hasRequestedMe = useRef(false);
       label: "Beranda",
       icon: <IconHome size={15} />,
       to: dashboardRoute,
+      requiredLevel: 0,
     },
     {
       id: "savings",
       label: "Simpanan",
       icon: <IconSimpanan size={15} />,
       to: ROUTES.anggota.simpanan.root,
-      disabledForCalon: true,
+      requiredLevel: 1,
     },
     {
       id: "loans",
       label: "Pinjaman",
       icon: <IconPinjaman size={15} />,
       to: ROUTES.anggota.pinjaman.root,
-      disabledForCalon: true,
+      requiredLevel: 2,
     },
     {
       id: "transactions",
       label: "Riwayat Transaksi",
       icon: <IconTransaksi size={15} />,
       to: ROUTES.anggota.riwayatTransaksi,
-      disabledForCalon: true,
+      requiredLevel: 2,
     },
   ];
 
@@ -137,10 +163,12 @@ const hasRequestedMe = useRef(false);
 
   return (
     <div className="min-h-screen bg-[#F7F8F5] text-[#17211C] flex flex-col font-sans">
-      {/* ─── Floating Capsule Navbar (Matching Landing Page Navbar) ─── */}
+
+      {/* ─── Floating Capsule Navbar ─── */}
       <header className="fixed top-3 sm:top-4 left-0 right-0 z-50 px-4 sm:px-6 pointer-events-none transition-all duration-300">
         <div className="max-w-[1280px] mx-auto pointer-events-auto">
           <nav className="rounded-full px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between transition-all duration-300 border bg-white/95 backdrop-blur-xl border-stone-300/80 shadow-md">
+
             {/* Left: Brand Logo + Member Portal Pill */}
             <div className="flex items-center gap-3">
               <button
@@ -169,7 +197,6 @@ const hasRequestedMe = useRef(false);
                 </span>
               </button>
 
-              {/* Portal Badge */}
               <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[11px] font-semibold text-emerald-800">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
                 <span>
@@ -178,12 +205,11 @@ const hasRequestedMe = useRef(false);
               </div>
             </div>
 
-            {/* Center: Desktop Navigation Tabs with Animated Underline */}
+            {/* Desktop Navigation */}
             <div className="hidden lg:flex items-center gap-6 xl:gap-8">
               {navItems.map((item) => {
                 const isActive = isRouteActive(item.to);
-                const isDisabled =
-                  isCalon && Boolean(item.disabledForCalon);
+                const isDisabled = levelAkses < item.requiredLevel;
 
                 const linkClassName = `group relative py-1 text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
                   isActive
@@ -215,7 +241,6 @@ const hasRequestedMe = useRef(false);
                       </span>
                     )}
 
-                    {/* Animated Underline */}
                     <span
                       className={`absolute bottom-0 left-0 h-[2px] rounded-full transition-all duration-300 ${
                         isActive
@@ -258,9 +283,8 @@ const hasRequestedMe = useRef(false);
               })}
             </div>
 
-            {/* Right: User Profile Chip & Action Buttons */}
+            {/* Right: User Profile & Actions */}
             <div className="flex items-center gap-2 sm:gap-3">
-              {/* Member Profile Cardlet */}
               <div className="flex items-center gap-2.5 py-1 px-2 sm:px-2.5 rounded-full bg-stone-100/90 border border-stone-200/80">
                 {avatarUrl ? (
                   <img
@@ -287,7 +311,6 @@ const hasRequestedMe = useRef(false);
                 </div>
               </div>
 
-              {/* Officer Portal Switcher */}
               {canSwitchToAdmin && (
                 <button
                   type="button"
@@ -301,7 +324,6 @@ const hasRequestedMe = useRef(false);
                 </button>
               )}
 
-              {/* Exit to Public Link */}
               <button
                 type="button"
                 onClick={goToPublic}
@@ -322,7 +344,7 @@ const hasRequestedMe = useRef(false);
                 Keluar
               </button>
 
-              {/* Mobile Menu Toggle Button */}
+              {/* Mobile Menu Toggle */}
               <button
                 type="button"
                 className="lg:hidden p-2 rounded-full hover:bg-stone-100 transition-colors cursor-pointer text-stone-700"
@@ -363,10 +385,9 @@ const hasRequestedMe = useRef(false);
             </div>
           </nav>
 
-          {/* ─── Mobile Dropdown Overlay ─── */}
+          {/* Mobile Dropdown */}
           {mobileMenuOpen && (
             <div className="lg:hidden mt-2 p-4 rounded-3xl bg-white/95 backdrop-blur-xl border border-stone-300/90 shadow-xl space-y-4 animate-in fade-in slide-in-from-top-2 duration-200 pointer-events-auto">
-              {/* Member Profile Mobile Info */}
               <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#F7F8F5] border border-stone-200">
                 {avatarUrl && (
                   <img
@@ -389,12 +410,11 @@ const hasRequestedMe = useRef(false);
                 </div>
               </div>
 
-              {/* Mobile Tab Links */}
+              {/* Mobile Navigation */}
               <div className="space-y-1">
                 {navItems.map((item) => {
                   const isActive = isRouteActive(item.to);
-                  const isDisabled =
-                    isCalon && Boolean(item.disabledForCalon);
+                  const isDisabled = levelAkses < item.requiredLevel;
 
                   const linkClassName = `w-full text-left py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
                     isActive
@@ -497,12 +517,12 @@ const hasRequestedMe = useRef(false);
         </div>
       </header>
 
-      {/* ─── Main Content (Offset below floating dock) ─── */}
+      {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-12 flex-1 w-full">
         <Outlet />
       </main>
 
-      {/* ─── Footer ─── */}
+      {/* Footer */}
       <footer className="bg-white border-t border-[#DCE3DE] py-6 text-center text-xs text-[#7A857F]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <p>

@@ -124,4 +124,5 @@ class Anggota extends Model
         })
         ->oldestOfMany('id_transaksi_simpanan');
 }
+
 }

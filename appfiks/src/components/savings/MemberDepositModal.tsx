@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+
+import React, { useEffect, useState } from 'react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { COOPERATIVE_RULES } from '@/config/constants/rules'
@@ -35,18 +36,28 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
   const [depositType, setDepositType] = useState<'WAJIB' | 'SUKARELA' | 'POKOK'>('WAJIB')
   const [depositMonths, setDepositMonths] = useState(1)
   const [customAmount, setCustomAmount] = useState<number>(50_000)
+  const [pokokAmount, setPokokAmount] = useState<number>(1_000_000)
   const [paymentMethod, setPaymentMethod] = useState<'QRIS' | 'TUNAI'>('QRIS')
   const [proofImage, setProofImage] = useState<string>('')
   const [depositNotes, setDepositNotes] = useState<string>('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Ambil data dinamis dari state jenis simpanan
   const jenisWajib = jenisSimpananList.find((j) => (j.kode || '').toUpperCase() === 'WAJIB')
   const jenisPokok = jenisSimpananList.find((j) => (j.kode || '').toUpperCase() === 'POKOK')
   const jenisSukarela = jenisSimpananList.find((j) => (j.kode || '').toUpperCase() === 'SUKARELA')
 
   const monthlySavingsAmount = Number(jenisWajib?.nominal_standar) || COOPERATIVE_RULES.MONTHLY_SAVINGS || 50_000
   const pokokFullAmount = Number(jenisPokok?.nominal_standar) || COOPERATIVE_RULES.BASIC_SAVINGS || 1_000_000
+
+  useEffect(() => {
+    if (isOpen) {
+      setPokokAmount(
+        memberProfile?.simpananPokokStatus === 'PARTIAL_500K'
+          ? Math.round(pokokFullAmount / 2)
+          : pokokFullAmount
+      )
+    }
+  }, [isOpen, memberProfile?.simpananPokokStatus, pokokFullAmount])
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -66,11 +77,7 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
   const getComputedAmount = () => {
     if (depositType === 'WAJIB') return depositMonths * monthlySavingsAmount
     if (depositType === 'SUKARELA') return customAmount
-    if (depositType === 'POKOK') {
-      return memberProfile?.simpananPokokStatus === 'PARTIAL_500K'
-        ? Math.round(pokokFullAmount / 2)
-        : pokokFullAmount
-    }
+    if (depositType === 'POKOK') return pokokAmount
     return 0
   }
 
@@ -83,12 +90,16 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
       return
     }
 
+    if (depositType === 'POKOK' && nominal < 500_000) {
+      alert('Minimal pembayaran Simpanan Pokok adalah Rp500.000.')
+      return
+    }
+
     if (paymentMethod === 'QRIS' && !proofImage) {
       alert('Mohon unggah foto / tangkapan layar bukti pembayaran QRIS terlebih dahulu.')
       return
     }
 
-    // Tentukan id_jenis_simpanan secara dinamis dari list state
     let targetJenis: JenisSimpanan | undefined
     if (depositType === 'WAJIB') targetJenis = jenisWajib
     else if (depositType === 'POKOK') targetJenis = jenisPokok
@@ -96,7 +107,6 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
 
     const idJenisSimpanan = targetJenis ? targetJenis.id_jenis_simpanan : undefined
 
-    // Cari rekening simpanan anggota untuk jenis simpanan ini jika sudah ada
     const matchedAccount = savingsAccounts.find(
       (acc) =>
         String(acc.savingsTypeId) === String(idJenisSimpanan) ||
@@ -134,7 +144,6 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
       maxWidth="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Pilihan Jenis Simpanan */}
         <div>
           <label className="block text-xs font-semibold text-[#17211C] mb-1.5">
             Pilih Jenis Simpanan:
@@ -176,7 +185,6 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
           </div>
         </div>
 
-        {/* Konfigurasi Nominal Berdasarkan Jenis */}
         {depositType === 'WAJIB' && (
           <div>
             <label className="block text-xs font-semibold text-[#17211C] mb-1.5">
@@ -225,15 +233,35 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
         )}
 
         {depositType === 'POKOK' && (
-          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 space-y-1">
-            <div className="font-bold">Pelunasan Simpanan Pokok:</div>
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 space-y-2">
+            <div className="font-bold">Nominal Simpanan Pokok:</div>
+            <div>
+              <label className="block text-xs font-semibold text-emerald-950 mb-1.5">
+                Masukkan Nominal (Minimal Rp500.000):
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-2.5 text-sm font-bold text-[#7A857F]">
+                  Rp
+                </span>
+                <input
+                  type="number"
+                  min={500_000}
+                  step={1}
+                  value={pokokAmount}
+                  onChange={(e) => setPokokAmount(Number(e.target.value))}
+                  className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-emerald-200 bg-white focus:border-[#075D20] focus:outline-none font-bold font-mono text-[#075D20]"
+                  required
+                />
+              </div>
+            </div>
             <p>
-              Nominal: <strong>Rp{getComputedAmount().toLocaleString('id-ID')}</strong> (Syarat utama pembukaan fasilitas pinjaman dan keanggotaan penuh).
+              Minimal pembayaran Simpanan Pokok adalah <strong>Rp500.000</strong>.
+              Nominal penuh Simpanan Pokok sebesar{' '}
+              <strong>Rp{pokokFullAmount.toLocaleString('id-ID')}</strong>.
             </p>
           </div>
         )}
 
-        {/* Pilihan Metode Pembayaran - QRIS & Tunai */}
         <div>
           <label className="block text-xs font-semibold text-[#17211C] mb-1.5">
             Pilihan Metode Pembayaran:
@@ -251,7 +279,9 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
               <div className="text-xs font-bold flex items-center gap-1.5">
                 <span className="text-base">📲</span> QRIS Dinamis
               </div>
-              <div className="text-[10px] text-[#7A857F] mt-0.5 font-normal">m-Banking & e-Wallet</div>
+              <div className="text-[10px] text-[#7A857F] mt-0.5 font-normal">
+                m-Banking & e-Wallet
+              </div>
             </button>
             <button
               type="button"
@@ -265,12 +295,13 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
               <div className="text-xs font-bold flex items-center gap-1.5">
                 <span className="text-base">💵</span> Setor Tunai
               </div>
-              <div className="text-[10px] text-[#7A857F] mt-0.5 font-normal">Sekretariat Koperasi</div>
+              <div className="text-[10px] text-[#7A857F] mt-0.5 font-normal">
+                Sekretariat Koperasi
+              </div>
             </button>
           </div>
         </div>
 
-        {/* Detail QRIS */}
         {paymentMethod === 'QRIS' && (
           <div className="p-3.5 sm:p-4 rounded-xl bg-stone-50 border border-stone-200 text-center space-y-2.5 text-xs">
             <div className="font-bold text-[#17211C]">Pindai Kode QRIS Koperasi:</div>
@@ -287,7 +318,6 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
           </div>
         )}
 
-        {/* Detail Tunai */}
         {paymentMethod === 'TUNAI' && (
           <div className="p-3.5 sm:p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1.5">
             <div className="font-bold flex items-center gap-1.5">
@@ -299,7 +329,6 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
           </div>
         )}
 
-        {/* Upload Bukti Struk (Hanya untuk QRIS) */}
         {paymentMethod === 'QRIS' && (
           <div>
             <label className="block text-xs font-semibold text-[#17211C] mb-1">
@@ -320,32 +349,40 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
                   className="h-14 w-14 sm:h-16 sm:w-16 object-cover rounded-lg border border-[#DCE3DE]"
                 />
                 <div>
-                  <span className="text-xs font-bold text-emerald-800 block">Bukti Siap Diunggah ✓</span>
-                  <span className="text-[10px] text-[#7A857F]">Pastikan nominal dan tanggal transaksi terlihat jelas.</span>
+                  <span className="text-xs font-bold text-emerald-800 block">
+                    Bukti Siap Diunggah ✓
+                  </span>
+                  <span className="text-[10px] text-[#7A857F]">
+                    Pastikan nominal dan tanggal transaksi terlihat jelas.
+                  </span>
                 </div>
               </div>
             )}
           </div>
         )}
 
-        {/* Catatan / Keterangan Pengirim */}
         <div>
           <label className="block text-xs font-semibold text-[#17211C] mb-1">
             Catatan Pengirim (Opsional):
           </label>
           <input
             type="text"
-            placeholder={paymentMethod === 'QRIS' ? "Contoh: QRIS via BCA a.n. Siti" : "Contoh: Setoran tunai titip Bendahara"}
+            placeholder={
+              paymentMethod === 'QRIS'
+                ? 'Contoh: QRIS via BCA a.n. Siti'
+                : 'Contoh: Setoran tunai titip Bendahara'
+            }
             value={depositNotes}
             onChange={(e) => setDepositNotes(e.target.value)}
             className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#075D20] focus:outline-none"
           />
         </div>
 
-        {/* Total Ringkasan */}
         <div className="p-3 sm:p-3.5 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE] flex items-center justify-between">
           <span className="text-xs font-semibold text-[#526158]">
-            {paymentMethod === 'QRIS' ? 'Total yang Harus Dipindai (QRIS):' : 'Total Setoran Tunai:'}
+            {paymentMethod === 'QRIS'
+              ? 'Total yang Harus Dipindai (QRIS):'
+              : 'Total Setoran Tunai:'}
           </span>
           <span className="text-base font-mono font-bold text-[#075D20]">
             Rp{getComputedAmount().toLocaleString('id-ID')}
@@ -373,12 +410,11 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
             {isSubmitting
               ? 'Mengirim Bukti...'
               : paymentMethod === 'TUNAI'
-              ? 'Konfirmasi Setoran Tunai'
-              : 'Kirim Bukti Pembayaran QRIS'}
+                ? 'Konfirmasi Setoran Tunai'
+                : 'Kirim Bukti Pembayaran QRIS'}
           </Button>
         </div>
       </form>
     </Modal>
   )
 }
-

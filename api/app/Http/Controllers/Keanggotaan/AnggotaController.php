@@ -245,23 +245,34 @@ public function index(Request $request): JsonResponse
             return $this->exceptionResponse('Gagal menambahkan anggota secara manual.', $e);
         }
     }
-public function verifikasiOlehSekretarisBendahara(Request $request): JsonResponse
+public function verifikasiOlehSekretaris(Request $request): JsonResponse
 {
     try {
         $validated = $request->validate([
             'id_anggota' => ['required', 'integer', 'exists:anggota,id_anggota']
         ]);
-        $anggota= Anggota::query()->find($validated['id_anggota']);
+        $anggota = Anggota::query()->find($validated['id_anggota']);
         if (!$anggota) {
             return $this->failure('Data anggota tidak ditemukan.', null, 404);
         }
-        $anggota->status_keanggotaan = $anggota->pengguna->peran->nama ? 'menunggu_sp' : 'aktif';
-        $anggota->save();
-        return $this->success('Data anggota berhasil diperbarui. Status:'. $anggota->status_keanggotaan, $anggota);
+        $user = User::query()->find($anggota->id_pengguna);
+        if (!$user) {
+            return $this->failure('Data pengguna anggota tidak ditemukan.', null, 404);
+        }
+        \DB::transaction(function () use ($anggota, $user) {
+            $user->id_peran = 3;
+            $user->save();
+            $anggota->status_keanggotaan = 'menunggu_sp';
+            $anggota->save();
+        });
+        return $this->success(
+            'Verifikasi berhasil. Peran pengguna diubah menjadi anggota dan status keanggotaan menjadi menunggu SP.',
+            $anggota->fresh(['pengguna'])
+        );
     } catch (ValidationException $e) {
         return $this->failure('Validasi gagal.', $e->errors(), 422);
     } catch (Throwable $e) {
-        return $this->exceptionResponse('Gagal mengambil data anggota.', $e);
+        return $this->exceptionResponse('Gagal memverifikasi anggota.', $e);
     }
 }
 

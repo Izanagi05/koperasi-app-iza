@@ -90,3 +90,49 @@ export function getAuthorizedReturnPath(
     return null;
   }
 }
+
+type MemberLevel = 0 | 1 | 2;
+
+const MEMBER_ACCESS_RULES = [
+  {
+    prefix: ROUTES.anggota.dashboard,
+    requiredLevel: 0,
+  },
+  {
+    prefix: ROUTES.anggota.profil,
+    requiredLevel: 0,
+  },
+  {
+    prefix: ROUTES.anggota.simpanan.root,
+    requiredLevel: 1,
+  },
+  {
+    prefix: ROUTES.anggota.pinjaman.root,
+    requiredLevel: 2,
+  },
+  {
+    prefix: ROUTES.anggota.riwayatTransaksi,
+    requiredLevel: 2,
+  },
+];
+
+export function getMemberLevel(totalSimpananPokok: number): MemberLevel {
+  if (totalSimpananPokok >= 1_000_000) return 2;
+  if (totalSimpananPokok >= 500_000) return 2;
+  if (totalSimpananPokok >= 100_000) return 1;
+
+  return 0;
+}
+
+export function canAccessMemberLevel(
+  pathname: string,
+  totalSimpananPokok: number,
+): boolean {
+  const rule = MEMBER_ACCESS_RULES
+    .filter((item) => matches(pathname, item.prefix))
+    .sort((a, b) => b.prefix.length - a.prefix.length)[0];
+
+  if (!rule) return true;
+
+  return getMemberLevel(totalSimpananPokok) >= rule.requiredLevel;
+}

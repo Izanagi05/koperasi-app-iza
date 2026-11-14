@@ -19,6 +19,7 @@ import {
 
 export const router = createBrowserRouter([
   { path: ROUTES.home, ...page(() => import("@/pages/landing-page")) },
+
   {
     loader: guestOnlyLoader,
     element: <GuestOnly />,
@@ -29,6 +30,7 @@ export const router = createBrowserRouter([
       },
     ],
   },
+
   {
     loader: requireRoleLoader(["calon_anggota"]),
     element: <RequireCalon />,
@@ -39,8 +41,13 @@ export const router = createBrowserRouter([
       },
     ],
   },
+
   {
-    loader: requireRoleLoader(["anggota", "ketua", "sekretaris", "bendahara", "pengawas"]),
+    loader: requireRoleLoader(
+      ["anggota", "ketua", "sekretaris", "bendahara", "pengawas"],
+      false,
+      true,
+    ),
     element: <RequireAnggota />,
     children: [
       {
@@ -49,6 +56,7 @@ export const router = createBrowserRouter([
       },
     ],
   },
+
   {
     loader: requireRoleLoader(["ketua", "sekretaris", "bendahara", "pengawas"], true),
     element: <RequireAdmin />,
@@ -59,6 +67,7 @@ export const router = createBrowserRouter([
       },
     ],
   },
+
   {
     path: "*",
     ...page(() => import("@/pages/NotFoundPage")),

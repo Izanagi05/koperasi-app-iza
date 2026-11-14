@@ -44,6 +44,7 @@ use App\Http\Controllers\Shu\PembayaranShuController;
 use App\Http\Controllers\Akuntansi\AccountingController;
 
 // AKUNTANSI DAN LAPORAN BERBASIS JURNAL
+Route::get('transaksi-simpanan', [TransaksiSimpananController::class, 'index']);
 Route::middleware('api-auth')->group(function () {
     Route::get('/accounting/periods', [AccountingController::class, 'periods']);
     Route::post('/accounting/periods', [AccountingController::class, 'storePeriod']);
@@ -138,7 +139,7 @@ Route::post('anggota/tambahAnggotaLama', [AnggotaController::class, 'tambahAnggo
 Route::post('anggota/{id_anggota}/activation', [AnggotaController::class, 'terimaDanAktifkan']);
 Route::post('anggota/{id_anggota}/terima-dan-aktifkan', [AnggotaController::class, 'terimaDanAktifkan']);
 Route::put('anggota/update', [AnggotaController::class, 'update']);
-Route::patch('anggota/verifikasiAnggota', [AnggotaController::class, 'verifikasiOlehSekretarisBendahara']);
+Route::patch('anggota/verifikasiAnggota', [AnggotaController::class, 'verifikasiOlehSekretaris']);
 Route::patch('anggota/update', [AnggotaController::class, 'update']);
 Route::delete('anggota/{id_anggota}', [AnggotaController::class, 'destroy']);
 
@@ -184,7 +185,6 @@ Route::put('simpanan/{id_simpanan}', [SimpananController::class, 'update']);
 Route::patch('simpanan/{id_simpanan}', [SimpananController::class, 'update']);
 Route::delete('simpanan/{id_simpanan}', [SimpananController::class, 'destroy']);
 
-Route::get('transaksi-simpanan', [TransaksiSimpananController::class, 'index']);
 Route::post('transaksi-simpanan', [TransaksiSimpananController::class, 'store']);
 Route::post('transaksi-simpanan-pending', [TransaksiSimpananController::class, 'storeAnggotaPending']);
 Route::get('transaksi-simpanan/{id_transaksi_simpanan}', [TransaksiSimpananController::class, 'show']);
@@ -201,8 +201,8 @@ Route::delete('transaksi-simpanan/{id_transaksi_simpanan}', [TransaksiSimpananCo
         Route::get('/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'show']);
         Route::put('/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'update']);
         Route::delete('/{id_jenis_pinjaman}', [JenisPinjamanController::class, 'destroy']);
-
-    });
+        
+        });
 // Route::middleware('api-auth')->get('pinjaman', [PinjamanController::class, 'index']);
 Route::prefix('pinjaman')->group(function () {
     Route::get('/', [PinjamanController::class, 'index']);

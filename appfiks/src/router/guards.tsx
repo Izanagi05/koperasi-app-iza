@@ -28,13 +28,45 @@ function loginRedirect(request: Request): Response {
   );
 }
 
+function getMemberLevel(totalSimpananPokok?: number | string | null) {
+  const total = Number(totalSimpananPokok ?? 0);
+
+  if (total >= 1_000_000) return 3;
+  if (total >= 500_000) return 2;
+  if (total >= 100_000) return 1;
+  return 0;
+}
+
+function canAccessMemberPath(
+  pathname: string,
+  role: Role,
+  totalSimpananPokok?: number | string | null,
+) {
+  if (OFFICERS.includes(role)) return true;
+  if (role !== "anggota") return false;
+
+  const level = getMemberLevel(totalSimpananPokok);
+
+  if (pathname.startsWith("/anggota/simpanan")) return level >= 1;
+  if (pathname.startsWith("/anggota/pinjaman")) return level >= 2;
+  if (pathname.startsWith("/anggota/riwayat-transaksi")) return level >= 2;
+  if (pathname.startsWith("/anggota/shu")) return level >= 2;
+
+  return true;
+}
+
 /** Loader memeriksa sesi sebelum React merender komponen halaman terlindungi. */
 export function requireRoleLoader(
   allow: Role[],
   adminAreaCheck = false,
+  memberAreaCheck = false,
 ) {
   return async ({ request }: LoaderFunctionArgs) => {
-    await ensureAuthSession();
+    const authState = store.getState().autentikasi;
+
+    if (!authState.sessionInitialized) {
+      await ensureAuthSession();
+    }
 
     const autentikasi = store.getState().autentikasi;
     const url = new URL(request.url);
@@ -53,6 +85,17 @@ export function requireRoleLoader(
       return redirect(HOME_BY_ROLE[role]);
     }
 
+    if (
+      memberAreaCheck &&
+      !canAccessMemberPath(
+        url.pathname,
+        role,
+        autentikasi.currentUser?.anggota?.total_simpanan_pokok,
+      )
+    ) {
+      return redirect(HOME_BY_ROLE[role]);
+    }
+
     return null;
   };
 }
@@ -61,7 +104,12 @@ export async function guestOnlyLoader() {
   if (!getApiAccessToken()) {
     return null;
   }
-  await ensureAuthSession();
+
+  const authState = store.getState().autentikasi;
+  if (!authState.sessionInitialized) {
+    await ensureAuthSession();
+  }
+
   const autentikasi = store.getState().autentikasi;
 
   if (autentikasi.isAuthenticated) {
@@ -73,7 +121,12 @@ export async function guestOnlyLoader() {
 
 /** URL dashboard admin lama tetap valid, tetapi diarahkan ke dashboard role. */
 export async function roleDashboardLoader({ request }: LoaderFunctionArgs) {
-  await ensureAuthSession();
+  const authState = store.getState().autentikasi;
+
+  if (!authState.sessionInitialized) {
+    await ensureAuthSession();
+  }
+
   const autentikasi = store.getState().autentikasi;
 
   if (!autentikasi.isAuthenticated) {
@@ -122,6 +175,17 @@ export function RequireRole({
     );
   }
 
+  if (!pengguna) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-stone-50">
+        <div className="flex items-center gap-3 text-stone-500 text-sm">
+          <div className="w-5 h-5 border-2 border-[#09A46E] border-t-transparent rounded-full animate-spin" />
+          <span>Memuat data pengguna...</span>
+        </div>
+      </div>
+    );
+  }
+
   const role: Role = pengguna.role;
 
   if (!allow.includes(role)) {
@@ -135,13 +199,9 @@ export function RequireRole({
   return <Outlet />;
 }
 
-export const RequireAdmin = () => (
-  <RequireRole allow={OFFICERS} adminAreaCheck />
-);
+export const RequireAdmin = () => <RequireRole allow={OFFICERS} adminAreaCheck />;
 
-export const RequireCalon = () => (
-  <RequireRole allow={["calon_anggota"]} />
-);
+export const RequireCalon = () => <RequireRole allow={["calon_anggota"]} />;
 
 export const RequireAnggota = () => (
   <RequireRole allow={["anggota", ...OFFICERS]} />
@@ -153,7 +213,7 @@ export function GuestOnly() {
   );
   const pengguna = useAppSelector((state) => state.autentikasi.currentUser);
 
-  if (isAuthenticated) {
+  if (isAuthenticated && pengguna) {
     return <Navigate to={HOME_BY_ROLE[pengguna.role]} replace />;
   }
 
