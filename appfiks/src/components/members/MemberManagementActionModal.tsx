@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
-import {
-  IconPlus,
-} from "@/components/ui/Icons";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   createAnggota,
@@ -14,7 +11,7 @@ import {
   type CreateAnggotaDto,
   type TambahAnggotaLamaDto,
 } from "@/services/api/anggotaApi";
-import type{
+import type {
   AccountForm,
   MemberForm,
 } from "./MemberProfileFields";
@@ -33,6 +30,8 @@ import MemberCsvImportTab, {
 import {
   AlertCircle,
   FileSpreadsheet,
+  UserCheck,
+  UserPlus,
 } from "lucide-react";
 
 type MemberActionTab = "baru" | "manual" | "csv";
@@ -297,18 +296,13 @@ export default function MemberManagementActionModal({
       return;
     }
 
-    if (!newForm.nomor_anggota.trim()) {
-      setSubmitError("Nomor anggota wajib diisi.");
-      return;
-    }
-
     if (newAccount.password.length < 8) {
       setSubmitError("Password minimal 8 karakter.");
       return;
     }
 
     const payload: CreateAnggotaDto = {
-      nomor_anggota: newForm.nomor_anggota.trim(),
+      nomor_anggota: newForm.nomor_anggota.trim() || undefined,
       nama_lengkap: newForm.nama_lengkap,
       nik: newForm.nik,
       tempat_lahir: newForm.tempat_lahir,
@@ -353,11 +347,6 @@ export default function MemberManagementActionModal({
 
     if (!/^\d{16}$/.test(legacyForm.nik)) {
       setSubmitError("NIK harus terdiri dari 16 digit.");
-      return;
-    }
-
-    if (!legacyForm.nomor_anggota.trim()) {
-      setSubmitError("Nomor anggota wajib diisi.");
       return;
     }
 
@@ -436,7 +425,7 @@ export default function MemberManagementActionModal({
     }
 
     const payload: TambahAnggotaLamaDto = {
-      nomor_anggota: legacyForm.nomor_anggota.trim(),
+      nomor_anggota: legacyForm.nomor_anggota.trim() || undefined,
       nama_lengkap: legacyForm.nama_lengkap,
       nik: legacyForm.nik,
       tempat_lahir: legacyForm.tempat_lahir,
@@ -489,33 +478,46 @@ export default function MemberManagementActionModal({
 
   if (!isOpen) return null;
 
-  const tabClass = (tab: MemberActionTab) =>
-    `flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-      activeTab === tab
-        ? "bg-[#075D20] text-white shadow-xs"
-        : "bg-[#F4F7F5] text-[#526158] hover:bg-[#E8EFEA] hover:text-[#17211C]"
-    }`;
-
   return (
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      maxWidth="full"
+      maxWidth="2xl"
       title="Pencatatan & Migrasi Anggota"
-      subtitle="Input anggota baru, migrasi anggota lama, atau impor data anggota melalui CSV."
+      subtitle="Input anggota baru, migrasi anggota lama dari buku fisik, atau impor data massal melalui CSV."
     >
       <div className="space-y-4 text-xs">
-        <div className="flex items-center gap-2 border-b border-[#E5EAE7] pb-3 overflow-x-auto">
+        {/* Navigation Tabs */}
+        <div className="bg-stone-50/80 p-1.5 rounded-2xl border border-stone-200/80 grid grid-cols-1 sm:grid-cols-3 gap-1.5">
           <button
             type="button"
             onClick={() => {
               setActiveTab("baru");
               setSubmitError("");
             }}
-            className={tabClass("baru")}
+            className={`flex items-start gap-3 p-3 rounded-xl text-left transition-all cursor-pointer ${
+              activeTab === "baru"
+                ? "bg-white text-stone-900 shadow-sm border border-emerald-600/30 ring-1 ring-emerald-500/20"
+                : "text-stone-600 hover:bg-stone-100/80 hover:text-stone-900"
+            }`}
           >
-            <IconPlus size={14} />
-            Anggota Baru
+            <div
+              className={`p-2 rounded-lg shrink-0 mt-0.5 ${
+                activeTab === "baru"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-stone-100 text-stone-500"
+              }`}
+            >
+              <UserPlus size={16} />
+            </div>
+            <div>
+              <div className="font-semibold text-xs leading-snug">
+                Anggota Baru
+              </div>
+              <div className="text-[10px] text-stone-500 leading-tight mt-0.5">
+                Pendaftaran baru sistem
+              </div>
+            </div>
           </button>
 
           <button
@@ -524,10 +526,29 @@ export default function MemberManagementActionModal({
               setActiveTab("manual");
               setSubmitError("");
             }}
-            className={tabClass("manual")}
+            className={`flex items-start gap-3 p-3 rounded-xl text-left transition-all cursor-pointer ${
+              activeTab === "manual"
+                ? "bg-white text-stone-900 shadow-sm border border-emerald-600/30 ring-1 ring-emerald-500/20"
+                : "text-stone-600 hover:bg-stone-100/80 hover:text-stone-900"
+            }`}
           >
-            <IconPlus size={14} />
-            Input Manual Anggota Lama
+            <div
+              className={`p-2 rounded-lg shrink-0 mt-0.5 ${
+                activeTab === "manual"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-stone-100 text-stone-500"
+              }`}
+            >
+              <UserCheck size={16} />
+            </div>
+            <div>
+              <div className="font-semibold text-xs leading-snug">
+                Input Anggota Lama
+              </div>
+              <div className="text-[10px] text-stone-500 leading-tight mt-0.5">
+                Buku fisik & saldo awal
+              </div>
+            </div>
           </button>
 
           <button
@@ -536,17 +557,43 @@ export default function MemberManagementActionModal({
               setActiveTab("csv");
               setSubmitError("");
             }}
-            className={tabClass("csv")}
+            className={`flex items-start gap-3 p-3 rounded-xl text-left transition-all cursor-pointer ${
+              activeTab === "csv"
+                ? "bg-white text-stone-900 shadow-sm border border-emerald-600/30 ring-1 ring-emerald-500/20"
+                : "text-stone-600 hover:bg-stone-100/80 hover:text-stone-900"
+            }`}
           >
-            <FileSpreadsheet size={15} />
-            Impor CSV
+            <div
+              className={`p-2 rounded-lg shrink-0 mt-0.5 ${
+                activeTab === "csv"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-stone-100 text-stone-500"
+              }`}
+            >
+              <FileSpreadsheet size={16} />
+            </div>
+            <div>
+              <div className="font-semibold text-xs leading-snug">
+                Impor Massal (CSV)
+              </div>
+              <div className="text-[10px] text-stone-500 leading-tight mt-0.5">
+                Unggah berkas spreadsheet
+              </div>
+            </div>
           </button>
         </div>
 
         {submitError && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2">
-            <AlertCircle size={16} className="shrink-0 mt-0.5" />
-            <span className="text-[11px]">{submitError}</span>
+          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2.5 animate-in fade-in duration-200">
+            <AlertCircle size={16} className="shrink-0 mt-0.5 text-rose-600" />
+            <div className="flex-1">
+              <span className="font-semibold text-[11px] block">
+                Gagal Menyimpan Data
+              </span>
+              <span className="text-[11px] text-rose-700 leading-relaxed">
+                {submitError}
+              </span>
+            </div>
           </div>
         )}
 

@@ -35,7 +35,7 @@ export interface Anggota {
   jenis_kelamin?: string | null;
   gender?: string | null;
   status?: AnggotaStatus | string;
-  status_keanggotaan?: string;
+  status_keanggotaan?: AnggotaStatus;
   registrationDate?: string;
   created_at?: string;
   verifiedAt?: string;

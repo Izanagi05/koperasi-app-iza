@@ -29,6 +29,8 @@ export default function AdminPersediaanBarangIndexPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [adjust, setAdjust] = useState<{ item: MerchandiseItem; qty: number; notes: string } | null>(null);
   const [error, setError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [isAdjusting, setIsAdjusting] = useState(false);
 useEffect(() => {
   void dispatch(fetchPersediaanCategories());
   void dispatch(fetchPersediaanItems());
@@ -50,7 +52,8 @@ useEffect(() => {
   ];
 
   const save = async () => {
-    if (!form) return;
+    if (!form || isSaving) return;
+    setIsSaving(true);
     setError("");
     try {
       const { id, averageCost, ...data } = form;
@@ -61,10 +64,13 @@ useEffect(() => {
       setForm(null);
     } catch (error) {
       setError(typeof error === "string" ? error : "Gagal menyimpan barang.");
+    } finally {
+      setIsSaving(false);
     }
   };
   const doAdjust = async () => {
-    if (!adjust) return;
+    if (!adjust || isAdjusting) return;
+    setIsAdjusting(true);
     setError("");
     try {
       await dispatch(adjustPersediaanItem({ id: adjust.item.id, quantity: adjust.qty, notes: adjust.notes })).unwrap();
@@ -72,6 +78,8 @@ useEffect(() => {
       setAdjust(null);
     } catch (error) {
       setError(typeof error === "string" ? error : "Gagal menyesuaikan stok.");
+    } finally {
+      setIsAdjusting(false);
     }
   };
 
@@ -79,7 +87,22 @@ useEffect(() => {
     <div className="space-y-6">
       <PageHeader title="Barang Dagangan" description="Klik baris untuk melihat kartu stok." actions={canEdit && <Button size="sm" onClick={() => { setError(""); setForm(blank()); }} className="flex items-center gap-1.5"><IconPlus size={16} />Tambah Barang</Button>} />
       {notice}
-      <Card><DataTable rows={persediaan.items} columns={columns} rowKey={(i) => i.id} searchText={(i) => `${i.code} ${i.name}`} searchPlaceholder="Cari kode / nama barang..." onRowClick={(i) => navigate(ROUTES.admin.persediaan.barang.detail.replace(":id", i.id))} /></Card>
+      <Card>
+        <DataTable
+          rows={persediaan.items}
+          columns={columns}
+          rowKey={(i) => i.id}
+          searchText={(i) => `${i.code} ${i.name}`}
+          searchPlaceholder="Cari kode / nama barang..."
+          onRefresh={async () => {
+            await Promise.all([
+              dispatch(fetchPersediaanCategories()),
+              dispatch(fetchPersediaanItems()),
+            ]);
+          }}
+          onRowClick={(i) => navigate(ROUTES.admin.persediaan.barang.detail.replace(":id", i.id))}
+        />
+      </Card>
 
       <Modal isOpen={!!form} onClose={() => setForm(null)} title={form?.id ? "Ubah Barang" : "Tambah Barang"} maxWidth="md">
         {form && (<div className="space-y-3 text-xs">
@@ -89,7 +112,7 @@ useEffect(() => {
           {!form.id && <Field label="HPP Awal" hint="Selanjutnya diperbarui otomatis dari pembelian."><MoneyInput value={form.averageCost} onChange={(n) => setForm({ ...form, averageCost: n })} /></Field>}
           <label className="flex items-center gap-2 font-medium cursor-pointer"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Aktif dijual</label>
           <FormError message={error} />
-          <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setForm(null)}>Batal</Button><Button size="sm" onClick={save}>Simpan</Button></div>
+          <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setForm(null)} disabled={isSaving}>Batal</Button><Button size="sm" onClick={save} disabled={isSaving} loading={isSaving} loadingText="Menyimpan...">Simpan</Button></div>
         </div>)}
       </Modal>
 
@@ -99,7 +122,7 @@ useEffect(() => {
           <Field label="Jumlah Fisik"><TextInput type="number" min={0} step="any" value={adjust.qty} onChange={(e) => setAdjust({ ...adjust, qty: Number(e.target.value) })} /></Field>
           <Field label="Catatan"><TextInput value={adjust.notes} onChange={(e) => setAdjust({ ...adjust, notes: e.target.value })} placeholder="Alasan selisih" /></Field>
           <FormError message={error} />
-          <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setAdjust(null)}>Batal</Button><Button size="sm" onClick={doAdjust}>Simpan Penyesuaian</Button></div>
+          <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setAdjust(null)} disabled={isAdjusting}>Batal</Button><Button size="sm" onClick={doAdjust} disabled={isAdjusting} loading={isAdjusting} loadingText="Menyimpan...">Simpan Penyesuaian</Button></div>
         </div>)}
       </Modal>
     </div>

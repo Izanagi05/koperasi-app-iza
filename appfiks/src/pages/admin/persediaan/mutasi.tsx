@@ -285,18 +285,19 @@ export default function AdminPersediaanMutasiPage() {
           </div>
         }
       >
-        {persediaan.loadingMovements ? (
-          <div className="py-10 text-center text-sm text-gray-500">
-            Memuat mutasi stok...
-          </div>
-        ) : (
-          <DataTable
-            rows={rows}
-            columns={columns}
-            rowKey={(movement) => movement.id}
-            pageSize={20}
-          />
-        )}
+        <DataTable
+          rows={rows}
+          columns={columns}
+          rowKey={(movement) => movement.id}
+          pageSize={20}
+          onRefresh={async () => {
+            await Promise.all([
+              dispatch(fetchPersediaanMovements()),
+              dispatch(fetchPersediaanItems()),
+            ]);
+          }}
+          loading={persediaan.loadingMovements}
+        />
       </Card>
     </div>
   );

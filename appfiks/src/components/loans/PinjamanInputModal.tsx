@@ -500,22 +500,11 @@ export function PinjamanInputModal({
             >
               Batal
             </Button>
-{/* debugging */}
-<pre>
-  {JSON.stringify(
-    {
-      processing,
-      anggotaLoading,
-      id_anggota: form.id_anggota,
-      id_jenis_pinjaman: form.id_jenis_pinjaman,
-    },
-    null,
-    2
-  )}
-</pre>
             <Button
               type="submit"
               size="sm"
+              loading={processing}
+              loadingText="Menyimpan..."
               disabled={
                 processing ||
                 anggotaLoading ||
@@ -523,9 +512,7 @@ export function PinjamanInputModal({
                 !form.id_jenis_pinjaman
               }
             >
-              {processing
-                ? "Menyimpan..."
-                : "Simpan Pengajuan"}
+              Simpan Pengajuan
             </Button>
           </div>
         </form>

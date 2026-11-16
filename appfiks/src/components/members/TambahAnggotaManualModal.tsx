@@ -283,8 +283,14 @@ export const TambahAnggotaManualModal: React.FC<TambahAnggotaManualModalProps> =
             <Button type="button" variant="ghost" size="sm" onClick={handleResetAndClose} disabled={isLoading}>
               Batal
             </Button>
-            <Button type="submit" variant="primary" size="sm" disabled={isLoading}>
-              {isLoading ? 'Menyimpan...' : 'Simpan & Aktifkan Anggota'}
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              loading={isLoading}
+              loadingText="Menyimpan..."
+            >
+              Simpan & Aktifkan Anggota
             </Button>
           </div>
         </form>

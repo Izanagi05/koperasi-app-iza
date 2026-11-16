@@ -142,6 +142,7 @@ export interface CmsHeroPublik {
 
 export interface CmsAboutPublik {
   badge: string;
+  title?: string;
   headline: string;
   description: string;
   imageUrl: string;
@@ -151,6 +152,7 @@ export interface CmsAboutPublik {
   jurisdiction: string;
   foundationPrinciple: string;
   vision: string;
+  foundedYear?: string;
   missions: CmsMissionPublik[];
 }
 
@@ -197,6 +199,11 @@ export interface CmsContactPublik {
   email: string;
   operatingHours: string;
   googleMapsUrl: string | null;
+  mapTitle?: string | null;
+  mapAddress?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  zoom?: number | null;
 }
 
 export interface CmsFaqPublik {

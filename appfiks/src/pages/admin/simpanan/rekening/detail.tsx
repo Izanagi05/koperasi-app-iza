@@ -14,6 +14,13 @@ export default function AdminSimpananRekeningDetailPage() {
   const { id } = useParams();
   const anggota = useAppSelector((state) => state.anggota.allItems);
   const simpanan = useAppSelector((state) => state.simpanan.allItems);
+  const jenisSimpananItems = useAppSelector((state) => state.simpanan.jenisSimpananItems);
+  const targetSp = Number(
+    jenisSimpananItems.find((j) => String(j.kode || "").toUpperCase() === "POKOK")?.nominal_standar
+  ) || 1_000_000;
+  const monthlySavingsAmount = Number(
+    jenisSimpananItems.find((j) => String(j.kode || "").toUpperCase() === "WAJIB")?.nominal_standar
+  ) || COOPERATIVE_RULES.MONTHLY_SAVINGS || 50_000;
   const m = anggota.find((x) => x.id === id);
   if (!m) return <EmptyState title="Rekening Tidak Ditemukan" action={<Link to={ROUTES.admin.simpanan.rekening.root} className="text-[#09A46E] font-semibold text-sm">← Daftar rekening</Link>} />;
 
@@ -42,7 +49,7 @@ export default function AdminSimpananRekeningDetailPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={m.fullName || m.nama_lengkap || "-"} description={`${m.memberNumber || m.nomor_anggota || "-"} • rekening simpanan`} actions={<Link to={ROUTES.admin.simpanan.rekening.root} className="text-xs font-semibold text-[#526158] hover:text-[#17211C]">← Daftar Rekening</Link>} />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4"><StatCard label="Simpanan Pokok" value={rp(s.pokok)} subValue={s.pokok >= COOPERATIVE_RULES.BASIC_SAVINGS ? "lunas" : "belum lunas"} /><StatCard label="Simpanan Wajib" value={rp(s.wajib)} subValue={`${Math.round(s.wajib / COOPERATIVE_RULES.MONTHLY_SAVINGS)} bulan`} /><StatCard label="Total" value={rp(totalSimpanan)} variant="highlight" /><StatCard label="Transaksi" value={rows.length} /></div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4"><StatCard label="Simpanan Pokok" value={rp(s.pokok)} subValue={s.pokok >= targetSp ? "lunas" : "belum lunas"} /><StatCard label="Simpanan Wajib" value={rp(s.wajib)} subValue={`${Math.round(s.wajib / monthlySavingsAmount)} bulan`} /><StatCard label="Total" value={rp(totalSimpanan)} variant="highlight" /><StatCard label="Transaksi" value={rows.length} /></div>
       <Card title="Mutasi Rekening"><DataTable rows={withBal} columns={columns} rowKey={({ r }) => r.id} emptyTitle="Belum Ada Mutasi" /></Card>
     </div>
   );

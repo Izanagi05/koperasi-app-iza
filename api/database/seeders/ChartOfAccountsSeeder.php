@@ -24,6 +24,7 @@ class ChartOfAccountsSeeder extends Seeder
             ['1402', 'Akumulasi Penyusutan Inventaris', 'ASSET', 'Aset Tetap', 'CREDIT', 'BALANCE_SHEET'],
             ['2101', 'Hutang Hak SHU Anggota', 'LIABILITY', 'Kewajiban Jangka Pendek', 'CREDIT', 'BALANCE_SHEET'],
             ['2102', 'Hutang Pajak Dipotong', 'LIABILITY', 'Kewajiban Jangka Pendek', 'CREDIT', 'BALANCE_SHEET'],
+            ['2103', 'Simpanan Sukarela & Berjangka', 'LIABILITY', 'Simpanan Anggota', 'CREDIT', 'BALANCE_SHEET'],
             ['3101', 'Simpanan Pokok', 'EQUITY', 'Modal Sendiri', 'CREDIT', 'BALANCE_SHEET'],
             ['3102', 'Simpanan Wajib', 'EQUITY', 'Modal Sendiri', 'CREDIT', 'BALANCE_SHEET'],
             ['3201', 'Cadangan Umum & Modal Awal', 'EQUITY', 'Modal Sendiri', 'CREDIT', 'BALANCE_SHEET'],

@@ -21,6 +21,7 @@ import {
   type JenisSimpanan,
   type SaveJenisSimpananDto,
 } from "../../services/api/simpananApi";
+import { isCacheFresh } from "../cacheGuards";
 
 type SimpananThunkConfig = {
   rejectValue: string;
@@ -40,15 +41,38 @@ function getErrorMessage(error: unknown): string {
 // FETCH SAVINGS TRANSACTIONS
 export const fetchSimpanan = createAsyncThunk<
   SimpananTransaksi[],
-  SimpananListQuery | void,
+  (SimpananListQuery & { force?: boolean }) | void,
   SimpananThunkConfig
->("simpanan/fetchSavings", async (query, { rejectWithValue }) => {
-  try {
-    return await simpananApi.list(query || undefined);
-  } catch (error) {
-    return rejectWithValue(getErrorMessage(error));
-  }
-});
+>(
+  "simpanan/fetchSavings",
+  async (query, { rejectWithValue }) => {
+    try {
+      const cleanQuery = query ? { ...query } : undefined;
+      if (cleanQuery && "force" in cleanQuery) {
+        delete cleanQuery.force;
+      }
+      return await simpananApi.list(cleanQuery || undefined);
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+  {
+    condition: (query, { getState }) => {
+      if (query && query.force) return true;
+      const state = getState() as { simpanan?: SimpananState };
+      if (state.simpanan?.loadingAll) return false;
+      if (
+        !query?.memberId &&
+        state.simpanan &&
+        state.simpanan.allItems.length > 0 &&
+        isCacheFresh(state.simpanan.lastFetchedSavings)
+      ) {
+        return false;
+      }
+      return true;
+    },
+  },
+);
 
 // CREATE SAVINGS TRANSACTION
 export const createSimpananTransaksi = createAsyncThunk<
@@ -113,7 +137,7 @@ export const submitSavingsDeposit = createAsyncThunk<
   {
     memberId: string;
     memberName: string;
-    type: SimpananTransaksi["type"];
+    type: SimpananTransaksi["type"] | string;
     amount: number;
     paymentMethod: "QRIS" | "TRANSFER" | "TUNAI" | string;
     id_jenis_simpanan?: number | string;
@@ -194,28 +218,54 @@ export const fetchAnggotaSimpananSummary = createAsyncThunk<
 // FETCH SAVINGS ACCOUNTS
 export const fetchSimpananAccounts = createAsyncThunk<
   SimpananAccount[],
-  SimpananAccountListQuery | void,
+  (SimpananAccountListQuery & { force?: boolean }) | void,
   SimpananThunkConfig
->("simpanan/fetchSavingsAccounts", async (query, { rejectWithValue }) => {
-  try {
-    return await simpananApi.listAccounts(query || undefined);
-  } catch (error) {
-    return rejectWithValue(getErrorMessage(error));
-  }
-});
+>(
+  "simpanan/fetchSavingsAccounts",
+  async (query, { rejectWithValue }) => {
+    try {
+      return await simpananApi.listAccounts(query || undefined);
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+  {
+    condition: (query, { getState }) => {
+      if (query && "force" in query && query.force) return true;
+      const state = getState() as { simpanan?: SimpananState };
+      if (state.simpanan && state.simpanan.accounts.length > 0) {
+        return false;
+      }
+      return true;
+    },
+  },
+);
 
 // FETCH SAVINGS RULES
 export const fetchSimpananRules = createAsyncThunk<
   SimpananRule[],
-  SimpananRuleListQuery | void,
+  (SimpananRuleListQuery & { force?: boolean }) | void,
   SimpananThunkConfig
->("simpanan/fetchSavingsRules", async (query, { rejectWithValue }) => {
-  try {
-    return await simpananApi.listRules(query || undefined);
-  } catch (error) {
-    return rejectWithValue(getErrorMessage(error));
-  }
-});
+>(
+  "simpanan/fetchSavingsRules",
+  async (query, { rejectWithValue }) => {
+    try {
+      return await simpananApi.listRules(query || undefined);
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+  {
+    condition: (query, { getState }) => {
+      if (query && "force" in query && query.force) return true;
+      const state = getState() as { simpanan?: SimpananState };
+      if (state.simpanan && state.simpanan.rules.length > 0) {
+        return false;
+      }
+      return true;
+    },
+  },
+);
 
 // CREATE OR UPDATE SAVINGS RULE
 export const saveSimpananRule = createAsyncThunk<
@@ -237,7 +287,7 @@ export const saveSimpananRule = createAsyncThunk<
 
 export const fetchJenisSimpanan = createAsyncThunk<
   JenisSimpanan[],
-  void,
+  { force?: boolean } | void,
   SimpananThunkConfig
 >(
   "simpanan/fetchJenisSimpanan",
@@ -247,6 +297,20 @@ export const fetchJenisSimpanan = createAsyncThunk<
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
+  },
+  {
+    condition: (options, { getState }) => {
+      if (options && options.force) return true;
+      const state = getState() as { simpanan?: SimpananState };
+      if (
+        state.simpanan &&
+        state.simpanan.jenisSimpananLoaded &&
+        state.simpanan.jenisSimpananItems.length > 0
+      ) {
+        return false;
+      }
+      return true;
+    },
   },
 );
 
@@ -329,6 +393,7 @@ interface SimpananState {
   loadingJenisSimpanan: boolean;
   loadingJenisSimpananMutation: boolean;
   jenisSimpananError: string | null;
+  lastFetchedSavings: number | null;
   error: string | null;
 }
 
@@ -349,6 +414,7 @@ const initialState: SimpananState = {
   loadingJenisSimpanan: false,
   loadingJenisSimpananMutation: false,
   jenisSimpananError: null,
+  lastFetchedSavings: null,
   error: null,
 };
 
@@ -383,6 +449,7 @@ const simpananSlice = createSlice({
       .addCase(fetchSimpanan.fulfilled, (state, action) => {
         state.loadingAll = false;
         state.allItems = action.payload;
+        state.lastFetchedSavings = Date.now();
       })
       .addCase(fetchSimpanan.rejected, (state, action) => {
         state.loadingAll = false;
@@ -400,6 +467,7 @@ const simpananSlice = createSlice({
       .addCase(createSimpananTransaksi.fulfilled, (state, action) => {
         state.loadingCreate = false;
         state.allItems.unshift(action.payload);
+        state.lastFetchedSavings = null;
       })
       .addCase(createSimpananTransaksi.rejected, (state, action) => {
         state.loadingCreate = false;
@@ -412,6 +480,7 @@ const simpananSlice = createSlice({
       // SUBMIT SAVINGS DEPOSIT (MEMBER)
       .addCase(submitSavingsDeposit.fulfilled, (state, action) => {
         state.allItems.unshift(action.payload.transaction);
+        state.lastFetchedSavings = null;
       })
 
       // VERIFY SAVINGS DEPOSIT (ADMIN)

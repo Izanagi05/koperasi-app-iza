@@ -265,46 +265,58 @@ export default function Hero({ onNavigate }: HeroProps) {
           </div>
         </div>
 
-        {/* Separator Strip */}
-        <div className="mt-20 pt-8 border-t border-stone-200">
-          <div className="flex flex-wrap items-center justify-between gap-4 text-xs font-bold text-stone-500 tracking-wider uppercase">
-            <span className="text-stone-300 font-light text-base">+</span>
-
-            <span className="hover:text-emerald-800 transition-colors">
+        {/* Separator Strip: Logo row with Plus '+' Signs */}
+        <div className="mt-14 sm:mt-20 pt-7 border-t border-stone-200">
+          {/* Desktop & Tablet: Clean Static Row */}
+          <div className="hidden md:flex items-center justify-between gap-6 text-xs font-semibold text-stone-500 tracking-wider uppercase">
+            <span className="text-stone-300 font-light text-base select-none">+</span>
+            <span className="hover:text-emerald-700 transition-colors">
               Akta Pendirian No. 29/2023
             </span>
-
-            <span className="text-stone-300 font-light text-base">+</span>
-
-            <span className="hover:text-emerald-800 transition-colors">
+            <span className="text-stone-300 font-light text-base select-none">+</span>
+            <span className="hover:text-emerald-700 transition-colors">
               Purna Pekerja Migran (PMI)
             </span>
-
-            <span className="text-stone-300 font-light text-base">+</span>
-
-            <span className="hover:text-emerald-800 transition-colors">
+            <span className="text-stone-300 font-light text-base select-none">+</span>
+            <span className="hover:text-emerald-700 transition-colors">
               Kabupaten Indramayu
             </span>
-
-            <span className="text-stone-300 font-light text-base">+</span>
-
-            <span className="hover:text-emerald-800 transition-colors">
-              Dewan Pengawas & RAT
+            <span className="text-stone-300 font-light text-base select-none">+</span>
+            <span className="hover:text-emerald-700 transition-colors">
+              Pengawasan Dewan & RAT
             </span>
+            <span className="text-stone-300 font-light text-base select-none">+</span>
+          </div>
 
-            <span className="text-stone-300 font-light text-base">+</span>
-
-            <span className="hover:text-emerald-800 transition-colors">
-              Asas Kekeluargaan
-            </span>
-
-            <span className="text-stone-300 font-light text-base">+</span>
-
-            <span className="hover:text-emerald-800 transition-colors">
-              Unit Usaha Produktif
-            </span>
-
-            <span className="text-stone-300 font-light text-base">+</span>
+          {/* Mobile Devices: Smooth Infinite Marquee Ticker */}
+          <div className="md:hidden overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_24px,black_calc(100%-24px),transparent)]">
+            <div className="flex w-max items-center animate-marquee">
+              {/* Loop Part 1 */}
+              <div className="flex items-center gap-5 text-[11px] font-semibold text-stone-500 tracking-wider uppercase shrink-0 pr-5">
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Akta Pendirian No. 29/2023</span>
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Purna Pekerja Migran (PMI)</span>
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Kabupaten Indramayu</span>
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Pengawasan Dewan & RAT</span>
+              </div>
+              {/* Loop Part 2 (Duplicate for Seamless Infinite Loop) */}
+              <div
+                className="flex items-center gap-5 text-[11px] font-semibold text-stone-500 tracking-wider uppercase shrink-0 pr-5"
+                aria-hidden="true"
+              >
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Akta Pendirian No. 29/2023</span>
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Purna Pekerja Migran (PMI)</span>
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Kabupaten Indramayu</span>
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Pengawasan Dewan & RAT</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>

@@ -60,6 +60,7 @@ export interface SavingsMutationApiItem {
   id_transaksi_simpanan: number;
   id_simpanan: number;
   id_anggota: number;
+  jenis_transaksi?: "setor" | "tarik" | string;
   nominal: string | number;
   tanggal_pembayaran: string;
   metode_pembayaran: string;
@@ -87,6 +88,7 @@ export interface SavingsMutationRow {
   typeId: string;
   typeCode: string;
   typeName: string;
+  transactionKind: "setor" | "tarik";
 
   amount: number;
   transactionDate: string;
@@ -104,6 +106,10 @@ interface SimpananMutationTableProps {
   transactions: SavingsMutationApiItem[];
   savingsTypes: SavingsTypeOption[];
   loading?: boolean;
+  canVerify?: boolean;
+  onApprove?: (row: SavingsMutationRow) => void;
+  onReject?: (row: SavingsMutationRow) => void;
+  onRefresh?: () => void | Promise<void>;
 }
 
 /**
@@ -115,6 +121,10 @@ function mapSavingsMutation(
   const savings = item.simpanan;
   const savingsType = savings?.jenis_simpanan;
   const member = item.anggota;
+  const transactionKind: "setor" | "tarik" =
+    String(item.jenis_transaksi || "setor").toLowerCase() === "tarik"
+      ? "tarik"
+      : "setor";
 
   return {
     id: item.id_transaksi_simpanan,
@@ -136,6 +146,7 @@ function mapSavingsMutation(
 
     typeCode: savingsType?.kode ?? "-",
     typeName: savingsType?.nama ?? "-",
+    transactionKind,
 
     amount: Number(item.nominal ?? 0),
 
@@ -263,6 +274,10 @@ export function SimpananMutationTable({
   transactions,
   savingsTypes,
   loading = false,
+  canVerify = false,
+  onApprove,
+  onReject,
+  onRefresh,
 }: SimpananMutationTableProps) {
   /**
    * Mapping data API ke format tabel.
@@ -294,7 +309,8 @@ export function SimpananMutationTable({
               : type.name,
       count: rows.filter(
         (transaction) =>
-          transaction.typeId === type.id,
+          transaction.typeId === type.id ||
+          transaction.typeCode.toUpperCase() === type.code.toUpperCase(),
       ).length,
     })),
   ];
@@ -416,11 +432,59 @@ export function SimpananMutationTable({
       header: "Nominal Transaksi",
       align: "right",
       render: (transaction) => (
-        <span className="font-bold text-[#09A46E] tabular-nums whitespace-nowrap">
-          Rp{formatCurrency(transaction.amount)}
+        <span
+          className={`font-bold tabular-nums whitespace-nowrap ${
+            transaction.transactionKind === "tarik" ? "text-rose-700" : "text-[#09A46E]"
+          }`}
+        >
+          {transaction.transactionKind === "tarik" ? "-" : "+"}Rp
+          {formatCurrency(transaction.amount)}
         </span>
       ),
     },
+
+    ...(canVerify
+      ? ([
+          {
+            key: "actions",
+            header: "Aksi",
+            align: "center",
+            render: (transaction: SavingsMutationRow) => {
+              const st = transaction.status?.toLowerCase();
+              const isPending =
+                st === "menunggu" || st === "menunggu_verifikasi" || st === "pending";
+              if (!isPending) {
+                return <span className="text-xs text-[#7A857F]">-</span>;
+              }
+              return (
+                <div
+                  className="flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {onApprove && (
+                    <button
+                      type="button"
+                      onClick={() => onApprove(transaction)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#09A46E] hover:bg-[#078559] text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
+                    >
+                      Terima
+                    </button>
+                  )}
+                  {onReject && (
+                    <button
+                      type="button"
+                      onClick={() => onReject(transaction)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#DCE3DE] bg-white hover:bg-rose-50 text-rose-700 hover:border-rose-200 text-[11px] font-medium transition-colors cursor-pointer"
+                    >
+                      Tolak
+                    </button>
+                  )}
+                </div>
+              );
+            },
+          },
+        ] as BaseTableColumn<SavingsMutationRow>[])
+      : []),
   ];
 
   return (
@@ -472,6 +536,7 @@ export function SimpananMutationTable({
        */
       loading={loading}
       loadingLabel="Memuat mutasi simpanan..."
+      onRefresh={onRefresh}
       emptyTitle="Tidak Ada Mutasi Simpanan"
       emptyDescription="Belum ada transaksi simpanan yang tercatat."
       emptyIcon={<IconSimpanan size={28} />}

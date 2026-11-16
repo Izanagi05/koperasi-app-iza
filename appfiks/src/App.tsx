@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { RouterProvider } from "react-router-dom";
 import { router } from "@/router";
 import AuthBootstrap from "@/components/auth/AuthBootstrap";
+import { LoadingProvider } from "@/context/LoadingContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { fetchAnggotaDetail } from "@/store/slices/anggotaSlice";
 import { fetchSimpanan } from "@/store/slices/simpananSlice";
@@ -57,8 +58,10 @@ function AppDataBootstrap() {
 export default function App() {
   return (
     <AuthBootstrap>
-      <AppDataBootstrap />
-      <RouterProvider router={router} />
+      <LoadingProvider>
+        <AppDataBootstrap />
+        <RouterProvider router={router} />
+      </LoadingProvider>
     </AuthBootstrap>
   );
 }

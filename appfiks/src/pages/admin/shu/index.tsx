@@ -5,10 +5,14 @@ import { StatCard } from "@/components/ui/StatCard";
 import PageHeader, { Card } from "@/components/common/PageHeader";
 import StatusBadge from "@/components/common/StatusBadge";
 import CalcSelect from "@/components/shu/CalcSelect";
+import { FinancialReportsSkeleton } from "@/components/ui/Skeleton";
 import { rp } from "@/utils/format";
 
 export default function AdminShuIndexPage() {
   const { shu, calc, period, scheme, recipients, setId } = useShuCalc();
+  if ((shu.loadingCalculations || shu.loadingPeriods) && shu.calculations.length === 0) {
+    return <FinancialReportsSkeleton />;
+  }
   const anggota = recipients.filter((r) => r.recipientType === "MEMBER");
   const anggotaGross = anggota.reduce((s, r) => s + r.grossShu, 0);
   const topAlloc = calc ? shu.allocations.filter((a) => a.calculationId === calc.id).filter((a) => { const c = shu.schemeComponents.find((x) => x.id === a.schemeComponentId); return c && !c.parentComponentId; }) : [];

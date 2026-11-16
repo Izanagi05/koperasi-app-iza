@@ -16,7 +16,7 @@ import {
   fetchShuSchemes as fetchShuSchemesThunk,
 } from '../store/slices/shuSlice'
 import { fetchKeuanganTransaksi as fetchKeuanganTransaksiThunk } from '../store/slices/keuanganSlice'
-import { fetchCmsPages as fetchCmsPagesThunk } from '../store/slices/kontenSlice'
+import { ambilKontenCmsAdmin as fetchCmsAdminContentThunk } from '../store/slices/cmsSlice'
 import { fetchLogAuditLogs as fetchLogAuditLogsThunk } from '../store/slices/logAuditSlice'
 
 type DispatchableAction = { type: string; payload?: unknown }
@@ -70,8 +70,8 @@ export const fetchAnggotaShuRows = (dispatch: AppDispatch, year: number) =>
 export const fetchKeuanganTransaksi = (dispatch: AppDispatch, query?: Parameters<typeof fetchKeuanganTransaksiThunk>[0]) =>
   dispatch(fetchKeuanganTransaksiThunk(query)).unwrap()
 
-export const fetchCmsPages = (dispatch: AppDispatch) =>
-  dispatch(fetchCmsPagesThunk()).unwrap()
+export const fetchCmsAdminContent = (dispatch: AppDispatch) =>
+  dispatch(fetchCmsAdminContentThunk()).unwrap()
 
 export const fetchLogAuditRecords = (dispatch: AppDispatch, query?: Parameters<typeof fetchLogAuditLogsThunk>[0]) =>
   dispatch(fetchLogAuditLogsThunk(query)).unwrap()

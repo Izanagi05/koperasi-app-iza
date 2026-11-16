@@ -1,13 +1,14 @@
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { activateAnggotaAfterBasicSimpanan, fetchAnggota } from "@/store/slices/anggotaSlice";
+import { fetchAnggota } from "@/store/slices/anggotaSlice";
 import {
   createSimpananTransaksi,
   fetchSimpanan,
   fetchJenisSimpanan,
   verifySavingsDeposit,
 } from "@/store/slices/simpananSlice";
+import { fetchAkunKasBank } from "@/store/slices/akuntansiSlice";
 import { fetchCashTransaksi, fetchKeuanganOverview } from "@/store/slices/keuanganSlice";
 import { hasPermission } from "@/services/rbac";
 import { COOPERATIVE_RULES } from "@/config/constants/rules";
@@ -15,6 +16,8 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { StatCard } from "@/components/ui/StatCard";
 import { Badge } from "@/components/ui/Badge";
+import { useLoading } from "@/context/LoadingContext";
+import { SavingsManagementSkeleton } from "@/components/ui/Skeleton";
 import {
   BaseTable,
   type BaseTableColumn,
@@ -50,6 +53,7 @@ interface NormalizedSavingsRow {
   typeId: string;
   typeCode: "POKOK" | "WAJIB" | "SUKARELA" | string;
   typeName: string;
+  transactionKind: "setor" | "tarik";
   amount: number;
   transactionDate: string;
   period: string;
@@ -101,38 +105,81 @@ export default function SavingsTransactionsView({
   const anggotaList = useAppSelector((state) => state.anggota.allItems);
   const currentUser = useAppSelector((state) => state.autentikasi.currentUser);
   const jenisSimpananList = useAppSelector((state) => state.simpanan.jenisSimpananItems);
+  const referensiSavingsTypes = useAppSelector((state) => state.referensi.savingsTypes);
+  const akunKasBankList = useAppSelector((state) => state.akuntansi.akunKasBank);
 
   const navigate = useNavigate();
+  const roleStr = String(currentUser.role || "").toLowerCase();
   const canWrite =
     hasPermission(currentUser.role, "savings.create") ||
-    currentUser.role === "ketua" ||
-    currentUser.role === "bendahara";
+    roleStr === "admin" ||
+    roleStr === "ketua" ||
+    roleStr === "bendahara";
   const canVerify =
     hasPermission(currentUser.role, "savings.update") ||
-    currentUser.role === "ketua" ||
-    currentUser.role === "bendahara";
+    roleStr === "admin" ||
+    roleStr === "ketua" ||
+    roleStr === "bendahara";
 
   const [notice, notify] = useNotice();
+  const { withActionLoading } = useLoading();
 
   // Load data fresh saat pertama dibuka
   useEffect(() => {
     void dispatch(fetchSimpanan());
     void dispatch(fetchJenisSimpanan());
+    void dispatch(fetchAkunKasBank());
     if (anggotaList.length === 0) {
       void dispatch(fetchAnggota());
     }
   }, [dispatch, anggotaList.length]);
 
+  // Daftar Jenis Simpanan dinamis dari DB (jenis_simpanan)
+  const availableSavingsTypes = useMemo(() => {
+    const rawList =
+      Array.isArray(jenisSimpananList) && jenisSimpananList.length > 0
+        ? jenisSimpananList
+        : Array.isArray(referensiSavingsTypes)
+          ? referensiSavingsTypes
+          : [];
+
+    const mapped = rawList
+      .filter((item: any) => item && item.status_aktif !== false)
+      .map((item: any) => ({
+        id: String(item.id_jenis_simpanan ?? item.id ?? item.kode ?? ""),
+        code: String(item.kode ?? item.code ?? "").toUpperCase(),
+        name: String(item.nama ?? item.name ?? item.kode ?? "Simpanan"),
+        standardAmount: Number(item.nominal_standar ?? item.standardAmount ?? 0) || 0,
+        isMandatory: Boolean(item.wajib_dibayar ?? item.isMandatory),
+      }))
+      .filter((item) => item.code !== "");
+
+    if (mapped.length > 0) return mapped;
+
+    return [
+      { id: "1", code: "POKOK", name: "Simpanan Pokok", standardAmount: 1000000, isMandatory: true },
+      { id: "2", code: "WAJIB", name: "Simpanan Wajib", standardAmount: 50000, isMandatory: true },
+      { id: "3", code: "SUKARELA", name: "Simpanan Sukarela", standardAmount: 0, isMandatory: false },
+    ];
+  }, [jenisSimpananList, referensiSavingsTypes]);
+
+  const activeCashAccounts = useMemo(
+    () => (Array.isArray(akunKasBankList) ? akunKasBankList.filter((a: any) => a?.aktif !== false) : []),
+    [akunKasBankList]
+  );
+
   // Tab Navigasi Utama: Mutasi Terverifikasi vs Antrean Verifikasi Setoran (QRIS/Tunai)
   const [mainTab, setMainTab] = useState<"VERIFIED" | "PENDING">("VERIFIED");
 
-  // State Modal Catat Manual Bendahara
+  // State Modal Catat Manual Pengurus (Bendahara / Ketua / Admin)
   const [openDepositModal, setOpenDepositModal] = useState(false);
-  const [depositKind, setDepositKind] = useState<"WAJIB" | "POKOK" | "SUKARELA">("WAJIB");
+  const [transactionKind, setTransactionKind] = useState<"setor" | "tarik">("setor");
+  const [depositKind, setDepositKind] = useState<string>("WAJIB");
   const [selectedAnggotaId, setSelectedAnggotaId] = useState("");
   const [depositMonths, setDepositMonths] = useState(1);
   const [customAmount, setCustomAmount] = useState<number>(50_000);
-  const [depositMethod, setDepositMethod] = useState<"TUNAI" | "QRIS">("TUNAI");
+  const [depositMethod, setDepositMethod] = useState<"TUNAI" | "TRANSFER" | "QRIS">("TUNAI");
+  const [selectedCashAccountId, setSelectedCashAccountId] = useState<string>("");
   const [depositError, setDepositError] = useState("");
 
   // State Preview Bukti Transfer & Reject Modal
@@ -247,6 +294,10 @@ export default function SavingsTransactionsView({
       }
 
       const amount = Number(s.amount ?? s.nominal ?? 0);
+      const transactionKind: "setor" | "tarik" =
+        String(s.jenis_transaksi || (s as any).transactionType || "setor").toLowerCase() === "tarik"
+          ? "tarik"
+          : "setor";
       const transactionDate = s.transactionDate || s.tanggal_pembayaran || (s as any).created_at || "";
       const period = s.periode || "";
       const paymentMethod = s.paymentMethod || s.metode_pembayaran || "TUNAI";
@@ -264,6 +315,7 @@ export default function SavingsTransactionsView({
         typeId,
         typeCode,
         typeName,
+        transactionKind,
         amount,
         transactionDate,
         period,
@@ -300,105 +352,188 @@ export default function SavingsTransactionsView({
   // Data baris aktif sesuai tab
   const activeDataRows = mainTab === "PENDING" ? pendingRows : verifiedRows;
 
-  // Perhitungan Akumulasi KPI
+  // Perhitungan Akumulasi KPI (Setor - Tarik)
+  const netByRow = (r: NormalizedSavingsRow) =>
+    r.transactionKind === "tarik" ? -r.amount : r.amount;
+
   const totalPokok = verifiedRows
     .filter((r) => r.typeCode === "POKOK" && !r.isRejected)
-    .reduce((sum, r) => sum + r.amount, 0);
+    .reduce((sum, r) => sum + netByRow(r), 0);
 
   const totalWajib = verifiedRows
     .filter((r) => r.typeCode === "WAJIB" && !r.isRejected)
-    .reduce((sum, r) => sum + r.amount, 0);
+    .reduce((sum, r) => sum + netByRow(r), 0);
 
-  const totalSukarela = verifiedRows
-    .filter((r) => r.typeCode === "SUKARELA" && !r.isRejected)
-    .reduce((sum, r) => sum + r.amount, 0);
+  const totalAllConfirmed = verifiedRows
+    .filter((r) => !r.isRejected)
+    .reduce((sum, r) => sum + netByRow(r), 0);
 
-  const totalAllConfirmed = totalPokok + totalWajib + totalSukarela;
+  // Filter jenis simpanan dinamis dari data jenisSimpanan untuk BaseTable
+  const tableFilters: BaseTableFilter[] = useMemo(() => {
+    const base: BaseTableFilter[] = [
+      {
+        value: "ALL",
+        label: "Semua",
+        count: activeDataRows.length,
+        all: true,
+      },
+    ];
+    const codesInTypes = new Set<string>();
+    availableSavingsTypes.forEach((j) => {
+      const code = (j.code || "").toUpperCase();
+      if (!code || codesInTypes.has(code)) return;
+      codesInTypes.add(code);
+      base.push({
+        value: code,
+        label: j.name?.replace(/^Simpanan\s+/i, "") || code,
+        count: activeDataRows.filter((r) => r.typeCode === code).length,
+      });
+    });
+    return base;
+  }, [activeDataRows, availableSavingsTypes]);
 
-  // Filter jenis simpanan untuk BaseTable
-  const tableFilters: BaseTableFilter[] = [
-    {
-      value: "ALL",
-      label: "Semua",
-      count: activeDataRows.length,
-      all: true,
-    },
-    {
-      value: "POKOK",
-      label: "Pokok",
-      count: activeDataRows.filter((r) => r.typeCode === "POKOK").length,
-    },
-    {
-      value: "WAJIB",
-      label: "Wajib",
-      count: activeDataRows.filter((r) => r.typeCode === "WAJIB").length,
-    },
-    {
-      value: "SUKARELA",
-      label: "Sukarela",
-      count: activeDataRows.filter((r) => r.typeCode === "SUKARELA").length,
-    },
-  ];
+  // Dynamic values jenis simpanan terpilih
+  const selectedJenisObj = useMemo(
+    () =>
+      availableSavingsTypes.find(
+        (j) =>
+          (j.code || "").toUpperCase() === depositKind.toUpperCase() ||
+          String(j.id) === depositKind
+      ),
+    [availableSavingsTypes, depositKind]
+  );
 
-  // Dynamic values simpanan wajib
-  const jenisWajib = jenisSimpananList.find((j) => (j.kode || "").toUpperCase() === "WAJIB");
+  const jenisWajib = availableSavingsTypes.find((j) => (j.code || "").toUpperCase() === "WAJIB");
   const monthlySavingsAmount =
-    Number(jenisWajib?.nominal_standar) || COOPERATIVE_RULES.MONTHLY_SAVINGS || 50_000;
+    Number(jenisWajib?.standardAmount) || COOPERATIVE_RULES.MONTHLY_SAVINGS || 50_000;
 
-  // Anggota aktif untuk modal
-  const eligibleAnggota =
-    depositKind === "POKOK"
-      ? anggotaList.filter((m) => m.status === "PAYMENT_PENDING")
-      : anggotaList.filter((m) => m.status === "ACTIVE" || m.status === "aktif");
+  const jenisPokok = availableSavingsTypes.find((j) => (j.code || "").toUpperCase() === "POKOK");
+  const targetSpAmount = Number(jenisPokok?.standardAmount) || 1_000_000;
 
-  // Handler Submit Pencatatan Manual Bendahara
+  // Anggota yang memenuhi syarat sesuai jenis simpanan & arah transaksi
+  const eligibleAnggota = useMemo(() => {
+    if (depositKind.toUpperCase() === "POKOK" && transactionKind === "setor") {
+      // Bisa calon anggota menunggu_sp (setoran awal offline) ATAU anggota aktif yang cicil SP < targetSpAmount
+      return anggotaList.filter((m) => {
+        const rawSt = String(m.status_keanggotaan || m.status || "").toLowerCase();
+        const isWaitingSp = rawSt === "menunggu_sp" || m.status === "PAYMENT_PENDING";
+        const isActive = rawSt === "aktif" || m.status === "ACTIVE";
+        if (!isWaitingSp && !isActive) return false;
+        const paidSp = Number(m.total_simpanan_pokok ?? m.basicSavingsPaid ?? 0);
+        return paidSp < targetSpAmount;
+      });
+    }
+    return anggotaList.filter((m) => {
+      const rawSt = String(m.status_keanggotaan || m.status || "").toLowerCase();
+      return rawSt === "aktif" || m.status === "ACTIVE";
+    });
+  }, [anggotaList, depositKind, transactionKind, targetSpAmount]);
+
+  // Detail anggota terpilih untuk hitung batas anti-overpay SP
+  const selectedMemberObj = useMemo(() =>
+    anggotaList.find((m) => String(m.id_anggota || m.id) === String(selectedAnggotaId)),
+    [anggotaList, selectedAnggotaId]
+  );
+
+  const spRemainingForSelected = useMemo(() => {
+    if (!selectedMemberObj) return targetSpAmount;
+    const verifiedSp = Number(
+      selectedMemberObj.total_simpanan_pokok ?? selectedMemberObj.basicSavingsPaid ?? 0
+    );
+    const pendingSp = pendingRows
+      .filter(
+        (r) =>
+          String(r.memberId) === String(selectedMemberObj.id_anggota || selectedMemberObj.id) &&
+          r.typeCode === "POKOK"
+      )
+      .reduce((sum, r) => sum + r.amount, 0);
+    return Math.max(0, targetSpAmount - (verifiedSp + pendingSp));
+  }, [selectedMemberObj, pendingRows, targetSpAmount]);
+
+  // Handler Submit Pencatatan Manual Pengurus (Otomatis Diterima)
   const handleSaveManualDeposit = async () => {
     if (!selectedAnggotaId) return setDepositError("Silakan pilih anggota.");
-    if (depositKind === "WAJIB" && !(depositMonths >= 1 && depositMonths <= 24)) {
+
+    const isWajibSetor = depositKind.toUpperCase() === "WAJIB" && transactionKind === "setor";
+    const nominal = isWajibSetor
+      ? depositMonths * monthlySavingsAmount
+      : Number(customAmount || 0);
+
+    if (isWajibSetor && !(depositMonths >= 1 && depositMonths <= 24)) {
       return setDepositError("Jumlah bulan setoran wajib antara 1-24 bulan.");
     }
-    if (depositKind === "SUKARELA" && customAmount < 10_000) {
-      return setDepositError("Nominal simpanan sukarela minimal Rp10.000.");
+    if (!isWajibSetor && nominal <= 0) {
+      return setDepositError("Nominal transaksi harus lebih dari Rp0.");
+    }
+    if (depositKind.toUpperCase() === "POKOK" && transactionKind === "setor") {
+      if (nominal > spRemainingForSelected) {
+        return setDepositError(
+          `Melebihi sisa kewajiban Simpanan Pokok (${rp(spRemainingForSelected)}).`
+        );
+      }
+      const rawSt = String(
+        selectedMemberObj?.status_keanggotaan || selectedMemberObj?.status || ""
+      ).toLowerCase();
+      const isWaitingSp =
+        rawSt === "menunggu_sp" || selectedMemberObj?.status === "PAYMENT_PENDING";
+      if (isWaitingSp && nominal < 100_000) {
+        return setDepositError(
+          "Setoran awal Simpanan Pokok untuk aktivasi anggota minimal Rp100.000."
+        );
+      }
     }
 
     try {
       const today = new Date().toISOString().slice(0, 10);
-      if (depositKind === "POKOK") {
-        const receiptNumber = `SP-${Date.now().toString().slice(-6)}`;
-        await dispatch(
-          activateAnggotaAfterBasicSimpanan({
-            memberId: selectedAnggotaId,
-            payment: { receiptNumber, date: today },
-          })
-        ).unwrap();
-        void dispatch(fetchSimpanan());
-        void dispatch(fetchCashTransaksi());
-        void dispatch(fetchKeuanganOverview());
-      } else {
-        const nominal = depositKind === "WAJIB" ? depositMonths * monthlySavingsAmount : customAmount;
-        await dispatch(
-          createSimpananTransaksi({
-            memberId: selectedAnggotaId,
-            type: depositKind,
-            amount: nominal,
-            transactionDate: today,
-            method: depositMethod,
-            notes: `Setoran manual bendahara (${depositKind}) via ${depositMethod}`,
-          })
-        ).unwrap();
-        void dispatch(fetchCashTransaksi());
-        void dispatch(fetchKeuanganOverview());
-      }
+      await withActionLoading(
+        async () => {
+          await dispatch(
+            createSimpananTransaksi({
+              memberId: selectedAnggotaId,
+              type: depositKind,
+              id_jenis_simpanan: selectedJenisObj?.id
+                ? Number(selectedJenisObj.id)
+                : undefined,
+              jenis_transaksi: transactionKind,
+              amount: nominal,
+              transactionDate: today,
+              method: depositMethod,
+              id_akun_kas_bank: selectedCashAccountId ? Number(selectedCashAccountId) : undefined,
+              cashAccountId: selectedCashAccountId ? Number(selectedCashAccountId) : undefined,
+              status: "diterima",
+              notes: `${
+                transactionKind === "tarik" ? "Penarikan" : "Setoran"
+              } manual pengurus (${selectedJenisObj?.name || depositKind}) via ${depositMethod}`,
+            })
+          ).unwrap();
+
+          void dispatch(fetchSimpanan());
+          void dispatch(fetchAnggota());
+          void dispatch(fetchAkunKasBank());
+          void dispatch(fetchCashTransaksi());
+          void dispatch(fetchKeuanganOverview());
+          return true;
+        },
+        {
+          title: `Mencatat ${transactionKind === "tarik" ? "Penarikan" : "Setoran"} Simpanan`,
+          description: "Membukukan transaksi simpanan anggota ke kas koperasi...",
+          icon: "cash",
+          successMessage: depositKind.toUpperCase() === "POKOK" && transactionKind === "setor"
+            ? "Simpanan Pokok berhasil dibukukan & status anggota diperbarui."
+            : `${transactionKind === "tarik" ? "Penarikan" : "Setoran"} ${selectedJenisObj?.name || depositKind} berhasil dicatat.`,
+        }
+      );
 
       notify(
-        depositKind === "POKOK"
-          ? "Simpanan pokok berhasil dibukukan dan anggota diaktifkan."
-          : `Setoran ${depositKind} berhasil dicatat.`
+        depositKind.toUpperCase() === "POKOK" && transactionKind === "setor"
+          ? "Simpanan Pokok berhasil dibukukan (Otomatis Diterima) & status anggota diperbarui."
+          : `${
+              transactionKind === "tarik" ? "Penarikan" : "Setoran"
+            } ${selectedJenisObj?.name || depositKind} berhasil dicatat dan langsung diterima.`
       );
       setOpenDepositModal(false);
       setSelectedAnggotaId("");
       setDepositError("");
-      void dispatch(fetchSimpanan());
     } catch (caught: unknown) {
       setDepositError(
         caught instanceof Error ? caught.message : "Transaksi simpanan gagal diproses."
@@ -406,51 +541,89 @@ export default function SavingsTransactionsView({
     }
   };
 
-  // Handler Verifikasi Setoran oleh Bendahara
+  // Handler Verifikasi Setoran oleh Bendahara / Ketua
   const handleApproveDeposit = async (row: NormalizedSavingsRow) => {
     const nominalStr = rp(row.amount);
     if (
       !confirm(
-        `Konfirmasi penerimaan setoran ${row.typeName} senilai ${nominalStr} dari ${row.memberName}? Dana akan dibukukan ke Kas Koperasi.`
+        `Konfirmasi penerimaan ${
+          row.transactionKind === "tarik" ? "penarikan" : "setoran"
+        } ${row.typeName} senilai ${nominalStr} dari ${row.memberName}? Dana akan dibukukan ke Kas/Bank Koperasi.`
       )
     ) {
       return;
     }
 
     try {
-      await dispatch(
-        verifySavingsDeposit({
-          savingsId: String(row.raw.id || row.raw.id_transaksi_simpanan || row.id),
-          isApproved: true,
-        })
-      ).unwrap();
+      await withActionLoading(
+        async () => {
+          await dispatch(
+            verifySavingsDeposit({
+              savingsId: String(row.raw.id || row.raw.id_transaksi_simpanan || row.id),
+              isApproved: true,
+            })
+          ).unwrap();
 
-      notify(`Setoran ${row.referenceNumber} dari ${row.memberName} berhasil disetujui & dibukukan.`);
-      void dispatch(fetchSimpanan());
-      void dispatch(fetchCashTransaksi());
-      void dispatch(fetchKeuanganOverview());
+          void dispatch(fetchSimpanan());
+          void dispatch(fetchAnggota());
+          void dispatch(fetchAkunKasBank());
+          void dispatch(fetchCashTransaksi());
+          void dispatch(fetchKeuanganOverview());
+          return true;
+        },
+        {
+          title: "Menyetujui Setoran Simpanan",
+          description: "Membukukan dana masuk ke rekening kas dan mencatat verifikasi transaksi...",
+          icon: "verify",
+          successMessage: `Transaksi ${row.referenceNumber} berhasil disetujui & dibukukan.`,
+        }
+      );
+
+      notify(
+        `Transaksi ${row.referenceNumber} dari ${row.memberName} berhasil disetujui & dibukukan.`
+      );
     } catch (err: any) {
-      notify(err.message || "Gagal memverifikasi setoran.", "error");
+      notify(err.message || "Gagal memverifikasi transaksi.", "error");
     }
+  };
+
+  const handleRefresh = async () => {
+    await Promise.all([
+      dispatch(fetchSimpanan()),
+      dispatch(fetchJenisSimpanan()),
+      dispatch(fetchAnggota()),
+    ]);
   };
 
   // Handler Tolak Setoran
   const handleExecuteReject = async () => {
     if (!rejectModalItem) return;
     try {
-      await dispatch(
-        verifySavingsDeposit({
-          savingsId: String(
-            rejectModalItem.raw.id || rejectModalItem.raw.id_transaksi_simpanan || rejectModalItem.id
-          ),
-          isApproved: false,
-          rejectionReason,
-        })
-      ).unwrap();
+      await withActionLoading(
+        async () => {
+          await dispatch(
+            verifySavingsDeposit({
+              savingsId: String(
+                rejectModalItem.raw.id || rejectModalItem.raw.id_transaksi_simpanan || rejectModalItem.id
+              ),
+              isApproved: false,
+              rejectionReason,
+            })
+          ).unwrap();
+
+          void dispatch(fetchSimpanan());
+          setRejectModalItem(null);
+          return true;
+        },
+        {
+          title: "Menolak Bukti Pembayaran Simpanan",
+          description: "Mencatat penolakan setoran dan mengirimkan notifikasi ke anggota...",
+          icon: "trash",
+          successMessage: `Setoran ${rejectModalItem.referenceNumber} telah ditolak.`,
+        }
+      );
 
       notify(`Setoran ${rejectModalItem.referenceNumber} telah ditolak.`);
-      setRejectModalItem(null);
-      void dispatch(fetchSimpanan());
     } catch (err: any) {
       notify(err.message || "Gagal menolak setoran.", "error");
     }
@@ -596,8 +769,13 @@ export default function SavingsTransactionsView({
       header: "Nominal",
       align: "right",
       render: (row) => (
-        <span className="font-bold text-[#09A46E] tabular-nums whitespace-nowrap">
-          +{rp(row.amount)}
+        <span
+          className={`font-bold tabular-nums whitespace-nowrap ${
+            row.transactionKind === "tarik" ? "text-rose-700" : "text-[#09A46E]"
+          }`}
+        >
+          {row.transactionKind === "tarik" ? "-" : "+"}
+          {rp(row.amount)}
         </span>
       ),
     },
@@ -646,6 +824,10 @@ export default function SavingsTransactionsView({
       },
     },
   ];
+
+  if (simpananLoading && (!simpananList || simpananList.length === 0)) {
+    return <SavingsManagementSkeleton />;
+  }
 
   return (
     <div className="space-y-6">
@@ -780,6 +962,7 @@ export default function SavingsTransactionsView({
         toolbarLayout="inline"
         showFilterCount={false}
         showTotalCount={false}
+        onRefresh={handleRefresh}
         loading={simpananLoading}
         loadingLabel="Memuat data mutasi simpanan..."
         emptyTitle={
@@ -804,44 +987,107 @@ export default function SavingsTransactionsView({
         onRowClick={(row) => setDetailRow(row)}
       />
 
-      {/* Modal Catat Setoran Manual Bendahara */}
+      {/* Modal Catat Transaksi Simpanan Manual oleh Pengurus */}
       <Modal
         isOpen={openDepositModal}
         onClose={() => setOpenDepositModal(false)}
-        title="Catat Setoran Simpanan Manual"
-        subtitle="Oleh bendahara koperasi. Pembayaran tunai/bank dibukukan sah ke kas."
+        title="Catat Transaksi Simpanan Manual (Offline)"
+        subtitle="Oleh pengurus koperasi. Transaksi otomatis diterima & langsung membukukan mutasi kas/bank."
         maxWidth="sm"
       >
         <div className="space-y-3.5 text-xs">
-          <Field label="Jenis Simpanan">
+          <Field label="Arah Transaksi">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setTransactionKind("setor");
+                  setDepositError("");
+                }}
+                className={`py-2 px-3 rounded-xl font-bold border text-xs transition-all cursor-pointer ${
+                  transactionKind === "setor"
+                    ? "bg-[#075D20] text-white border-[#075D20]"
+                    : "bg-white text-[#526158] border-[#DCE3DE] hover:bg-stone-50"
+                }`}
+              >
+                + Setoran (Uang Masuk)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTransactionKind("tarik");
+                  setDepositError("");
+                }}
+                className={`py-2 px-3 rounded-xl font-bold border text-xs transition-all cursor-pointer ${
+                  transactionKind === "tarik"
+                    ? "bg-rose-700 text-white border-rose-700"
+                    : "bg-white text-[#526158] border-[#DCE3DE] hover:bg-stone-50"
+                }`}
+              >
+                - Penarikan (Uang Keluar)
+              </button>
+            </div>
+          </Field>
+
+          <Field label="Jenis Simpanan (Dinamis dari Master Jenis Simpanan)">
             <SelectInput
               value={depositKind}
               onChange={(e) => {
-                setDepositKind(e.target.value as "WAJIB" | "POKOK" | "SUKARELA");
+                const newKind = e.target.value;
+                setDepositKind(newKind);
                 setSelectedAnggotaId("");
+                const matched = availableSavingsTypes.find(
+                  (j) => (j.code || "").toUpperCase() === newKind.toUpperCase()
+                );
+                if (newKind.toUpperCase() === "POKOK") {
+                  setCustomAmount(100_000);
+                } else if (Number(matched?.standardAmount) > 0) {
+                  setCustomAmount(Number(matched?.standardAmount));
+                }
               }}
             >
-              <option value="WAJIB">Simpanan Wajib (Rutin Bulanan)</option>
-              <option value="SUKARELA">Simpanan Sukarela</option>
-              <option value="POKOK">Simpanan Pokok (Calon Anggota Terverifikasi)</option>
+              {availableSavingsTypes.map((j) => {
+                const code = (j.code || "").toUpperCase();
+                return (
+                  <option key={j.id || code} value={code}>
+                    {j.name || code} ({code})
+                    {Number(j.standardAmount) > 0 ? ` — Standar ${rp(Number(j.standardAmount))}` : ""}
+                  </option>
+                );
+              })}
             </SelectInput>
           </Field>
 
           <Field label="Pilih Anggota">
             <SelectInput
               value={selectedAnggotaId}
-              onChange={(e) => setSelectedAnggotaId(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSelectedAnggotaId(val);
+                if (depositKind.toUpperCase() === "POKOK" && transactionKind === "setor") {
+                  const m = anggotaList.find((item) => String(item.id_anggota || item.id) === val);
+                  const paid = Number(m?.total_simpanan_pokok ?? m?.basicSavingsPaid ?? 0);
+                  setCustomAmount(paid === 0 ? 100_000 : Math.min(100_000, Math.max(0, targetSpAmount - paid)));
+                }
+              }}
             >
               <option value="">Pilih Anggota...</option>
-              {eligibleAnggota.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.fullName || m.nama_lengkap} ({m.memberNumber || m.nomor_anggota || "-"})
-                </option>
-              ))}
+              {eligibleAnggota.map((m) => {
+                const mId = String(m.id_anggota || m.id);
+                const rawSt = String(m.status_keanggotaan || m.status || "").toLowerCase();
+                const isWaitingSp = rawSt === "menunggu_sp" || m.status === "PAYMENT_PENDING";
+                return (
+                  <option key={mId} value={mId}>
+                    {m.fullName || m.nama_lengkap} (
+                    {m.memberNumber || m.nomor_anggota || `ID #${mId}`}
+                    {isWaitingSp ? " — Menunggu SP Awal" : ""})
+                  </option>
+                );
+              })}
             </SelectInput>
           </Field>
 
-          {depositKind === "WAJIB" && (
+          {depositKind.toUpperCase() === "WAJIB" && transactionKind === "setor" ? (
             <Field
               label="Jumlah Bulan Setoran"
               hint={`Total ${rp(depositMonths * monthlySavingsAmount)} (@${rp(monthlySavingsAmount)}/bln)`}
@@ -854,13 +1100,25 @@ export default function SavingsTransactionsView({
                 onChange={(e) => setDepositMonths(Number(e.target.value))}
               />
             </Field>
-          )}
-
-          {depositKind === "SUKARELA" && (
-            <Field label="Nominal Simpanan Sukarela (Rp)">
+          ) : (
+            <Field
+              label={`Nominal ${
+                transactionKind === "tarik" ? "Penarikan" : "Setoran"
+              } ${selectedJenisObj?.name || depositKind} (Rp)`}
+              hint={
+                depositKind.toUpperCase() === "POKOK" && transactionKind === "setor" && selectedAnggotaId
+                  ? `Sisa plafon Simpanan Pokok: ${rp(spRemainingForSelected)} (Maks total Rp1.000.000)`
+                  : undefined
+              }
+            >
               <TextInput
                 type="number"
                 min={10000}
+                max={
+                  depositKind.toUpperCase() === "POKOK" && transactionKind === "setor"
+                    ? spRemainingForSelected
+                    : undefined
+                }
                 step={10000}
                 value={customAmount}
                 onChange={(e) => setCustomAmount(Number(e.target.value))}
@@ -868,27 +1126,52 @@ export default function SavingsTransactionsView({
             </Field>
           )}
 
-          {depositKind === "POKOK" && (
+          {depositKind.toUpperCase() === "POKOK" && transactionKind === "setor" && (
             <p className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE] text-[#526158]">
-              Nominal tetap <strong>{rp(COOPERATIVE_RULES.BASIC_SAVINGS)}</strong>. Status calon
-              anggota akan langsung aktif begitu disimpan.
+              Setoran awal minimal <strong>Rp100.000</strong> (total maksimal{" "}
+              <strong>Rp1.000.000</strong>). Jika anggota berstatus <em>Menunggu SP</em>, status
+              keanggotaan otomatis menjadi <strong>Aktif</strong> dan role menjadi{" "}
+              <strong>Anggota</strong>.
             </p>
           )}
 
-          <Field label="Metode Pembayaran">
-            <SelectInput
-              value={depositMethod}
-              onChange={(e) => setDepositMethod(e.target.value as "TUNAI" | "QRIS")}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Metode Pembayaran">
+              <SelectInput
+                value={depositMethod}
+                onChange={(e) => setDepositMethod(e.target.value as "TUNAI" | "TRANSFER" | "QRIS")}
+              >
+                <option value="TUNAI">Kas Tunai (Offline Kantor)</option>
+                <option value="TRANSFER">Transfer Bank</option>
+                <option value="QRIS">QRIS Koperasi</option>
+              </SelectInput>
+            </Field>
+
+            <Field
+              label={
+                transactionKind === "tarik"
+                  ? "Akun Kas/Bank Asal (Keluar)"
+                  : "Akun Kas/Bank Tujuan (Masuk)"
+              }
             >
-              <option value="TUNAI">Kas Tunai (Di Kantor)</option>
-              <option value="QRIS">QRIS Dinamis</option>
-            </SelectInput>
-          </Field>
+              <SelectInput
+                value={selectedCashAccountId}
+                onChange={(e) => setSelectedCashAccountId(e.target.value)}
+              >
+                <option value="">Otomatis (Sesuai Metode)</option>
+                {activeCashAccounts.map((acc: any) => (
+                  <option key={acc.id_akun_kas_bank} value={String(acc.id_akun_kas_bank)}>
+                    {acc.nama_akun || acc.nama || acc.kode} ({acc.jenis})
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+          </div>
 
           {eligibleAnggota.length === 0 && (
             <p className="text-amber-700 font-medium">
-              {depositKind === "POKOK"
-                ? "Tidak ada calon anggota yang berkasnya sudah disetujui sekretaris."
+              {depositKind.toUpperCase() === "POKOK" && transactionKind === "setor"
+                ? "Tidak ada anggota yang menunggu SP atau memiliki sisa kewajiban SP."
                 : "Belum ada anggota aktif."}
             </p>
           )}
@@ -904,7 +1187,7 @@ export default function SavingsTransactionsView({
               disabled={!selectedAnggotaId}
               onClick={handleSaveManualDeposit}
             >
-              Simpan Setoran
+              Simpan & Terima Langsung
             </Button>
           </div>
         </div>

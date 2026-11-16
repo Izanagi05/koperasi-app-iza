@@ -12,6 +12,10 @@ import {
   verifyKeuanganTransaksi,
   postKeuanganTransaksi,
   cancelKeuanganTransaksi,
+  fetchCashTransaksi,
+  fetchKeuanganOverview,
+  fetchKeuanganCategories,
+  fetchCashBankAccounts,
 } from "@/store/slices/keuanganSlice";
 import TransaksiKeuanganTable from "@/components/keuangan/TransaksiKeuanganTable";
 import CreateTransaksiKeuanganModal, {
@@ -169,6 +173,14 @@ export default function TransactionsView({
           onDirectionFilterChange={setDirectionFilter}
           onStatusTabChange={setStatusTab}
           onRowClick={(tx) => setSelectedDetailId(tx.id)}
+          onRefresh={async () => {
+            await Promise.all([
+              dispatch(fetchCashTransaksi()),
+              dispatch(fetchKeuanganOverview()),
+              dispatch(fetchKeuanganCategories()),
+              dispatch(fetchCashBankAccounts()),
+            ]);
+          }}
         />
       </div>
 

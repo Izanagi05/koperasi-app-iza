@@ -10,12 +10,14 @@ export type FormulirAkunKasBank = Omit<CashBankAccount, "id"> & {
 export default function ModalAkunKasBank({
   value,
   error,
+  saving = false,
   onChange,
   onClose,
   onSave,
 }: {
   value: FormulirAkunKasBank | null;
   error: string;
+  saving?: boolean;
   onChange: (value: FormulirAkunKasBank) => void;
   onClose: () => void;
   onSave: () => void;
@@ -105,10 +107,10 @@ export default function ModalAkunKasBank({
           </label>
           <FormError message={error} />
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={onClose}>
+            <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>
               Batal
             </Button>
-            <Button size="sm" onClick={onSave}>
+            <Button size="sm" onClick={onSave} loading={saving} loadingText="Menyimpan...">
               Simpan
             </Button>
           </div>

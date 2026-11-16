@@ -62,6 +62,35 @@ class KeuanganService
     }
 
     /**
+     * Dapatkan saldo aktual untuk sebuah akun kas/bank.
+     */
+    public static function getSaldoAkunKasBank(int $idAkunKasBank): float
+    {
+        $akun = AkunKasBank::find($idAkunKasBank);
+        if (!$akun) {
+            return 0.0;
+        }
+
+        $saldoAwal = (float) $akun->saldo_awal;
+        $masuk = (float) TransaksiKeuangan::where('id_akun_kas_tujuan', $akun->id_akun_kas_bank)
+            ->whereIn('status', ['dibukukan', 'terverifikasi'])
+            ->sum('nominal');
+        $keluar = (float) TransaksiKeuangan::where('id_akun_kas_asal', $akun->id_akun_kas_bank)
+            ->whereIn('status', ['dibukukan', 'terverifikasi'])
+            ->sum('nominal');
+
+        return $saldoAwal + $masuk - $keluar;
+    }
+
+    /**
+     * Periksa apakah saldo akun kas/bank mencukupi untuk pengeluaran.
+     */
+    public static function cekKecukupanSaldoKas(int $idAkunKasBank, float $nominalKeluar): bool
+    {
+        return self::getSaldoAkunKasBank($idAkunKasBank) >= $nominalKeluar;
+    }
+
+    /**
      * Catat Transaksi Keuangan umum secara terpadu.
      */
     public static function catatTransaksiKeuangan(array $data): TransaksiKeuangan
@@ -91,8 +120,16 @@ class KeuanganService
         }
 
         if (empty($data['nomor_transaksi'])) {
-            $prefix = $arah === 'masuk' ? 'TRX-IN' : ($arah === 'keluar' ? 'TRX-OUT' : 'TRX-MUT');
-            $data['nomor_transaksi'] = sprintf('%s-%s-%04d', $prefix, now()->format('Ymd'), mt_rand(1000, 9999));
+            $referensiModul = strtolower((string) ($data['referensi_modul'] ?? ''));
+            $prefix = match ($referensiModul) {
+                'simpanan' => ($arah === 'keluar' ? 'TRX-SIMP-OUT' : 'TRX-SIMP-IN'),
+                'pinjaman' => ($arah === 'keluar' ? 'TRX-PINJ-OUT' : 'TRX-ANGS-IN'),
+                'unit_usaha' => ($arah === 'keluar' ? 'TRX-BELI-OUT' : 'TRX-JUAL-IN'),
+                'shu' => 'TRX-SHU-OUT',
+                default => ($arah === 'masuk' ? 'TRX-IN' : ($arah === 'keluar' ? 'TRX-OUT' : 'TRX-MUT')),
+            };
+            $refId = !empty($data['referensi_id']) ? (int) $data['referensi_id'] : null;
+            $data['nomor_transaksi'] = NomorUnikService::generateNomorTransaksiKeuangan($prefix, $refId);
         }
 
         if (empty($data['tanggal_transaksi'])) {
@@ -103,46 +140,86 @@ class KeuanganService
             $data['status'] = 'dibukukan';
         }
 
-        return TransaksiKeuangan::create($data);
+        try {
+            return TransaksiKeuangan::create($data);
+        } catch (\Illuminate\Database\QueryException $e) {
+            // Jika terjadi 23505 (unique violation pada sequence primary key), selaraskan sequence PG lalu coba lagi sekali
+            if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'transaksi_keuangan_pkey')) {
+                NomorUnikService::syncSequence('transaksi_keuangan', 'id_transaksi_keuangan');
+                return TransaksiKeuangan::create($data);
+            }
+            throw $e;
+        }
     }
 
     /**
      * Otomatis catat Transaksi Keuangan dari Transaksi Simpanan (Setoran / Penarikan).
      */
-    public static function recordSimpanan(TransaksiSimpanan $trx, ?int $userId = null): ?TransaksiKeuangan
+    public static function recordSimpanan(TransaksiSimpanan $trx, ?int $userId = null, ?int $idAkunKasBank = null): ?TransaksiKeuangan
     {
         if ($trx->id_transaksi_keuangan) {
             return TransaksiKeuangan::find($trx->id_transaksi_keuangan);
         }
 
+        $trx->loadMissing(['simpanan.jenisSimpanan', 'anggota']);
+
         $isTarik = strtolower($trx->jenis_transaksi ?? 'setor') === 'tarik';
         $tipeKode = 'WAJIB';
+        $namaJenis = 'Simpanan Wajib';
 
         if ($trx->simpanan && $trx->simpanan->jenisSimpanan) {
-            $tipeKode = strtoupper($trx->simpanan->jenisSimpanan->kode ?? 'WAJIB');
+            $tipeKode = strtoupper(trim($trx->simpanan->jenisSimpanan->kode ?? 'WAJIB'));
+            $namaJenis = trim($trx->simpanan->jenisSimpanan->nama ?? ('Simpanan ' . $tipeKode));
         }
 
-        $kodeKategori = $isTarik 
-            ? 'PENARIKAN_SIMPANAN' 
-            : match ($tipeKode) {
+        if ($isTarik) {
+            $kodeKategori = 'PENARIKAN_SIMPANAN';
+            $kategori = self::getKategoriByKode($kodeKategori);
+            if (!$kategori) {
+                $kategori = KategoriTransaksiKeuangan::firstOrCreate(
+                    ['kode' => 'PENARIKAN_SIMPANAN'],
+                    [
+                        'nama' => 'Penarikan Simpanan Anggota',
+                        'arah_transaksi' => 'keluar',
+                        'kelompok_laporan' => 'NERACA',
+                        'perlu_verifikasi' => false,
+                        'status_aktif' => true,
+                        'deskripsi' => 'Pengeluaran kas atau bank untuk penarikan simpanan anggota.',
+                    ]
+                );
+            }
+        } else {
+            $kodeKategori = match ($tipeKode) {
                 'POKOK' => 'SIMPANAN_POKOK',
+                'WAJIB' => 'SIMPANAN_WAJIB',
                 'SUKARELA' => 'SIMPANAN_SUKARELA',
-                default => 'SIMPANAN_WAJIB',
+                default => 'SIMPANAN_' . preg_replace('/[^A-Z0-9_]/', '_', $tipeKode),
             };
 
-        $kategori = self::getKategoriByKode($kodeKategori);
-        if (!$kategori) {
-            $kategori = KategoriTransaksiKeuangan::first();
+            $kategori = self::getKategoriByKode($kodeKategori);
+            if (!$kategori) {
+                $kategori = KategoriTransaksiKeuangan::firstOrCreate(
+                    ['kode' => $kodeKategori],
+                    [
+                        'nama' => $namaJenis,
+                        'arah_transaksi' => 'masuk',
+                        'kelompok_laporan' => 'NERACA',
+                        'perlu_verifikasi' => false,
+                        'status_aktif' => true,
+                        'deskripsi' => 'Penerimaan ' . strtolower($namaJenis) . ' anggota.',
+                    ]
+                );
+            }
         }
 
-        $nomorAnggota = $trx->anggota->nomor_anggota ?? 'Anggota';
+        $nomorAnggota = $trx->anggota->nomor_anggota ?? $trx->anggota->nomor_register ?? 'Anggota';
         $namaAnggota = $trx->anggota->nama_lengkap ?? '';
         $jenisStr = $isTarik ? 'Penarikan' : 'Setoran';
-        $deskripsi = sprintf('%s Simpanan %s (%s - %s)', $jenisStr, $tipeKode, $nomorAnggota, $namaAnggota);
+        $deskripsi = sprintf('%s %s (%s - %s)', $jenisStr, $namaJenis, $nomorAnggota, $namaAnggota);
 
         $catatUser = $userId ?? $trx->dicatat_oleh ?? 1;
 
-        $keuangan = self::catatTransaksiKeuangan([
+        $payloadKeuangan = [
             'id_kategori_transaksi' => $kategori->id_kategori_transaksi,
             'nominal' => $trx->nominal,
             'tanggal_transaksi' => $trx->tanggal_pembayaran ?? now()->toDateString(),
@@ -154,7 +231,17 @@ class KeuanganService
             'dicatat_oleh' => $catatUser,
             'diverifikasi_oleh' => $catatUser,
             'diverifikasi_pada' => now(),
-        ]);
+        ];
+
+        if ($idAkunKasBank && $idAkunKasBank > 0) {
+            if ($isTarik) {
+                $payloadKeuangan['id_akun_kas_asal'] = $idAkunKasBank;
+            } else {
+                $payloadKeuangan['id_akun_kas_tujuan'] = $idAkunKasBank;
+            }
+        }
+
+        $keuangan = self::catatTransaksiKeuangan($payloadKeuangan);
 
         $trx->update(['id_transaksi_keuangan' => $keuangan->id_transaksi_keuangan]);
 
@@ -441,6 +528,7 @@ class KeuanganService
             'totalSimpanan' => $totalSimpanan,
             'totalPiutang' => $totalPiutang,
             'saldoKas' => $totalKas,
+            'detailKasBank' => $detailAkun,
             'pendapatanAdmin' => $pendapatanAdmin,
             'totalNilaiBukuAset' => $totalNilaiBukuAset,
             'nilaiPersediaan' => $nilaiPersediaan,

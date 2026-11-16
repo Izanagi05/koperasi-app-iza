@@ -17,17 +17,18 @@ import CalonSteps from "@/components/anggota/CalonSteps";
 import CalonAnggotaSimpananPokok from "@/components/anggota/CalonAnggotaSimpananPokok";
 
 import { fetchAnggotaDocuments } from "@/store/slices/anggotaSlice";
+import type { AnggotaStatus } from "@/types";
 import { rp } from "@/utils/format";
 
 const STATUS_INFORMATION: Record<string, string> = {
   pending:
-    "Pendaftaran Anda sudah tercatat dan sedang menunggu proses verifikasi oleh pengurus.",
+    "Pendaftaran Anda sudah tercatat dan sedang menunggu proses verifikasi berkas oleh pengurus.",
   menunggu_verifikasi:
-    "Pendaftaran Anda sudah tercatat dan sedang menunggu verifikasi berkas oleh pengurus. Pembayaran Simpanan Pokok akan dibuka setelah berkas dinyatakan terverifikasi.",
+    "Pendaftaran Anda sudah tercatat dan sedang menunggu verifikasi data & berkas e-KTP oleh Sekretaris/Ketua. Formulir pembayaran Simpanan Pokok (Rp 100.000) dinonaktifkan sementara dan akan dibuka setelah data Anda dinyatakan terverifikasi.",
   menunggu_revisi:
     "Berkas pendaftaran Anda memerlukan perbaikan. Silakan periksa catatan revisi dari pengurus dan lengkapi kembali dokumen yang diperlukan.",
   menunggu_sp:
-    "Berkas pendaftaran Anda telah melewati tahap verifikasi. Silakan selesaikan pembayaran Simpanan Pokok melalui transfer online atau langsung di kasir koperasi.",
+    "Berkas pendaftaran Anda telah diverifikasi oleh Sekretaris/Ketua. Formulir pembayaran Simpanan Pokok Rp 100.000 telah terbuka. Silakan selesaikan pembayaran via transfer online atau setor tunai di kantor koperasi.",
   aktif:
     "Keanggotaan Anda sudah aktif. Anda dapat melihat informasi simpanan dan riwayat transaksi melalui menu yang tersedia.",
   keluar:
@@ -59,7 +60,7 @@ export default function CalonAnggotaDashboardPage() {
     return <NoAnggotaProfile />;
   }
 
-  const membershipStatus = anggota.status_keanggotaan;
+  const membershipStatus: AnggotaStatus = (anggota.status_keanggotaan ?? "menunggu_verifikasi") as AnggotaStatus;
   const memberName = currentPengguna.name;
   const nomorAnggota = anggota.nomor_anggota;
 
@@ -73,7 +74,7 @@ export default function CalonAnggotaDashboardPage() {
     "Silakan periksa informasi keanggotaan dan simpanan Anda.";
 
   const acceptedDocuments = documents.filter(
-    (document) => document.verificationStatus === "accepted",
+    (document) => document.verificationStatus?.toUpperCase() === "ACCEPTED",
   );
 
   return (
@@ -84,7 +85,11 @@ export default function CalonAnggotaDashboardPage() {
         actions={<AnggotaStatusBadge status={membershipStatus} />}
       />
 
-      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900">
+      <div className={`rounded-2xl border p-4 text-sm font-medium ${
+        membershipStatus === "menunggu_sp" || membershipStatus === "aktif"
+          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+          : "border-amber-200 bg-amber-50 text-amber-900"
+      }`}>
         {nextInformation}
       </div>
 
@@ -93,7 +98,11 @@ export default function CalonAnggotaDashboardPage() {
           label="Simpanan Pokok"
           value={rp(COOPERATIVE_RULES.BASIC_SAVINGS)}
           subValue={
-            alreadyPaid ? "Sudah dibayar" : "Menunggu penyelesaian"
+            alreadyPaid
+              ? "Sudah dibayar"
+              : canPaySavings
+                ? "Menunggu pembayaran"
+                : "Terkunci (menunggu verifikasi)"
           }
         />
 

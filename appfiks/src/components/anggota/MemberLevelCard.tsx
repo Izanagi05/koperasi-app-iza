@@ -6,16 +6,18 @@ import { IconCheck, IconLock, IconTrendingUp } from '@/components/ui/Icons';
 interface MemberLevelCardProps {
   totalSimpananPokok: number;
   levelAkses: number;
+  targetSP?: number;
   onDepositSpClick?: () => void;
 }
 
 export const MemberLevelCard: React.FC<MemberLevelCardProps> = ({
   totalSimpananPokok,
   levelAkses,
+  targetSP = 1_000_000,
   onDepositSpClick,
 }) => {
-  const targetSP = 1_000_000;
-  const progressPercent = Math.min(100, Math.round((totalSimpananPokok / targetSP) * 100));
+  const target = targetSP > 0 ? targetSP : 1_000_000;
+  const progressPercent = Math.min(100, Math.round((totalSimpananPokok / target) * 100));
 
   const getLevelBadge = () => {
     switch (levelAkses) {
@@ -47,7 +49,7 @@ export const MemberLevelCard: React.FC<MemberLevelCardProps> = ({
           </p>
         </div>
 
-        {onDepositSpClick && totalSimpananPokok < targetSP && (
+        {onDepositSpClick && totalSimpananPokok < target && (
           <Button
             variant="outline"
             size="sm"
@@ -67,7 +69,7 @@ export const MemberLevelCard: React.FC<MemberLevelCardProps> = ({
             Progres Pelunasan SP ({progressPercent}%)
           </span>
           <span className="font-mono text-[#17211C] font-bold">
-            Rp {totalSimpananPokok.toLocaleString('id-ID')} / Rp {targetSP.toLocaleString('id-ID')}
+            Rp {totalSimpananPokok.toLocaleString('id-ID')} / Rp {target.toLocaleString('id-ID')}
           </span>
         </div>
         <div className="w-full h-3 bg-[#EAEFEA] rounded-full overflow-hidden p-0.5">

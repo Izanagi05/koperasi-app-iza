@@ -9,6 +9,7 @@ import type {
   ProfitAndLossStatement,
 } from "../../types/cooperative-reports";
 import { apiRequest } from "./client";
+import { ensureArray } from "@/utils/array";
 
 export interface AkuntansiAccountListQuery {
   search?: string;
@@ -100,10 +101,10 @@ export const akuntansiApi = {
   // ACCOUNTING PERIODS
   periods: async (): Promise<AkuntansiPeriod[]> => {
     try {
-      const response = await apiRequest<{ data: AkuntansiPeriod[] }>(
+      const response = await apiRequest<any>(
         "/accounting/periods",
       );
-      return (response as any)?.data?.data ?? response.data;
+      return ensureArray<AkuntansiPeriod>(response);
     } catch (error) {
       handleServiceError(error, "Gagal mengambil periode akuntansi.");
     }
@@ -194,10 +195,10 @@ export const akuntansiApi = {
         params.set("activeOnly", String(query.activeOnly));
       }
 
-      const response = await apiRequest<{ data: AkuntansiAccount[] }>(
+      const response = await apiRequest<any>(
         `/accounting/accounts${params.toString() ? `?${params.toString()}` : ""}`,
       );
-      return (response as any)?.data?.data ?? response.data;
+      return ensureArray<AkuntansiAccount>(response);
     } catch (error) {
       handleServiceError(error, "Gagal mengambil daftar akun akuntansi.");
     }
@@ -234,10 +235,10 @@ export const akuntansiApi = {
       if (query?.status) params.set("status", query.status);
       if (query?.periodId) params.set("periodId", query.periodId);
 
-      const response = await apiRequest<{ data: GeneralJournal[] }>(
+      const response = await apiRequest<any>(
         `/accounting/journals${params.toString() ? `?${params.toString()}` : ""}`,
       );
-      return (response as any)?.data?.data ?? response.data;
+      return ensureArray<GeneralJournal>(response);
     } catch (error) {
       handleServiceError(error, "Gagal mengambil jurnal umum.");
     }

@@ -645,7 +645,7 @@ class AuthController extends Controller
     private function isAccountDisabled(User $user): bool
     {
         $attributes = $user->getAttributes();
-        foreach (['status_aktif', 'is_active'] as $column) {
+        foreach (['status', 'status_aktif', 'is_active'] as $column) {
             if (!array_key_exists($column, $attributes)) {
                 continue;
             }
@@ -657,7 +657,7 @@ class AuthController extends Controller
                 is_string($value) &&
                 in_array(
                     strtolower(trim($value)),
-                    ['false', 'nonaktif', 'non-aktif', 'inactive', 'disabled'],
+                    ['false', 'nonaktif', 'non-aktif', 'inactive', 'disabled', '0'],
                     true
                 )
             ) {
@@ -855,16 +855,39 @@ public function registerAnggota(Request $request): JsonResponse
             ],
             'foto_ktp' => [
                 'required',
-                'image',
-                'mimes:jpg,jpeg,png',
-                'max:5120',
+                function ($attribute, $value, $fail) use ($request) {
+                    if ($request->hasFile('foto_ktp')) {
+                        $file = $request->file('foto_ktp');
+                        $ext = strtolower($file->getClientOriginalExtension());
+                        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                            $fail('Format foto KTP harus berupa JPG, JPEG, PNG, atau WebP.');
+                        }
+                        if ($file->getSize() > 5 * 1024 * 1024) {
+                            $fail('Ukuran berkas foto KTP maksimal adalah 5MB.');
+                        }
+                    } elseif (is_string($value) && str_starts_with($value, 'data:image')) {
+                        if (str_contains($value, 'image/svg')) {
+                            $fail('Format SVG tidak diperbolehkan untuk foto KTP.');
+                        }
+                    }
+                },
             ],
         ]);
 
-        $ktpPath = $request->file('foto_ktp')->store('ktp', 'local');
+        $ktpPath = null;
+        if ($request->hasFile('foto_ktp')) {
+            $ktpPath = $request->file('foto_ktp')->store('ktp', 'local');
+        } elseif ($request->filled('foto_ktp') && is_string($request->input('foto_ktp'))) {
+            $rawKtp = $request->input('foto_ktp');
+            if (str_starts_with($rawKtp, 'data:image')) {
+                $ktpPath = \App\Services\ImageCompressionService::compressAndSave($rawKtp, 'ktp', 1200, 1200, 80, 'local');
+            } else {
+                $ktpPath = substr($rawKtp, 0, 255);
+            }
+        }
 
         if (!$ktpPath) {
-            throw new \RuntimeException('Gagal menyimpan foto KTP.');
+            return $this->failure('Berkas foto KTP wajib diunggah.', null, 422);
         }
 
         $data = DB::transaction(function () use ($validated, $ktpPath) {
@@ -875,14 +898,7 @@ public function registerAnggota(Request $request): JsonResponse
             $user->password = Hash::make($validated['password']);
             $user->save();
 
-            $nomorRegistrasi = 'REG-' .
-                now()->format('Ym') . '-' .
-                str_pad(
-                    (string) $user->getKey(),
-                    6,
-                    '0',
-                    STR_PAD_LEFT
-                );
+            $nomorRegistrasi = \App\Services\NomorUnikService::generateNomorRegister($user->getKey());
 
             $anggota = new Anggota();
             $anggota->id_pengguna = $user->getKey();
@@ -908,13 +924,13 @@ public function registerAnggota(Request $request): JsonResponse
                 );
             }
 
-            $nomorRekening = 'SP-' . $nomorRegistrasi;
+            $nomorRekening = \App\Services\NomorUnikService::generateNomorRekeningSimpanan($anggota->id_anggota, 'POKOK');
 
             DB::table('simpanan')->insert([
                 'id_anggota' => $anggota->id_anggota,
                 'id_jenis_simpanan' => $jenisSimpanan->id_jenis_simpanan,
                 'nomor_rekening_simpanan' => $nomorRekening,
-                'target_simpanan' => 1000000,
+                'target_simpanan' => (float) ($jenisSimpanan->nominal_standar ?: 1000000),
                 'tanggal_dibuka' => now()->toDateString(),
                 'status' => 'aktif',
                 'created_at' => now(),

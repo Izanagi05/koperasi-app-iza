@@ -183,10 +183,14 @@ export function PinjamanDetailModal({
   const status = normalizeStatus(pinjaman.status);
 
   const showReview =
-    ["diajukan", "submitted"].includes(status) && canReview;
+    ["diajukan", "submitted"].includes(status) &&
+    canReview &&
+    !pinjaman.id_penyetuju_satu;
 
   const showApprove =
-    ["diproses", "under_review"].includes(status) && canApprove;
+    ["diajukan", "submitted", "diproses", "under_review"].includes(status) &&
+    canApprove &&
+    !pinjaman.id_penyetuju_dua;
 
   const showDisburse =
     ["disetujui", "approved"].includes(status) && canDisburse;

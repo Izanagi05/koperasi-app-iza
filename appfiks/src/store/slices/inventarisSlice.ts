@@ -449,7 +449,7 @@ const inventarisSlice = createSlice({
         state.memuatSemuaAset = false;
         state.asetSudahDimuat = true;
         state.kunciKueriInventaris = kunciKueriInventaris(action.meta.arg);
-        state.semuaAset = action.payload;
+        state.semuaAset = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(ambilDataInventaris.rejected, (state, action) => {
         state.memuatSemuaAset = false;
@@ -566,7 +566,7 @@ const inventarisSlice = createSlice({
         state.memuatPenyusutan = false;
         state.penyusutanSudahDimuat = true;
         state.kunciKueriPenyusutanInventaris = kunciKueriPenyusutanInventaris(action.meta.arg);
-        state.daftarPenyusutan = action.payload;
+        state.daftarPenyusutan = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(ambilDataPenyusutanInventaris.rejected, (state, action) => {
         state.memuatPenyusutan = false;

@@ -2,11 +2,12 @@
 // Source of truth: PRD.md & architecture.md
 
 export const COOPERATIVE_RULES = {
-  // Simpanan Pokok: Rp1.000.000 dibayarkan 1x saat aktivasi keanggotaan offline
-  BASIC_SAVINGS: 1_00_000,
+  // Simpanan Pokok: Setoran awal aktivasi Rp100.000, target penuh Rp1.000.000 (dapat disesuaikan via jenis simpanan di DB)
+  BASIC_SAVINGS: 100_000,
+  BASIC_SAVINGS_TARGET: 1_000_000,
 
-  // Simpanan Wajib: Rp5.000 per bulan
-  MONTHLY_SAVINGS: 5_000,
+  // Simpanan Wajib standar: Rp50.000 per bulan (dapat disesuaikan via jenis simpanan di DB)
+  MONTHLY_SAVINGS: 50_000,
 
   // Biaya Administrasi Pinjaman: Rp30.000 per periode 3 bulan
   LOAN_ADMIN_FEE: 30_000,
@@ -39,4 +40,5 @@ export const COOPERATIVE_INFO = {
   ESTABLISHED_YEAR: 2018,
   LEGAL_NUMBER: 'AHU-0012938.AH.01.26.TAHUN.2018',
   VILLAGE_LOCATION: 'DKI Jakarta',
+  VISION: 'Menjadi Koperasi yang dapat mewujudkan pelayanan yang optimal untuk peningkatan kesejahteraan Anggota Koperasi.',
 } as const

@@ -21,6 +21,8 @@ import {
   type VerifyAnggotaDocumentDto,
   type TambahAnggotaLamaDto,
 } from "../../services/api/anggotaApi";
+import { createSimpananTransaksi } from "./simpananSlice";
+import { isCacheFresh } from "../cacheGuards";
 
 interface ThunkConfig {
   rejectValue: string;
@@ -35,15 +37,38 @@ function getErrorMessage(error: unknown): string {
 // GET ALL MEMBERS
 export const fetchAnggota = createAsyncThunk<
   Anggota[],
-  AnggotaListQuery | void,
+  (AnggotaListQuery & { force?: boolean }) | void,
   ThunkConfig
->("anggota/fetchMembers", async (query, { rejectWithValue }) => {
-  try {
-    return await anggotaApi.list(query || undefined);
-  } catch (error) {
-    return rejectWithValue(getErrorMessage(error));
-  }
-});
+>(
+  "anggota/fetchMembers",
+  async (query, { rejectWithValue }) => {
+    try {
+      const cleanQuery = query ? { ...query } : undefined;
+      if (cleanQuery && "force" in cleanQuery) {
+        delete cleanQuery.force;
+      }
+      return await anggotaApi.list(cleanQuery || undefined);
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+  {
+    condition: (query, { getState }) => {
+      if (query && query.force) return true;
+      const state = getState() as { anggota?: AnggotaState };
+      if (state.anggota?.loadingAll) return false;
+      // Mencegah double fetch: lewati jika data sudah ada dan masih fresh (< 30s)
+      if (
+        state.anggota &&
+        state.anggota.allItems.length > 0 &&
+        isCacheFresh(state.anggota.lastFetched)
+      ) {
+        return false;
+      }
+      return true;
+    },
+  },
+);
 
 // GET MEMBER DETAIL
 export const fetchAnggotaDetail = createAsyncThunk<
@@ -235,6 +260,7 @@ interface AnggotaState {
   loadingVerificationHistory: boolean;
   loadingStatusHistory: boolean;
 
+  lastFetched: number | null;
   error: string | null;
 }
 
@@ -263,6 +289,7 @@ const initialState: AnggotaState = {
   loadingVerificationHistory: false,
   loadingStatusHistory: false,
 
+  lastFetched: null,
   error: null,
 };
 
@@ -350,6 +377,7 @@ const anggotaSlice = createSlice({
       .addCase(fetchAnggota.fulfilled, (state, action) => {
         state.loadingAll = false;
         state.allItems = action.payload;
+        state.lastFetched = Date.now();
       })
       .addCase(fetchAnggota.rejected, (state, action) => {
         state.loadingAll = false;
@@ -399,6 +427,7 @@ const anggotaSlice = createSlice({
         state.detailMember = action.payload;
         state.currentMemberEdit = action.payload;
         state.editedMember = null;
+        state.lastFetched = null;
       })
       .addCase(createAnggota.rejected, (state, action) => {
         state.loadingCreate = false;
@@ -428,6 +457,7 @@ const anggotaSlice = createSlice({
         state.detailMember = action.payload;
         state.currentMemberEdit = action.payload;
         state.editedMember = null;
+        state.lastFetched = null;
       })
       .addCase(tambahAnggotaLama.rejected, (state, action) => {
         state.loadingCreateLegacy = false;
@@ -462,6 +492,7 @@ const anggotaSlice = createSlice({
 
         state.currentMemberEdit = action.payload;
         state.editedMember = null;
+        state.lastFetched = null;
       })
       .addCase(updateAnggota.rejected, (state, action) => {
         state.loadingUpdate = false;
@@ -493,6 +524,7 @@ const anggotaSlice = createSlice({
         ) {
           state.detailMember = action.payload;
         }
+        state.lastFetched = null;
       })
       .addCase(verifyAnggota.rejected, (state, action) => {
         state.loadingVerify = false;
@@ -651,6 +683,48 @@ const anggotaSlice = createSlice({
           action.payload ??
           action.error.message ??
           "Gagal mengambil riwayat status anggota.";
+      })
+
+      // UPDATE ANGGOTA TOTAL SP SECARA OPTIMIS KETIKA TRANSAKSI SP DICATAT
+      .addCase(createSimpananTransaksi.fulfilled, (state, action) => {
+        const tx = action.payload as any;
+        if (!tx) return;
+        const memberId = tx.id_anggota ?? tx.memberId;
+        const amount = Number(tx.nominal ?? tx.amount ?? 0);
+        const typeCode = String(
+          tx.simpanan?.jenis_simpanan?.kode ??
+          tx.simpanan?.jenisSimpanan?.kode ??
+          tx.tipe ??
+          tx.type ??
+          tx.jenis_simpanan ??
+          ""
+        ).toUpperCase();
+        const isSetor = !tx.jenis_transaksi || tx.jenis_transaksi === "setor";
+        const isConfirmed = tx.status === "diterima" || tx.status === "CONFIRMED";
+
+        if (memberId && typeCode === "POKOK" && isConfirmed) {
+          const member = state.allItems.find(
+            (m: any) => String(m.id ?? m.id_anggota) === String(memberId)
+          );
+          if (member) {
+            const currentPaid = Number(
+              member.total_simpanan_pokok ?? member.basicSavingsPaid ?? 0
+            );
+            const newPaid = isSetor
+              ? currentPaid + amount
+              : Math.max(0, currentPaid - amount);
+            member.total_simpanan_pokok = newPaid;
+            member.basicSavingsPaid = newPaid;
+            if (
+              newPaid >= 100_000 &&
+              (member.status_keanggotaan === "menunggu_sp" ||
+                member.status === "PAYMENT_PENDING")
+            ) {
+              member.status_keanggotaan = "aktif";
+              member.status = "ACTIVE";
+            }
+          }
+        }
       });
   },
 });

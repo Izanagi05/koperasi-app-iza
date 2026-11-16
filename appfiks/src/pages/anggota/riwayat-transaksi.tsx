@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAppSelector } from "@/store/hooks";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { MemberTransactionsSkeleton } from "@/components/ui/Skeleton";
 import {
   IconSearch,
   IconTransaksi,
@@ -15,6 +16,8 @@ export default function AnggotaRiwayatTransaksiPage() {
   const simpanan = useAppSelector((state) => state.simpanan.allItems);
   const pinjaman = useAppSelector((state) => state.pinjaman.allItems);
   const cashTransaksi = useAppSelector((state) => state.keuangan.cashTransactions);
+  const loadingSimpanan = useAppSelector((state) => state.simpanan.loadingAll);
+  const loadingPinjaman = useAppSelector((state) => state.pinjaman.loadingAll);
 
   const anggotaProfile = anggota.find(
     (m) =>
@@ -29,6 +32,10 @@ export default function AnggotaRiwayatTransaksiPage() {
   >("ALL");
 
   const [searchQuery, setSearchQuery] = useState("");
+
+  if ((loadingSimpanan || loadingPinjaman) && simpanan.length === 0 && pinjaman.length === 0) {
+    return <MemberTransactionsSkeleton />;
+  }
 
   const anggotaSimpanan = simpanan.filter(
     (s) => s.memberId === anggotaId,

@@ -7,13 +7,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::statement("
-            SELECT setval(
-                pg_get_serial_sequence('anggota', 'id_anggota'),
-                COALESCE((SELECT MAX(id_anggota) FROM anggota), 1),
-                (SELECT COUNT(*) > 0 FROM anggota)
-            );
-        ");
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("
+                SELECT setval(
+                    pg_get_serial_sequence('anggota', 'id_anggota'),
+                    COALESCE((SELECT MAX(id_anggota) FROM anggota), 1),
+                    (SELECT COUNT(*) > 0 FROM anggota)
+                );
+            ");
+        }
     }
 
     public function down(): void

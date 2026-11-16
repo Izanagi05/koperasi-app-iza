@@ -223,8 +223,14 @@ export const CreateTransaksiKeuanganModal: React.FC<Props> = ({
           <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={isSubmitting}>
             Batal
           </Button>
-          <Button type="submit" size="sm" disabled={isSubmitting}>
-            {isSubmitting ? "Menyimpan..." : "Simpan Transaksi"}
+          <Button
+            type="submit"
+            size="sm"
+            disabled={isSubmitting}
+            loading={isSubmitting}
+            loadingText="Menyimpan..."
+          >
+            Simpan Transaksi
           </Button>
         </div>
       </form>

@@ -25,6 +25,7 @@ class TransaksiSimpanan extends Model
         'metode_pembayaran',
         'bukti_pembayaran',
         'periode',
+        'jenis_transaksi',
         'status',
         'id_transaksi_keuangan',
         'dicatat_oleh',
@@ -35,6 +36,27 @@ class TransaksiSimpanan extends Model
         'nominal' => 'decimal:2',
         'tanggal_pembayaran' => 'date',
     ];
+
+    /**
+     * Accessor untuk bukti_pembayaran agar selalu mengembalikan Full URL yang siap ditampilkan di frontend.
+     */
+    public function getBuktiPembayaranAttribute(?string $value): ?string
+    {
+        if (empty($value)) {
+            return null;
+        }
+
+        if (preg_match('#^(https?://|data:|blob:)#i', $value)) {
+            return $value;
+        }
+
+        $cleanPath = ltrim(preg_replace('#^/?storage/#', '', $value), '/');
+        $baseUrl = request() && request()->getHttpHost()
+            ? request()->schemeAndHttpHost()
+            : rtrim(config('app.url'), '/');
+
+        return $baseUrl . '/storage/' . $cleanPath;
+    }
 
     // Relationships
 

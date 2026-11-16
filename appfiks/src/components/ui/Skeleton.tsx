@@ -966,6 +966,31 @@ export const MemberLoanSkeleton: React.FC = () => (
   </div>
 )
 
+/**
+ * 3.4 Member Transactions Page Skeleton
+ */
+export const MemberTransactionsSkeleton: React.FC = () => (
+  <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-200">
+    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 sm:p-7 rounded-2xl border border-[#DCE3DE] shadow-xs">
+      <div className="space-y-1.5">
+        <Skeleton className="h-7 w-64" />
+        <Skeleton className="h-3.5 w-96" />
+      </div>
+    </div>
+    <div className="bg-white rounded-2xl border border-[#DCE3DE] shadow-xs p-6 space-y-4">
+      <div className="flex flex-col sm:flex-row gap-3">
+        <Skeleton className="h-10 w-full sm:w-72 rounded-xl" />
+        <Skeleton className="h-10 w-36 rounded-xl" />
+      </div>
+      <div className="space-y-3 pt-2">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <TableRowSkeleton key={i} cols={5} />
+        ))}
+      </div>
+    </div>
+  </div>
+)
+
 // =====================================================================
 // 4. PUBLIC PORTAL SKELETON (1:1 LANDING PAGE ALIGNMENT)
 // =====================================================================

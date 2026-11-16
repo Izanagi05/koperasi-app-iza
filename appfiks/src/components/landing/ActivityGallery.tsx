@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import type { TouchEvent } from "react";
 import { ScrollReveal, ScrollRevealGroup } from "./ScrollReveal";
 
 import { useAppSelector } from "@/store/hooks";
@@ -14,9 +15,14 @@ import {
   Images,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Grid,
   Sparkles,
   X,
+  Calendar,
+  MapPin,
+  ZoomIn,
 } from "lucide-react";
 
 // Fallback ketika data CMS belum tersedia
@@ -135,6 +141,39 @@ export default function ActivityGallery() {
   const [selectedItem, setSelectedItem] =
     useState<CmsGalleryPublik | null>(null);
 
+  const [mobileIndex, setMobileIndex] = useState(0);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
+
+  const activeMobileItem = galleryItems[mobileIndex] || galleryItems[0];
+
+  const nextMobileSlide = () => {
+    if (galleryItems.length === 0) return;
+    setMobileIndex((prev) => (prev + 1) % galleryItems.length);
+  };
+
+  const prevMobileSlide = () => {
+    if (galleryItems.length === 0) return;
+    setMobileIndex(
+      (prev) => (prev - 1 + galleryItems.length) % galleryItems.length,
+    );
+  };
+
+  const handleTouchStart = (e: TouchEvent) => {
+    setTouchStartX(e.touches[0].clientX);
+  };
+
+  const handleTouchEnd = (e: TouchEvent) => {
+    if (touchStartX === null) return;
+    const touchEndX = e.changedTouches[0].clientX;
+    const diff = touchStartX - touchEndX;
+    if (diff > 40) {
+      nextMobileSlide();
+    } else if (diff < -40) {
+      prevMobileSlide();
+    }
+    setTouchStartX(null);
+  };
+
   // Map gallery items to Polaroid Slides format
   const polaroidSlides: Slide[] = galleryItems.map((item) => ({
     image: item.imageUrl,
@@ -237,7 +276,8 @@ export default function ActivityGallery() {
           </div>
         ) : (
           <ScrollReveal animation="fade-up" delay={150}>
-            <div className="relative rounded-[32px] overflow-hidden border border-emerald-950/20 shadow-2xl bg-[#091510]">
+            {/* Desktop & Tablet View: Clothesline Physics Carousel */}
+            <div className="hidden md:block relative rounded-[32px] overflow-hidden border border-emerald-950/20 shadow-2xl bg-[#091510]">
               {/* Guide Hint */}
               <div className="absolute top-4 left-6 z-20 flex items-center gap-2 text-[11px] font-semibold text-emerald-300/80 pointer-events-none">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -260,6 +300,133 @@ export default function ActivityGallery() {
                 onSlideClick={handleSlideClick}
                 ariaLabel="Galeri Foto Polaroid Kegiatan Koperasi"
               />
+            </div>
+
+            {/* Mobile View: Dedicated Touch-Friendly Polaroid Showcase */}
+            <div className="block md:hidden">
+              <div
+                className="relative rounded-3xl overflow-hidden border border-emerald-950/40 shadow-2xl bg-[#091510] p-4 text-white select-none"
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+              >
+                {/* Mobile Sagging String Line Background Accent */}
+                <svg
+                  className="absolute top-0 left-0 w-full h-24 pointer-events-none opacity-40"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M-20 20 Q180 50 380 20"
+                    fill="none"
+                    stroke="#6ee7b7"
+                    strokeWidth="1.5"
+                  />
+                </svg>
+
+                {/* Mobile Top Status Bar */}
+                <div className="relative z-10 flex items-center justify-between pb-3 border-b border-emerald-900/40">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="text-[11px] font-bold text-emerald-300 uppercase tracking-wider">
+                      {activeMobileItem.category || "DOKUMENTASI"}
+                    </span>
+                    {activeMobileItem.isFeatured && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-900/90 text-emerald-200 font-bold text-[9px] uppercase border border-emerald-600/50">
+                        Unggulan
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs font-mono font-bold text-emerald-400">
+                    <span className="text-white">
+                      {String(mobileIndex + 1).padStart(2, "0")}
+                    </span>{" "}
+                    / {String(galleryItems.length).padStart(2, "0")}
+                  </div>
+                </div>
+
+                {/* Wooden Peg Clip */}
+                <div className="relative z-10 w-4 h-6 mx-auto -mb-2 mt-3 rounded-xs bg-gradient-to-r from-[#b8915f] via-[#e3c9a1] to-[#c9a67a] shadow-md border border-[#7a5528]/40" />
+
+                {/* Main Polaroid Mobile Card */}
+                <div
+                  onClick={() => setSelectedItem(activeMobileItem)}
+                  className="relative z-10 bg-[#FAF9F5] p-3 pb-4 rounded-2xl shadow-2xl border border-stone-200/80 cursor-pointer active:scale-[0.99] transition-transform duration-200"
+                >
+                  {/* Image with zoom badge */}
+                  <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-stone-900 shadow-inner">
+                    <img
+                      src={activeMobileItem.imageUrl}
+                      alt={activeMobileItem.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute top-2.5 right-2.5 px-2 py-1 rounded-lg bg-black/60 backdrop-blur-xs text-[10px] font-semibold text-white flex items-center gap-1">
+                      <ZoomIn className="w-3 h-3 text-emerald-400" />
+                      <span>Perbesar</span>
+                    </div>
+                  </div>
+
+                  {/* Polaroid Note / Title & Meta */}
+                  <div className="mt-3.5 px-1 space-y-1.5 text-left">
+                    <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-[11px] text-stone-500 font-medium">
+                      <span className="flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-emerald-700" />
+                        {activeMobileItem.date}
+                      </span>
+                      {activeMobileItem.location && (
+                        <span className="flex items-center gap-1 truncate max-w-[170px]">
+                          <MapPin className="w-3 h-3 text-emerald-700" />
+                          {activeMobileItem.location}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-extrabold text-stone-900 text-sm sm:text-base leading-snug line-clamp-2">
+                      {activeMobileItem.title}
+                    </h3>
+                  </div>
+                </div>
+
+                {/* Mobile Bottom Navigation Controls */}
+                <div className="relative z-10 mt-4 pt-3 flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={prevMobileSlide}
+                    aria-label="Foto Sebelumnya"
+                    className="w-10 h-10 rounded-full bg-white/10 hover:bg-emerald-600 active:scale-95 text-white flex items-center justify-center border border-white/15 transition-all cursor-pointer shrink-0"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+
+                  {/* Dots Indicator */}
+                  <div className="flex items-center justify-center gap-1.5 flex-1 overflow-x-auto py-1">
+                    {galleryItems.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setMobileIndex(idx)}
+                        aria-label={`Ke foto ${idx + 1}`}
+                        className={`transition-all duration-300 rounded-full ${
+                          idx === mobileIndex
+                            ? "w-6 h-2 bg-emerald-400"
+                            : "w-2 h-2 bg-white/30 hover:bg-white/60"
+                        }`}
+                      />
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={nextMobileSlide}
+                    aria-label="Foto Selanjutnya"
+                    className="w-10 h-10 rounded-full bg-white/10 hover:bg-emerald-600 active:scale-95 text-white flex items-center justify-center border border-white/15 transition-all cursor-pointer shrink-0"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Swipe Guidance Text */}
+                <p className="relative z-10 text-center text-[10px] text-emerald-300/70 mt-2 font-medium">
+                  Sentuh & geser kartu atau tap tombol panah untuk memutar foto
+                </p>
+              </div>
             </div>
           </ScrollReveal>
         )}
@@ -355,7 +522,8 @@ export default function ActivityGallery() {
 
                       {/* Date */}
                       <div className="absolute bottom-3 left-3 text-white text-[11px] font-medium flex items-center gap-1.5 drop-shadow-sm">
-                        <span>🗓️ {item.date}</span>
+                        <Calendar className="w-3.5 h-3.5 text-emerald-300" />
+                        <span>{item.date}</span>
                       </div>
                     </div>
 
@@ -369,8 +537,9 @@ export default function ActivityGallery() {
 
                   {/* Footer */}
                   <div className="px-6 pb-5 pt-3 border-t border-stone-100 flex items-center justify-between text-xs text-stone-500">
-                    <span className="truncate max-w-[200px] text-[11px] font-medium">
-                      📍 {item.location || "Desa Juntinyuat, Indramayu"}
+                    <span className="flex items-center gap-1 truncate max-w-[200px] text-[11px] font-medium">
+                      <MapPin className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                      <span>{item.location || "Desa Juntinyuat, Indramayu"}</span>
                     </span>
 
                     <span className="font-bold text-emerald-700 text-xs group-hover:translate-x-1 transition-transform flex items-center gap-1">
@@ -415,8 +584,9 @@ export default function ActivityGallery() {
                 )}
               </div>
 
-              <div className="text-xs font-medium text-stone-500">
-                🗓️ {selectedItem.date}
+              <div className="text-xs font-medium text-stone-500 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-stone-400" />
+                <span>{selectedItem.date}</span>
               </div>
             </div>
 
@@ -427,8 +597,8 @@ export default function ActivityGallery() {
               </h3>
 
               {selectedItem.location && (
-                <div className="text-xs text-stone-500 mt-1 flex items-center gap-1">
-                  <span>📍</span>
+                <div className="text-xs text-stone-500 mt-1 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-stone-400 shrink-0" />
                   <span>{selectedItem.location}</span>
                 </div>
               )}

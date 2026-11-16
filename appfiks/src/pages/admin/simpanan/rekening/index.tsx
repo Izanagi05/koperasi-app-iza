@@ -11,6 +11,10 @@ import type { Anggota } from "@/types";
 export default function AdminSimpananRekeningIndexPage() {
   const anggota = useAppSelector((state) => state.anggota.allItems);
   const simpanan = useAppSelector((state) => state.simpanan.allItems);
+  const jenisSimpananItems = useAppSelector((state) => state.simpanan.jenisSimpananItems);
+  const monthlySavingsAmount = Number(
+    jenisSimpananItems.find((j) => String(j.kode || "").toUpperCase() === "WAJIB")?.nominal_standar
+  ) || COOPERATIVE_RULES.MONTHLY_SAVINGS || 50_000;
   const navigate = useNavigate();
   const active = anggota.filter((m) => m.status === "ACTIVE");
   const last = (id: string) => simpanan.filter((s) => s.memberId === id).map((s) => s.transactionDate).sort().pop();
@@ -29,7 +33,7 @@ export default function AdminSimpananRekeningIndexPage() {
     { key: "m", header: "Anggota", render: (m) => <span className="font-semibold text-[#17211C]">{m.fullName}</span> },
     { key: "p", header: "Simpanan Pokok", align: "right", render: (m) => rp(summaryOf(m.id).pokok) },
     { key: "w", header: "Simpanan Wajib", align: "right", render: (m) => rp(summaryOf(m.id).wajib) },
-    { key: "b", header: "Wajib (bulan)", align: "right", render: (m) => Math.round(summaryOf(m.id).wajib / COOPERATIVE_RULES.MONTHLY_SAVINGS) },
+    { key: "b", header: "Wajib (bulan)", align: "right", render: (m) => Math.round(summaryOf(m.id).wajib / monthlySavingsAmount) },
     { key: "t", header: "Total", align: "right", render: (m) => <span className="tabular-nums font-bold">{rp(summaryOf(m.id).total)}</span> },
     { key: "l", header: "Setoran Terakhir", render: (m) => fmtDate(last(m.id)) },
   ];

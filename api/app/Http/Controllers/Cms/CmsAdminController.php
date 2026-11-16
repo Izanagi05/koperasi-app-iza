@@ -128,7 +128,8 @@ class CmsAdminController extends Controller
         ]);
 
         $content->content_payload = $this->normalizeImageUrlsForStorage(
-            $payload
+            $payload,
+            $sectionKey
         );
 
         $content->save();
@@ -267,7 +268,11 @@ class CmsAdminController extends Controller
             return $imageUrl;
         }
 
-        return url('/' . ltrim($imageUrl, '/'));
+        $baseUrl = request() && request()->getHttpHost()
+            ? request()->schemeAndHttpHost()
+            : rtrim(config('app.url'), '/');
+
+        return $baseUrl . '/' . ltrim($imageUrl, '/');
     }
 
     private function formatImageUrls(array $payload): array
@@ -294,7 +299,7 @@ class CmsAdminController extends Controller
         return $payload;
     }
 
-    private function normalizeImageUrlsForStorage(array $payload): array
+    private function normalizeImageUrlsForStorage(array $payload, string $sectionKey = 'cms'): array
     {
         $imageFields = [
             'logo_url',
@@ -307,19 +312,48 @@ class CmsAdminController extends Controller
             'avatarUrl',
         ];
 
-        foreach ($payload as $key => $value) {
-            if (
-                in_array($key, $imageFields, true) &&
-                is_string($value)
-            ) {
-                $path = $this->getStorageImagePath($value);
+        $folder = match ($sectionKey) {
+            'branding' => 'branding',
+            'hero' => 'hero',
+            'about' => 'about',
+            'gallery' => 'gallery',
+            'officers' => 'officers',
+            default => 'cms',
+        };
 
-                if ($path !== null) {
-                    $payload[$key] = '/storage/' . $path;
+        foreach ($payload as $key => $value) {
+            if (is_string($value)) {
+                // Jika berupa base64 data image: proses kompresi dan simpan ke disk storage saat simpan/save
+                if (str_starts_with($value, 'data:image')) {
+                    $itemFolder = $folder;
+                    $maxWidth = 1920;
+                    if (in_array($key, ['logo_url', 'logoUrl', 'favicon_url', 'faviconUrl'], true)) {
+                        $itemFolder = 'branding';
+                        $maxWidth = ($key === 'favicon_url' || $key === 'faviconUrl') ? 256 : 800;
+                    } elseif (in_array($key, ['avatar_url', 'avatarUrl'], true)) {
+                        $itemFolder = 'officers';
+                        $maxWidth = 600;
+                    } elseif ($sectionKey === 'hero') {
+                        $itemFolder = 'hero';
+                    } elseif ($sectionKey === 'about') {
+                        $itemFolder = 'about';
+                    } elseif ($sectionKey === 'gallery') {
+                        $itemFolder = 'gallery';
+                    }
+
+                    $savedUrl = ImageCompressionService::compressAndSave($value, $itemFolder, $maxWidth, 1080, 80);
+                    $payload[$key] = $savedUrl ?: $value;
+                } elseif (in_array($key, $imageFields, true)) {
+                    $path = $this->getStorageImagePath($value);
+
+                    if ($path !== null) {
+                        $payload[$key] = '/storage/' . $path;
+                    }
                 }
             } elseif (is_array($value)) {
                 $payload[$key] = $this->normalizeImageUrlsForStorage(
-                    $value
+                    $value,
+                    $sectionKey
                 );
             }
         }
@@ -655,7 +689,7 @@ class CmsAdminController extends Controller
             'logo_url' => 'required|string',
             'site_title' => 'nullable|string|max:150',
             'tagline' => 'nullable|string|max:255',
-            'favicon_url' => 'nullable|string|max:500',
+            'favicon_url' => 'nullable|string',
         ]);
 
         $oldPayload = $this->getSectionPayload('branding');

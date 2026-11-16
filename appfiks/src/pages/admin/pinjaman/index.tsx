@@ -30,6 +30,8 @@ import { IconShield } from "@/components/ui/Icons";
 
 import { hasPermission } from "@/services/rbac";
 import { useNotice } from "@/hooks/useNotice";
+import { useLoading } from "@/context/LoadingContext";
+import { LoanManagementSkeleton } from "@/components/ui/Skeleton";
 
 import type { Pinjaman } from "@/types";
 
@@ -58,6 +60,7 @@ const initialForm: PinjamanFormState = {
 
 export default function AdminPinjamanIndexPage() {
   const dispatch = useAppDispatch();
+  const { withActionLoading } = useLoading();
 
   const currentPengguna = useAppSelector(
     (state) => state.autentikasi.currentUser,
@@ -108,6 +111,7 @@ export default function AdminPinjamanIndexPage() {
 
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isInputOpen, setIsInputOpen] = useState(false);
+  const [isActionRunning, setIsActionRunning] = useState(false);
 
   const [form, setForm] =
     useState<PinjamanFormState>(initialForm);
@@ -301,24 +305,35 @@ export default function AdminPinjamanIndexPage() {
     }
 
     try {
-      await dispatch(
-        createPinjamanDariPengurus({
-          id_anggota: Number(form.id_anggota),
-          id_jenis_pinjaman: Number(
-            form.id_jenis_pinjaman,
-          ),
-          skema_pembayaran: form.skema_pembayaran,
-          jumlah_pokok_pengajuan: Number(
-            form.jumlah_pokok_pengajuan,
-          ),
-          tenor_bulan_diajukan: Number(
-            form.tenor_bulan_diajukan,
-          ),
-          tujuan: form.tujuan.trim() || null,
-        }),
-      ).unwrap();
+      await withActionLoading(
+        async () => {
+          await dispatch(
+            createPinjamanDariPengurus({
+              id_anggota: Number(form.id_anggota),
+              id_jenis_pinjaman: Number(
+                form.id_jenis_pinjaman,
+              ),
+              skema_pembayaran: form.skema_pembayaran,
+              jumlah_pokok_pengajuan: Number(
+                form.jumlah_pokok_pengajuan,
+              ),
+              tenor_bulan_diajukan: Number(
+                form.tenor_bulan_diajukan,
+              ),
+              tujuan: form.tujuan.trim() || null,
+            }),
+          ).unwrap();
 
-      resetForm();
+          resetForm();
+          return true;
+        },
+        {
+          title: "Mencatat Pengajuan Pinjaman",
+          description: "Membukukan pengajuan pinjaman baru oleh pengurus...",
+          icon: "cash",
+          successMessage: "Pengajuan pinjaman berhasil ditambahkan!",
+        }
+      );
 
       notify("Pengajuan pinjaman berhasil ditambahkan.");
     } catch (error: unknown) {
@@ -394,19 +409,30 @@ export default function AdminPinjamanIndexPage() {
   }
 
   try {
-    await dispatch(
-      disbursePinjamanThunk({
-        loanId: pinjamanId,
-        nominal,
-        tanggal_pencairan: new Date().toLocaleDateString("en-CA"),
-        metode_pembayaran: "tunai",
-        nomor_referensi: null,
-        catatan: null,
-      }),
-    ).unwrap();
+    await withActionLoading(
+      async () => {
+        await dispatch(
+          disbursePinjamanThunk({
+            loanId: pinjamanId,
+            nominal,
+            tanggal_pencairan: new Date().toLocaleDateString("en-CA"),
+            metode_pembayaran: "tunai",
+            nomor_referensi: null,
+            catatan: null,
+          }),
+        ).unwrap();
 
-    setIsDetailOpen(false);
-    setSelectedPinjaman(null);
+        setIsDetailOpen(false);
+        setSelectedPinjaman(null);
+        return true;
+      },
+      {
+        title: "Mencairkan Dana Pinjaman",
+        description: "Membukukan pengeluaran kas dan mengaktifkan status pinjaman anggota...",
+        icon: "cash",
+        successMessage: "Pinjaman berhasil dicairkan!",
+      }
+    );
 
     notify("Pinjaman berhasil dicairkan.");
   } catch (error: unknown) {
@@ -439,6 +465,8 @@ export default function AdminPinjamanIndexPage() {
     pinjamanId: string,
     successMessage: string,
   ) => {
+    if (isActionRunning) return;
+    setIsActionRunning(true);
     try {
       const result = await action(pinjamanId);
 
@@ -462,6 +490,8 @@ export default function AdminPinjamanIndexPage() {
             : "Aksi pinjaman gagal diproses.",
         "error",
       );
+    } finally {
+      setIsActionRunning(false);
     }
   };
 
@@ -480,6 +510,10 @@ export default function AdminPinjamanIndexPage() {
   const selectedPinjamanId = selectedPinjaman
     ? String(selectedPinjaman.id_pinjaman)
     : "";
+
+  if (pinjamanLoading && (!pinjaman || pinjaman.length === 0)) {
+    return <LoanManagementSkeleton />;
+  }
 
   return (
     <div className="space-y-6">
@@ -540,7 +574,14 @@ export default function AdminPinjamanIndexPage() {
 
       <PinjamanTable
         data={pinjaman}
-        loading={pinjamanLoading}
+        loading={pinjamanLoading || isActionRunning}
+        onRefresh={async () => {
+          await Promise.all([
+            dispatch(fetchPinjaman()),
+            dispatch(fetchPinjamanProducts()),
+            dispatch(fetchAnggota()),
+          ]);
+        }}
         canReview={canReview}
         canApprove={canApprove}
         canReject={canReject}

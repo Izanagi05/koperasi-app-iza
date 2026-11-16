@@ -15,8 +15,8 @@ import { PERIOD_2026 } from './seedLedger'
 
 export const SEED_SHU_SCHEMES: ShuScheme[] = [
   {
-    id: 'SCH-2026', code: 'SHU-2026', name: 'Skema SHU Tahun Buku 2026',
-    description: 'Anggota 40% (simpanan 25% / jasa pinjaman 25% / pembelian 50%), pengurus-pengawas-karyawan 20%, pendidikan 5%, sosial 3%, pembangunan Wilker 2%, cadangan 30%.',
+    id: 'SCH-2026', code: 'SHU-2026', name: 'Skema SHU AD/ART Notaris 2026',
+    description: 'Cadangan 20%, Anggota 50% (simpanan 50% dan transaksi 50%: pinjaman 25% + pembelian 25%), Pengurus & Pengawas 15%, Karyawan 5%, Dana Sosial 5%, Dana Pendidikan 2,5%, Dana Pembangunan Wilker 2,5%.',
     fiscalYear: 2026, validFrom: '2026-01-01', validUntil: '2026-12-31', allocationBasis: 'SHU setelah pajak',
     status: 'APPROVED', appointedBy: 'Rapat Anggota Tahunan', appointedAt: '2026-01-10',
   },
@@ -33,26 +33,33 @@ const T = 'TOTAL_SHU' as const
 const P = 'PARENT_ALLOCATION' as const
 
 export const SEED_SHU_COMPONENTS: ShuSchemeComponent[] = [
-  // ── Skema 2026 ──
-  mk('SCH-2026', 1, { id: 'C-A', code: 'A', name: 'SHU Anggota', parentComponentId: undefined, percentage: 40, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'MEMBER', calculationBasisCode: 'TOTAL_SHU', displayOrder: 1 }),
-  mk('SCH-2026', 2, { id: 'C-A1', code: 'A1', name: 'SHU Atas Simpanan', parentComponentId: 'C-A', percentage: 25, percentageBasis: P, distributionMethod: 'SAVINGS', recipientType: 'MEMBER', calculationBasisCode: 'SIMPANAN_POKOK_WAJIB', displayOrder: 2 }),
-  mk('SCH-2026', 2, { id: 'C-A2', code: 'A2', name: 'SHU Atas Jasa Pinjaman', parentComponentId: 'C-A', percentage: 25, percentageBasis: P, distributionMethod: 'LOAN_SERVICE', recipientType: 'MEMBER', calculationBasisCode: 'JASA_PINJAMAN', displayOrder: 3 }),
-  mk('SCH-2026', 2, { id: 'C-A3', code: 'A3', name: 'SHU Atas Pembelian', parentComponentId: 'C-A', percentage: 50, percentageBasis: P, distributionMethod: 'PURCHASES', recipientType: 'MEMBER', calculationBasisCode: 'PEMBELIAN', displayOrder: 4 }),
-  mk('SCH-2026', 1, { id: 'C-B', code: 'B', name: 'Pengurus, Pengawas & Karyawan', percentage: 20, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'GROUP', calculationBasisCode: 'TOTAL_SHU', displayOrder: 5 }),
-  mk('SCH-2026', 2, { id: 'C-B1', code: 'B1', name: 'Pengurus & Karyawan', parentComponentId: 'C-B', percentage: 80, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'GROUP', calculationBasisCode: 'PARENT', displayOrder: 6 }),
-  mk('SCH-2026', 3, { id: 'C-B1a', code: 'B1a', name: 'Ketua', parentComponentId: 'C-B1', percentage: 40, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'MANAGEMENT', calculationBasisCode: 'PARENT', displayOrder: 7 }),
-  mk('SCH-2026', 3, { id: 'C-B1b', code: 'B1b', name: 'Bendahara', parentComponentId: 'C-B1', percentage: 35, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'MANAGEMENT', calculationBasisCode: 'PARENT', displayOrder: 8 }),
-  mk('SCH-2026', 3, { id: 'C-B1c', code: 'B1c', name: 'Sekretaris 1', parentComponentId: 'C-B1', percentage: 7.5, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'MANAGEMENT', calculationBasisCode: 'PARENT', displayOrder: 9 }),
-  mk('SCH-2026', 3, { id: 'C-B1d', code: 'B1d', name: 'Sekretaris 2', parentComponentId: 'C-B1', percentage: 7.5, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'MANAGEMENT', calculationBasisCode: 'PARENT', displayOrder: 10 }),
-  mk('SCH-2026', 3, { id: 'C-B1e', code: 'B1e', name: 'Karyawan', parentComponentId: 'C-B1', percentage: 10, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'EMPLOYEE', calculationBasisCode: 'PARENT', displayOrder: 11 }),
-  mk('SCH-2026', 2, { id: 'C-B2', code: 'B2', name: 'Pengawas', parentComponentId: 'C-B', percentage: 20, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'GROUP', calculationBasisCode: 'PARENT', displayOrder: 12 }),
+  // ── Skema 2026 Sesuai Akta Notaris ──
+  // 1. Cadangan 20%
+  mk('SCH-2026', 1, { id: 'C-G', code: 'CADANGAN', name: 'Dana Cadangan', parentComponentId: undefined, percentage: 20, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'FUND', calculationBasisCode: 'TOTAL_SHU', displayOrder: 1 }),
+  // 2. Anggota 50% (50% simpanan dan 50% transaksi: 25% pinjaman + 25% pembelian)
+  mk('SCH-2026', 1, { id: 'C-A', code: 'ANGGOTA', name: 'SHU Bagian Anggota', parentComponentId: undefined, percentage: 50, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'MEMBER', calculationBasisCode: 'TOTAL_SHU', displayOrder: 2 }),
+  mk('SCH-2026', 2, { id: 'C-A1', code: 'ANGGOTA_SIMPANAN', name: 'SHU Atas Simpanan (Modal)', parentComponentId: 'C-A', percentage: 50, percentageBasis: P, distributionMethod: 'SAVINGS', recipientType: 'MEMBER', calculationBasisCode: 'SIMPANAN_POKOK_WAJIB', displayOrder: 3 }),
+  mk('SCH-2026', 2, { id: 'C-A2', code: 'ANGGOTA_PINJAMAN', name: 'SHU Atas Jasa Pinjaman', parentComponentId: 'C-A', percentage: 25, percentageBasis: P, distributionMethod: 'LOAN_SERVICE', recipientType: 'MEMBER', calculationBasisCode: 'JASA_PINJAMAN', displayOrder: 4 }),
+  mk('SCH-2026', 2, { id: 'C-A3', code: 'ANGGOTA_PEMBELIAN', name: 'SHU Atas Transaksi Pembelian', parentComponentId: 'C-A', percentage: 25, percentageBasis: P, distributionMethod: 'PURCHASES', recipientType: 'MEMBER', calculationBasisCode: 'PEMBELIAN', displayOrder: 5 }),
+  // 3. Pengurus dan Pengawas 15%
+  mk('SCH-2026', 1, { id: 'C-B', code: 'PENGURUS_PENGAWAS', name: 'Bagian Pengurus & Pengawas', percentage: 15, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'GROUP', calculationBasisCode: 'TOTAL_SHU', displayOrder: 6 }),
+  mk('SCH-2026', 2, { id: 'C-B1', code: 'PENGURUS', name: 'Pengurus', parentComponentId: 'C-B', percentage: 66.67, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'GROUP', calculationBasisCode: 'PARENT', displayOrder: 7 }),
+  mk('SCH-2026', 3, { id: 'C-B1a', code: 'B1a', name: 'Ketua', parentComponentId: 'C-B1', percentage: 40, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'MANAGEMENT', calculationBasisCode: 'PARENT', displayOrder: 8 }),
+  mk('SCH-2026', 3, { id: 'C-B1b', code: 'B1b', name: 'Bendahara', parentComponentId: 'C-B1', percentage: 35, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'MANAGEMENT', calculationBasisCode: 'PARENT', displayOrder: 9 }),
+  mk('SCH-2026', 3, { id: 'C-B1c', code: 'B1c', name: 'Sekretaris 1', parentComponentId: 'C-B1', percentage: 12.5, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'MANAGEMENT', calculationBasisCode: 'PARENT', displayOrder: 10 }),
+  mk('SCH-2026', 3, { id: 'C-B1d', code: 'B1d', name: 'Sekretaris 2', parentComponentId: 'C-B1', percentage: 12.5, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'MANAGEMENT', calculationBasisCode: 'PARENT', displayOrder: 11 }),
+  mk('SCH-2026', 2, { id: 'C-B2', code: 'PENGAWAS', name: 'Pengawas', parentComponentId: 'C-B', percentage: 33.33, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'GROUP', calculationBasisCode: 'PARENT', displayOrder: 12 }),
   mk('SCH-2026', 3, { id: 'C-B2a', code: 'B2a', name: 'Koordinator Pengawas', parentComponentId: 'C-B2', percentage: 50, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'SUPERVISOR', calculationBasisCode: 'PARENT', displayOrder: 13 }),
   mk('SCH-2026', 3, { id: 'C-B2b', code: 'B2b', name: 'Anggota Pengawas 1', parentComponentId: 'C-B2', percentage: 25, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'SUPERVISOR', calculationBasisCode: 'PARENT', displayOrder: 14 }),
   mk('SCH-2026', 3, { id: 'C-B2c', code: 'B2c', name: 'Anggota Pengawas 2', parentComponentId: 'C-B2', percentage: 25, percentageBasis: P, distributionMethod: 'FIXED', recipientType: 'SUPERVISOR', calculationBasisCode: 'PARENT', displayOrder: 15 }),
-  mk('SCH-2026', 1, { id: 'C-C', code: 'C', name: 'Dana Pendidikan', percentage: 5, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'FUND', calculationBasisCode: 'TOTAL_SHU', displayOrder: 16 }),
-  mk('SCH-2026', 1, { id: 'C-D', code: 'D', name: 'Dana Sosial', percentage: 3, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'FUND', calculationBasisCode: 'TOTAL_SHU', displayOrder: 17 }),
-  mk('SCH-2026', 1, { id: 'C-E', code: 'E', name: 'Dana Pembangunan Wilker', percentage: 2, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'FUND', calculationBasisCode: 'TOTAL_SHU', displayOrder: 18 }),
-  mk('SCH-2026', 1, { id: 'C-F', code: 'F', name: 'Dana Cadangan Umum', percentage: 30, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'FUND', calculationBasisCode: 'TOTAL_SHU', displayOrder: 19 }),
+  // 4. Karyawan 5%
+  mk('SCH-2026', 1, { id: 'C-C', code: 'KARYAWAN', name: 'Bagian Karyawan', percentage: 5, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'EMPLOYEE', calculationBasisCode: 'TOTAL_SHU', displayOrder: 16 }),
+  // 5. Dana Sosial 5%
+  mk('SCH-2026', 1, { id: 'C-D', code: 'SOSIAL', name: 'Dana Sosial', percentage: 5, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'FUND', calculationBasisCode: 'TOTAL_SHU', displayOrder: 17 }),
+  // 6. Dana Pendidikan 2,5%
+  mk('SCH-2026', 1, { id: 'C-E', code: 'PENDIDIKAN', name: 'Dana Pendidikan', percentage: 2.5, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'FUND', calculationBasisCode: 'TOTAL_SHU', displayOrder: 18 }),
+  // 7. Dana Pembangunan Wilayah Kerja 2,5%
+  mk('SCH-2026', 1, { id: 'C-F', code: 'PEMBANGUNAN', name: 'Dana Pembangunan Wilker', percentage: 2.5, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'FUND', calculationBasisCode: 'TOTAL_SHU', displayOrder: 19 }),
   // ── Skema alternatif (draf, hanya level utama) ──
   mk('SCH-ALT', 1, { id: 'X-A', code: 'A', name: 'SHU Anggota', percentage: 40, percentageBasis: T, distributionMethod: 'SAVINGS', recipientType: 'MEMBER', calculationBasisCode: 'SIMPANAN', displayOrder: 1 }),
   mk('SCH-ALT', 1, { id: 'X-B', code: 'B', name: 'Pengurus/Pengawas/Pembina', percentage: 10, percentageBasis: T, distributionMethod: 'FIXED', recipientType: 'GROUP', calculationBasisCode: 'TOTAL_SHU', displayOrder: 2 }),

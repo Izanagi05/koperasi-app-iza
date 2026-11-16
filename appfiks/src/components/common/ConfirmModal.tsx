@@ -70,16 +70,17 @@ export default function ConfirmModal({
         )}
         <FormError message={error} />
         <div className="flex justify-end gap-2 pt-1">
-          <Button variant="secondary" size="sm" onClick={close}>
+          <Button variant="secondary" size="sm" onClick={close} disabled={submitting}>
             Batal
           </Button>
           <Button
             variant={danger ? "danger" : "primary"}
             size="sm"
-            disabled={submitting}
+            loading={submitting}
+            loadingText="Memproses..."
             onClick={() => void confirm()}
           >
-            {submitting ? "Memproses..." : confirmLabel}
+            {confirmLabel}
           </Button>
         </div>
       </div>

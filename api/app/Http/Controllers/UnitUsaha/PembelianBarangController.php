@@ -30,7 +30,7 @@ class PembelianBarangController extends Controller
         try {
             if (!$request->filled('nomor_pembelian')) {
                 $request->merge([
-                    'nomor_pembelian' => sprintf('PB-%s-%04d', now()->format('Ymd'), mt_rand(1000, 9999))
+                    'nomor_pembelian' => \App\Services\NomorUnikService::generateNomorPembelianBarang()
                 ]);
             }
             $validated = $request->validate([

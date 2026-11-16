@@ -1,6 +1,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Settings } from "lucide-react";
 import { COOPERATIVE_INFO } from "@/config/constants/rules";
 import { ROUTES } from "@/config/routes";
 import type { AnggotaStatus } from "@/types/auth";
@@ -10,6 +11,8 @@ import {
   IconPinjaman,
   IconTransaksi,
 } from "@/components/ui/Icons";
+import { IdleSessionModal } from "@/components/ui/IdleSessionModal";
+import { ProfileSettingsModal } from "@/components/profile/ProfileSettingsModal";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { fetchMe, logoutPengguna } from "@/store/slices/autentikasiSlice";
 
@@ -42,6 +45,7 @@ export default function AnggotaLayout({
   const navigate = useNavigate();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   useEffect(() => {
     if (hasRequestedMe.current || authStatus === "loading") return;
@@ -80,19 +84,21 @@ export default function AnggotaLayout({
       ? pengguna.memberNumber
       : undefined;
 
-  // Hak akses berdasarkan total Simpanan Pokok terverifikasi
+  // Hak akses berdasarkan level_akses dinamis dari backend atau akumulasi Simpanan Pokok
   const totalSimpananPokok = Number(
     pengguna?.anggota?.total_simpanan_pokok ?? 0,
   );
 
   const levelAkses =
-    totalSimpananPokok >= 1_000_000
-      ? 3
-      : totalSimpananPokok >= 500_000
-        ? 2
-        : totalSimpananPokok >= 100_000
-          ? 1
-          : 0;
+    pengguna?.anggota?.level_akses !== undefined && pengguna?.anggota?.level_akses !== null
+      ? Number(pengguna.anggota.level_akses)
+      : totalSimpananPokok >= 1_000_000
+        ? 3
+        : totalSimpananPokok >= 500_000
+          ? 2
+          : totalSimpananPokok >= 100_000
+            ? 1
+            : 0;
 
   const officerRoles = [
     "ketua",
@@ -285,21 +291,26 @@ export default function AnggotaLayout({
 
             {/* Right: User Profile & Actions */}
             <div className="flex items-center gap-2 sm:gap-3">
-              <div className="flex items-center gap-2.5 py-1 px-2 sm:px-2.5 rounded-full bg-stone-100/90 border border-stone-200/80">
+              <button
+                type="button"
+                onClick={() => setIsProfileModalOpen(true)}
+                className="flex items-center gap-2 sm:gap-2.5 py-1 px-2 sm:px-3 rounded-full bg-stone-100/90 hover:bg-emerald-50/80 border border-stone-200/80 hover:border-emerald-300 transition-all cursor-pointer group shadow-2xs text-left"
+                title="Buka Pengaturan Profil & Kata Sandi"
+              >
                 {avatarUrl ? (
                   <img
                     src={avatarUrl}
                     alt={displayName}
-                    className="w-7 h-7 rounded-full object-cover border border-white shadow-xs"
+                    className="w-7 h-7 rounded-full object-cover border border-white shadow-xs group-hover:scale-105 transition-transform"
                   />
                 ) : (
-                  <div className="w-7 h-7 rounded-full bg-emerald-800 text-white font-bold text-xs flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-full bg-[#09A46E] group-hover:bg-[#078559] text-white font-bold text-xs flex items-center justify-center transition-colors">
                     {displayName.charAt(0).toUpperCase()}
                   </div>
                 )}
 
                 <div className="text-left leading-tight pr-1 hidden sm:block">
-                  <span className="text-xs font-bold text-stone-900 block truncate max-w-[120px]">
+                  <span className="text-xs font-bold text-stone-900 group-hover:text-emerald-900 block truncate max-w-[120px]">
                     {displayName.split(" ")[0]}
                   </span>
 
@@ -309,7 +320,11 @@ export default function AnggotaLayout({
                       : anggotaNumber || "Anggota"}
                   </span>
                 </div>
-              </div>
+                <Settings
+                  size={13}
+                  className="text-stone-400 group-hover:text-emerald-700 group-hover:rotate-45 transition-all hidden md:block"
+                />
+              </button>
 
               {canSwitchToAdmin && (
                 <button
@@ -484,6 +499,18 @@ export default function AnggotaLayout({
 
               {/* Mobile Exit & Admin Links */}
               <div className="pt-2 border-t border-stone-200 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setIsProfileModalOpen(true);
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl text-xs font-bold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Settings size={14} className="text-emerald-700" />
+                  <span>Pengaturan Profil &amp; Sandi</span>
+                </button>
+
                 {canSwitchToAdmin && (
                   <button
                     type="button"
@@ -536,6 +563,15 @@ export default function AnggotaLayout({
           </p>
         </div>
       </footer>
+
+      {/* IDLE SESSION AUTO-LOGOUT SECURITY */}
+      <IdleSessionModal />
+
+      {/* MODAL PENGATURAN PROFIL & KATA SANDI */}
+      <ProfileSettingsModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+      />
     </div>
   );
 }

@@ -43,17 +43,17 @@ function normalizeStatus(value: unknown): string {
 function getTransactionStatus(transaction: any): string {
   return normalizeStatus(
     transaction.status ??
-      transaction.status_transaksi ??
-      transaction.status_pembayaran,
+    transaction.status_transaksi ??
+    transaction.status_pembayaran,
   );
 }
 
 function getTransactionId(transaction: any): string {
   return String(
     transaction.id_transaksi_simpanan ??
-      transaction.id ??
-      transaction.id_transaksi ??
-      "",
+    transaction.id ??
+    transaction.id_transaksi ??
+    "",
   );
 }
 
@@ -170,7 +170,8 @@ export default function CalonAnggotaSimpananPokok({
 
   const savingsTypeId = pokokType?.id_jenis_simpanan;
 
-  const amount = Number(pokokType?.nominal_standar ?? fallbackAmount);
+  // Setoran awal Simpanan Pokok minimal Rp 100.000 untuk aktivasi anggota (target penuh Rp 1.000.000)
+  const amount = fallbackAmount > 0 ? fallbackAmount : 100_000;
 
   const pokokTransactions = useMemo(() => {
     return (allItems as any[]).filter((transaction) => {
@@ -292,13 +293,6 @@ export default function CalonAnggotaSimpananPokok({
       return;
     }
 
-    if (!savingsAccountId) {
-      setFormError(
-        "Rekening Simpanan Pokok belum tersedia. Hubungi pengurus koperasi.",
-      );
-      return;
-    }
-
     if (!proofFile) {
       setFormError("Silakan pilih bukti pembayaran terlebih dahulu.");
       return;
@@ -325,7 +319,7 @@ export default function CalonAnggotaSimpananPokok({
           id_simpanan: savingsAccountId,
           proofImage: proofFile,
           notes,
-          isPending: 1,
+          isPending: true,
         }),
       ).unwrap();
 
@@ -379,19 +373,6 @@ export default function CalonAnggotaSimpananPokok({
           </p>
         </div>
       </div>
-
-      {!canSubmit && !isPaid && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-          <p className="font-semibold text-amber-900">
-            Menunggu verifikasi pendaftaran
-          </p>
-
-          <p className="mt-1 text-sm text-amber-800">
-            Form pembayaran Simpanan Pokok akan tersedia setelah berkas
-            pendaftaran Anda diverifikasi oleh pengurus.
-          </p>
-        </div>
-      )}
 
       {loadingJenisSimpanan || loadingAccounts ? (
         <p className="text-sm text-gray-500">
@@ -501,9 +482,52 @@ export default function CalonAnggotaSimpananPokok({
         </div>
       )}
 
-      {/* ✅ Form upload — hanya tampil jika belum ada pengajuan pending/diterima */}
-      {!isPaid && !hasPendingSubmission && (
+      {/* 🔒 Status: Form pembayaran didisable jika masih menunggu verifikasi pengurus */}
+      {!isPaid && !hasPendingSubmission && !canSubmit && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 space-y-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-200/80 text-amber-900 font-bold shrink-0 text-sm">
+              🔒
+            </span>
+            <div>
+              <p className="font-bold text-sm text-amber-950">
+                Form Pembayaran Dinonaktifkan (Menunggu Verifikasi Sekretaris)
+              </p>
+              <p className="text-xs text-amber-800 mt-0.5">
+                Data pendaftaran dan berkas e-KTP Anda sedang dalam proses verifikasi oleh pengurus.
+              </p>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white/90 border border-amber-200 text-xs text-amber-900 space-y-2">
+            <div className="font-semibold text-amber-950">Alur Pembukaan Formulir Pembayaran:</div>
+            <ol className="list-decimal list-inside space-y-1 text-[#526158]">
+              <li>Sekretaris atau Ketua memeriksa dan mencocokkan kelengkapan data pendaftaran & berkas e-KTP.</li>
+              <li>Formulis pembayaran Simpanan Pokok akan terbuka jika data pendaftaran sudah diverifikasi oleh admin </li>
+              <li>Formulir pembayaran Simpanan Pokok awal <strong>Rp 100.000</strong> (Transfer Bank, QRIS, atau Setor Tunai di Kantor) akan otomatis terbuka dan aktif.</li>
+            </ol>
+          </div>
+
+          <p className="text-[11px] text-amber-700 font-medium flex items-center gap-1.5">
+            <span className="inline-block w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+            Harap menunggu proses verifikasi berkas oleh Sekretaris / Ketua koperasi.
+          </p>
+        </div>
+      )}
+
+      {/* ✅ Form upload — hanya aktif & terbuka jika belum ada pengajuan pending/diterima DAN sudah diverifikasi sekretaris (canSubmit = true) */}
+      {!isPaid && !hasPendingSubmission && canSubmit && (
         <>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4">
+            <p className="font-semibold text-xs sm:text-sm text-emerald-900 flex items-center gap-2">
+              <span className="text-emerald-700 font-bold">✓</span>
+              Berkas Terverifikasi — Form Pembayaran Simpanan Pokok Telah Terbuka
+            </p>
+            <p className="mt-1 text-xs text-emerald-800">
+              Data pendaftaran Anda telah disetujui. Silakan selesaikan setoran awal Simpanan Pokok Rp 100.000 untuk mengaktifkan akun keanggotaan Anda.
+            </p>
+          </div>
+
           <div>
             <h4 className="text-sm font-bold text-[#17211C]">
               Pilih metode pembayaran
@@ -526,11 +550,10 @@ export default function CalonAnggotaSimpananPokok({
                     setFormError("");
                     setSuccessMessage("");
                   }}
-                  className={`rounded-xl border p-3 text-left transition ${
-                    paymentMethod === method
+                  className={`rounded-xl border p-3 text-left transition ${paymentMethod === method
                       ? "border-emerald-600 bg-emerald-50"
                       : "border-[#DCE3DE] bg-white hover:bg-gray-50"
-                  }`}
+                    }`}
                 >
                   <span className="block text-sm font-bold text-[#17211C]">
                     {method === "TRANSFER"
@@ -756,13 +779,12 @@ export default function CalonAnggotaSimpananPokok({
                   </div>
 
                   <span
-                    className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${
-                      isAccepted
+                    className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${isAccepted
                         ? "bg-emerald-100 text-emerald-800"
                         : isRejected
                           ? "bg-red-100 text-red-800"
                           : "bg-amber-100 text-amber-800"
-                    }`}
+                      }`}
                   >
                     {getStatusLabel(status)}
                   </span>

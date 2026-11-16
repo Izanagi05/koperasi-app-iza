@@ -208,8 +208,10 @@ export default function ModalPenyusutan({
             type="button"
             onClick={jalankanPerhitungan}
             disabled={!idPeriodeTerpilih || sedangMenyimpan || inventarisAktif.length === 0}
+            loading={sedangMenyimpan}
+            loadingText="Memproses..."
           >
-            {sedangMenyimpan ? "Memproses..." : "Hitung & Simpan Draf"}
+            Hitung & Simpan Draf
           </Button>
         </div>
       </div>

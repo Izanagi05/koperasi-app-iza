@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAppDispatch } from "@/store/hooks";
+import { fetchGeneralJournals, fetchAkuntansiPeriods } from "@/store/slices/akuntansiSlice";
 import { ROUTES } from "@/config/routes";
 import { useModules } from "@/context/ModulesContext";
 import { Button } from "@/components/ui/Button";
@@ -20,6 +22,7 @@ const TYPE_LABEL: Record<GeneralJournal["type"], string> = {
 
 export default function AdminAkuntansiJurnalIndexPage() {
   const { akuntansi, can } = useModules();
+  const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [notice, notify] = useNotice();
   const [status, setStatus] = useState<"ALL" | GeneralJournal["status"]>("ALL");
@@ -52,8 +55,22 @@ export default function AdminAkuntansiJurnalIndexPage() {
           </SelectInput>
           <Tabs value={status} onChange={setStatus} tabs={[{ id: "ALL", label: "Semua" }, { id: "DRAFT", label: "Draf" }, { id: "POSTED", label: "Diposting" }, { id: "CANCELLED", label: "Batal" }]} />
         </div>}>
-        <DataTable rows={rows} columns={columns} rowKey={(j) => j.id} searchText={(j) => `${j.number} ${j.description}`} searchPlaceholder="Cari no. / uraian jurnal..."
-          onRowClick={(j) => navigate(ROUTES.admin.akuntansi.jurnal.detail.replace(":id", j.id))} emptyTitle="Belum Ada Jurnal" />
+        <DataTable
+          rows={rows}
+          columns={columns}
+          rowKey={(j) => j.id}
+          searchText={(j) => `${j.number} ${j.description}`}
+          searchPlaceholder="Cari no. / uraian jurnal..."
+          onRefresh={async () => {
+            await Promise.all([
+              dispatch(fetchGeneralJournals()),
+              dispatch(fetchAkuntansiPeriods()),
+            ]);
+          }}
+          loading={akuntansi.loadingJournals}
+          onRowClick={(j) => navigate(ROUTES.admin.akuntansi.jurnal.detail.replace(":id", j.id))}
+          emptyTitle="Belum Ada Jurnal"
+        />
       </Card>
       <JournalFormModal isOpen={open} onClose={() => setOpen(false)} onSaved={(j) => { notify(`Draf ${j.number} tersimpan. Buka detailnya untuk memposting.`); }} />
     </div>

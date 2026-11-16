@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/config/routes";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { fetchAnggota } from "@/store/slices/anggotaSlice";
 import { StatCard } from "@/components/ui/StatCard";
 import PageHeader, { Card } from "@/components/common/PageHeader";
 import DataTable, { type Column } from "@/components/common/DataTable";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import AnggotaStatusBadge from "@/components/members/MemberStatusBadge";
+import { MemberManagementSkeleton } from "@/components/ui/Skeleton";
 import { useAnggotaFlow } from "@/components/members/useMemberFlow";
 import { TambahAnggotaManualModal } from "@/components/members/TambahAnggotaManualModal";
 import { Button } from "@/components/ui/Button";
@@ -15,23 +18,32 @@ import { fmtDate } from "@/utils/format";
 import type { Anggota } from "@/types";
 
 export default function AdminKeanggotaanCalonPage() {
+  const dispatch = useAppDispatch();
   const { anggota, activate } = useAnggotaFlow();
+  const anggotaLoading = useAppSelector((state) => state.anggota.loadingAll);
   const navigate = useNavigate();
   const [notice, notify] = useNotice();
   const [dialog, setDialog] = useState<{ kind: "verify" | "activate"; m: Anggota } | null>(null);
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
 
+  useEffect(() => {
+    if (anggota.length === 0) {
+      void dispatch(fetchAnggota());
+    }
+  }, [dispatch, anggota.length]);
+
+  const handleRefresh = async () => {
+    await dispatch(fetchAnggota());
+  };
+
   const rows = anggota.filter((m) => {
     const s = String(m.status_keanggotaan || m.status || "").toLowerCase();
-    return (
-      s === "pending" ||
-      s === "menunggu_verifikasi" ||
-      s === "menunggu_sp" ||
-      s === "pending_verification" ||
-      s === "payment_pending" ||
-      (m.level_akses !== undefined && m.level_akses === 0)
-    );
+    return s === "menunggu_sp" || s === "payment_pending";
   });
+
+  if (anggotaLoading && rows.length === 0) {
+    return <MemberManagementSkeleton />;
+  }
 
   const columns: Column<Anggota>[] = [
     {
@@ -145,6 +157,8 @@ export default function AdminKeanggotaanCalonPage() {
             navigate(ROUTES.admin.keanggotaan.detail.replace(":id", String(m.id_anggota || m.id)))
           }
           emptyTitle="Tidak Ada Calon Anggota Menunggu"
+          onRefresh={handleRefresh}
+          loading={anggotaLoading}
         />
       </Card>
 

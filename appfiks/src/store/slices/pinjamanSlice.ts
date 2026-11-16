@@ -23,6 +23,7 @@ import {
   type JenisPinjaman,
   type SaveJenisPinjamanDto,
 } from "../../services/api/pinjamanApi";
+import { isCacheFresh } from "../cacheGuards";
 
 interface PinjamanThunkConfig {
   rejectValue: string;
@@ -38,7 +39,7 @@ function getErrorMessage(error: unknown): string {
 
 export const fetchPinjaman = createAsyncThunk<
   Pinjaman[],
-  void,
+  { force?: boolean } | void,
   PinjamanThunkConfig
 >(
   "pinjaman/fetchLoans",
@@ -49,11 +50,26 @@ export const fetchPinjaman = createAsyncThunk<
       return rejectWithValue(getErrorMessage(error));
     }
   },
+  {
+    condition: (options, { getState }) => {
+      if (options && options.force) return true;
+      const state = getState() as { pinjaman?: PinjamanState };
+      if (state.pinjaman?.loadingAll) return false;
+      if (
+        state.pinjaman &&
+        state.pinjaman.allItems.length > 0 &&
+        isCacheFresh(state.pinjaman.lastFetchedLoans)
+      ) {
+        return false;
+      }
+      return true;
+    },
+  },
 );
 
 export const fetchPinjamanSaya = createAsyncThunk<
   Pinjaman[],
-  void,
+  { force?: boolean } | void,
   PinjamanThunkConfig
 >(
   "pinjaman/fetchMyLoans",
@@ -63,6 +79,20 @@ export const fetchPinjamanSaya = createAsyncThunk<
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
+  },
+  {
+    condition: (options, { getState }) => {
+      if (options && options.force) return true;
+      const state = getState() as { pinjaman?: PinjamanState };
+      if (
+        state.pinjaman &&
+        state.pinjaman.myItems.length > 0 &&
+        isCacheFresh(state.pinjaman.lastFetchedMyLoans)
+      ) {
+        return false;
+      }
+      return true;
+    },
   },
 );
 
@@ -362,7 +392,7 @@ export const extendPinjamanTerm = createAsyncThunk<
 
 export const fetchJenisPinjaman = createAsyncThunk<
   JenisPinjaman[],
-  void,
+  { force?: boolean } | void,
   PinjamanThunkConfig
 >(
   "pinjaman/fetchJenisPinjaman",
@@ -372,6 +402,20 @@ export const fetchJenisPinjaman = createAsyncThunk<
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
+  },
+  {
+    condition: (options, { getState }) => {
+      if (options && options.force) return true;
+      const state = getState() as { pinjaman?: PinjamanState };
+      if (
+        state.pinjaman &&
+        state.pinjaman.jenisPinjamanLoaded &&
+        state.pinjaman.jenisPinjamanItems.length > 0
+      ) {
+        return false;
+      }
+      return true;
+    },
   },
 );
 
@@ -431,16 +475,27 @@ export const deleteJenisPinjaman = createAsyncThunk<
 );
 export const fetchPinjamanProducts = createAsyncThunk<
   PinjamanProduct[],
-  boolean | void,
+  boolean | { force?: boolean; activeOnly?: boolean } | void,
   PinjamanThunkConfig
 >(
   "pinjaman/fetchLoanProducts",
-  async (activeOnly, { rejectWithValue }) => {
+  async (arg, { rejectWithValue }) => {
     try {
-      return await pinjamanApi.listProducts(activeOnly ?? true);
+      const activeOnly = typeof arg === "boolean" ? arg : arg?.activeOnly ?? true;
+      return await pinjamanApi.listProducts(activeOnly);
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && typeof arg === "object" && arg.force) return true;
+      const state = getState() as { pinjaman?: PinjamanState };
+      if (state.pinjaman && state.pinjaman.products.length > 0) {
+        return false;
+      }
+      return true;
+    },
   },
 );
 
@@ -466,6 +521,7 @@ export const fetchPinjamanRules = createAsyncThunk<
   {
     loanProductId?: string;
     activeOnly?: boolean;
+    force?: boolean;
   } | void,
   PinjamanThunkConfig
 >(
@@ -476,6 +532,16 @@ export const fetchPinjamanRules = createAsyncThunk<
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
+  },
+  {
+    condition: (query, { getState }) => {
+      if (query && query.force) return true;
+      const state = getState() as { pinjaman?: PinjamanState };
+      if (state.pinjaman && state.pinjaman.rules.length > 0) {
+        return false;
+      }
+      return true;
+    },
   },
 );
 
@@ -566,6 +632,8 @@ jenisPinjamanError: string | null;
   loadingMutation: boolean;
   loadingCreate: boolean;
 
+  lastFetchedLoans: number | null;
+  lastFetchedMyLoans: number | null;
   error: string | null;
 }
 
@@ -592,6 +660,8 @@ jenisPinjamanError: null,
   loadingMutation: false,
   loadingCreate: false,
 
+  lastFetchedLoans: null,
+  lastFetchedMyLoans: null,
   error: null,
 };
 
@@ -624,6 +694,7 @@ const pinjamanSlice = createSlice({
       .addCase(fetchPinjaman.fulfilled, (state, action) => {
         state.loadingAll = false;
         state.allItems = action.payload;
+        state.lastFetchedLoans = Date.now();
       })
 
       .addCase(fetchPinjaman.rejected, (state, action) => {
@@ -644,6 +715,7 @@ const pinjamanSlice = createSlice({
       .addCase(fetchPinjamanSaya.fulfilled, (state, action) => {
         state.loadingMine = false;
         state.myItems = action.payload;
+        state.lastFetchedMyLoans = Date.now();
       })
 
       .addCase(fetchPinjamanSaya.rejected, (state, action) => {

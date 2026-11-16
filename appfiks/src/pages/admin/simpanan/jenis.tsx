@@ -186,7 +186,7 @@ export default function AdminSimpananJenisPage() {
 
     const nominalInput = form.nominal_standar.trim();
 
-    const nominal =
+    let nominal =
       nominalInput === ""
         ? null
         : Number(nominalInput);
@@ -204,14 +204,26 @@ export default function AdminSimpananJenisPage() {
     }
 
     // Validasi nominal standar.
-    if (
-      nominal !== null &&
-      (!Number.isFinite(nominal) || nominal < 0)
-    ) {
-      setFormError(
-        "Nominal standar harus berupa angka nol atau lebih.",
-      );
-      return;
+    if (nominal !== null) {
+      if (!Number.isFinite(nominal) || nominal < 0) {
+        setFormError(
+          "Nominal standar harus berupa angka nol atau lebih.",
+        );
+        return;
+      }
+      if (nominal > 0) {
+        const isPokok = kode.toUpperCase() === "POKOK" || nama.toUpperCase().includes("POKOK");
+        if (isPokok && nominal < 5000) {
+          setFormError("Nominal Simpanan Pokok minimal adalah Rp 5.000 dengan kelipatan Rp 500.");
+          return;
+        }
+        if (nominal < 500) {
+          setFormError("Nominal standar minimal adalah Rp 500 (kelipatan 500 perak).");
+          return;
+        }
+        // Pembulatan ke kelipatan 500 perak terdekat
+        nominal = Math.round(nominal / 500) * 500;
+      }
     }
 
     const payload: SaveJenisSimpananDto = {
@@ -333,6 +345,9 @@ export default function AdminSimpananJenisPage() {
         canEdit={canEdit}
         onEdit={openEditModal}
         onDelete={openDeleteModal}
+        onRefresh={async () => {
+          await dispatch(fetchJenisSimpanan());
+        }}
       />
 
       {/* CREATE / UPDATE MODAL */}

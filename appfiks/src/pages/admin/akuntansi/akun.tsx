@@ -13,7 +13,7 @@ import { naturalBalance, totalsByAccount } from "@/services/accountingEngine";
 import { rp } from "@/utils/format";
 import type { AkuntansiAccount, AccountType } from "@/types/cooperative-modules";
 import { useAppDispatch } from "@/store/hooks";
-import { saveAkuntansiAccount } from "@/store/slices/akuntansiSlice";
+import { saveAkuntansiAccount, fetchAkuntansiAccounts } from "@/store/slices/akuntansiSlice";
 
 const TYPE_LABEL: Record<AccountType, string> = { ASSET: "Aset", LIABILITY: "Kewajiban", EQUITY: "Ekuitas", REVENUE: "Pendapatan", EXPENSE: "Beban" };
 const blank = (): Omit<AkuntansiAccount, "id"> & { id?: string } => ({
@@ -28,6 +28,7 @@ export default function AdminAkuntansiAkunPage() {
   const [filter, setFilter] = useState<"ALL" | AccountType>("ALL");
   const [form, setForm] = useState<ReturnType<typeof blank> | null>(null);
   const [error, setError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   const totals = totalsByAccount(akuntansi.journals);
   const rows = akuntansi.accounts.filter((a) => filter === "ALL" || a.type === filter).sort((a, b) => a.code.localeCompare(b.code));
@@ -46,7 +47,8 @@ export default function AdminAkuntansiAkunPage() {
   ];
 
   const save = async () => {
-    if (!form) return;
+    if (!form || isSaving) return;
+    setIsSaving(true);
     setError("");
     try {
       const account = await dispatch(saveAkuntansiAccount(form)).unwrap();
@@ -54,6 +56,8 @@ export default function AdminAkuntansiAkunPage() {
       setForm(null);
     } catch (caught) {
       setError(typeof caught === "string" ? caught : "Gagal menyimpan akun.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -66,7 +70,18 @@ export default function AdminAkuntansiAkunPage() {
       />
       {notice}
       <Card actions={<Tabs value={filter} onChange={setFilter} tabs={[{ id: "ALL", label: "Semua" }, ...(Object.keys(TYPE_LABEL) as AccountType[]).map((t) => ({ id: t, label: TYPE_LABEL[t] }))]} />}>
-        <DataTable rows={rows} columns={columns} rowKey={(a) => a.id} searchText={(a) => `${a.code} ${a.name} ${a.group}`} searchPlaceholder="Cari kode / nama akun..." pageSize={20} />
+        <DataTable
+          rows={rows}
+          columns={columns}
+          rowKey={(a) => a.id}
+          searchText={(a) => `${a.code} ${a.name} ${a.group}`}
+          searchPlaceholder="Cari kode / nama akun..."
+          pageSize={20}
+          onRefresh={async () => {
+            await dispatch(fetchAkuntansiAccounts());
+          }}
+          loading={akuntansi.loadingAccounts}
+        />
       </Card>
 
       <Modal isOpen={!!form} onClose={() => setForm(null)} title={form?.id ? "Ubah Akun" : "Tambah Akun"}>
@@ -102,8 +117,8 @@ export default function AdminAkuntansiAkunPage() {
             </label>
             <FormError message={error} />
             <div className="flex justify-end gap-2 pt-1">
-              <Button variant="secondary" size="sm" onClick={() => setForm(null)}>Batal</Button>
-              <Button size="sm" onClick={save}>Simpan</Button>
+              <Button variant="secondary" size="sm" onClick={() => setForm(null)} disabled={isSaving}>Batal</Button>
+              <Button size="sm" onClick={save} disabled={isSaving} loading={isSaving} loadingText="Menyimpan...">Simpan</Button>
             </div>
           </div>
         )}

@@ -56,15 +56,28 @@ function getErrorMessage(error: unknown): string {
 
 export const fetchKeuanganCategories = createAsyncThunk<
   KeuanganCategory[],
-  void,
+  { force?: boolean } | void,
   KeuanganThunkConfig
->("keuangan/fetchCategories", async (_, { rejectWithValue }) => {
-  try {
-    return await keuanganApi.categories();
-  } catch (error) {
-    return rejectWithValue(getErrorMessage(error));
-  }
-});
+>(
+  "keuangan/fetchCategories",
+  async (_, { rejectWithValue }) => {
+    try {
+      return await keuanganApi.categories();
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+  {
+    condition: (options, { getState }) => {
+      if (options && options.force) return true;
+      const state = getState();
+      if (state.keuangan && state.keuangan.categories.length > 0) {
+        return false;
+      }
+      return true;
+    },
+  },
+);
 
 export const saveKeuanganCategory = createAsyncThunk<
   KeuanganCategory,
@@ -189,16 +202,27 @@ export const cancelKeuanganTransaksi = createAsyncThunk<
 // FETCH CASH/BANK ACCOUNTS
 export const fetchCashBankAccounts = createAsyncThunk<
   CashBankAccount[],
-  boolean | void,
+  boolean | { force?: boolean; activeOnly?: boolean } | void,
   KeuanganThunkConfig
 >(
   "keuangan/fetchCashBankAccounts",
-  async (activeOnly, { rejectWithValue }) => {
+  async (arg, { rejectWithValue }) => {
     try {
-      return await keuanganApi.cashBankAccounts(activeOnly ?? true);
+      const activeOnly = typeof arg === "boolean" ? arg : arg?.activeOnly ?? true;
+      return await keuanganApi.cashBankAccounts(activeOnly);
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && typeof arg === "object" && arg.force) return true;
+      const state = getState();
+      if (state.keuangan && state.keuangan.cashBankAccounts.length > 0) {
+        return false;
+      }
+      return true;
+    },
   },
 );
 

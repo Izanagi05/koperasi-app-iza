@@ -1,10 +1,12 @@
 
-import { NavLink, useNavigate } from "react-router-dom";
-import { ADMIN_MENU } from "@/config/navigation";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { ADMIN_MENU, SECTION_NAV } from "@/config/navigation";
 import { canAccess } from "@/config/access";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logoutPengguna } from "@/store/slices/autentikasiSlice";
 import { ROUTES } from "@/config/routes";
+import { resolveImageUrl } from "@/utils/imageUrl";
+import { Settings } from "lucide-react";
 import {
   IconDashboard,
   IconAnggota,
@@ -19,6 +21,7 @@ import {
 interface AdminSidebarProps {
   open: boolean;
   onClose: () => void;
+  onOpenProfile?: () => void;
 }
 
 const getCategory = (to: string) => {
@@ -68,13 +71,72 @@ const GROUPS = [
 export default function AdminSidebar({
   open,
   onClose,
+  onOpenProfile,
 }: AdminSidebarProps) {
   const pengguna = useAppSelector((state) => state.autentikasi.currentUser);
+  const memberItems = useAppSelector((state) => state.anggota.allItems);
+  const savingsItems = useAppSelector((state) => state.simpanan.allItems);
+  const loanItems = useAppSelector((state) => state.pinjaman.allItems);
+  const cashItems = useAppSelector((state) => state.keuangan.transactions);
+
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+
   const items = ADMIN_MENU.filter(
     (item) => !pengguna || canAccess(item.to, pengguna.role),
   );
+
+  const activeSection = SECTION_NAV.find(
+    (s) => pathname === s.prefix || pathname.startsWith(`${s.prefix}/`),
+  );
+
+  const pendingMembersCount = (Array.isArray(memberItems) ? memberItems : []).filter(
+    (m: any) =>
+      ["menunggu_verifikasi", "menunggu_sp", "pending_verification", "payment_pending"].includes(
+        String(m.status_keanggotaan ?? m.status ?? "").toLowerCase(),
+      ),
+  ).length;
+  const pendingSavingsCount = (Array.isArray(savingsItems) ? savingsItems : []).filter(
+    (s: any) =>
+      ["menunggu", "pending", "pending_verifikasi"].includes(
+        String(s.status ?? "").toLowerCase(),
+      ),
+  ).length;
+  const pendingLoansCount = (Array.isArray(loanItems) ? loanItems : []).filter(
+    (l: any) =>
+      [
+        "diajukan",
+        "disetujui",
+        "submitted",
+        "under_review",
+        "verified_bendahara",
+        "approved_ketua",
+      ].includes(String(l.status ?? "").toLowerCase()),
+  ).length;
+  const pendingCashCount = (Array.isArray(cashItems) ? cashItems : []).filter(
+    (c: any) =>
+      ["menunggu_verifikasi", "pending_verification", "draft"].includes(
+        String(c.status ?? "").toLowerCase(),
+      ),
+  ).length;
+
+  const getBadgeCount = (to: string): number | undefined => {
+    if (to === ROUTES.admin.keanggotaan.root && pendingMembersCount > 0)
+      return pendingMembersCount;
+    if (to === ROUTES.admin.simpanan.root && pendingSavingsCount > 0)
+      return pendingSavingsCount;
+    if (to === ROUTES.admin.pinjaman.root && pendingLoansCount > 0)
+      return pendingLoansCount;
+    if (to === ROUTES.admin.keuangan.root && pendingCashCount > 0)
+      return pendingCashCount;
+    return undefined;
+  };
+
+  const cmsKonten = useAppSelector((state) => state.cms.kontenPublik);
+  const logoSrc = cmsKonten?.logoUrl ? resolveImageUrl(cmsKonten.logoUrl) : null;
+  const siteTitle = cmsKonten?.siteTitle || "berkahbersama.";
+  const tagline = cmsKonten?.tagline || "Panel Pengurus";
 
   return (
     <>
@@ -96,7 +158,24 @@ export default function AdminSidebar({
             onClick={onClose}
             className="group flex items-center gap-3 text-left"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#09A46E] font-black text-white shadow-sm transition-transform group-hover:scale-105">
+            {logoSrc ? (
+              <img
+                src={logoSrc}
+                alt={siteTitle}
+                className="h-9 w-auto max-w-[130px] object-contain transition-transform group-hover:scale-105"
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                  const fallback = e.currentTarget.nextElementSibling as HTMLElement;
+                  if (fallback) fallback.style.display = "flex";
+                }}
+              />
+            ) : null}
+
+            <div
+              className={`h-9 w-9 items-center justify-center rounded-full bg-[#09A46E] font-black text-white shadow-sm transition-transform group-hover:scale-105 ${
+                logoSrc ? "hidden" : "flex"
+              }`}
+            >
               <svg
                 viewBox="0 0 24 24"
                 className="h-5 w-5 fill-white"
@@ -112,10 +191,20 @@ export default function AdminSidebar({
 
             <div>
               <div className="text-lg font-black tracking-tight text-[#17211C] transition-colors group-hover:text-[#09A46E]">
-                berkahbersama<span className="text-[#09A46E]">.</span>
+                {siteTitle.includes(".") ? (
+                  <>
+                    {siteTitle.slice(0, siteTitle.lastIndexOf("."))}
+                    <span className="text-[#09A46E]">.</span>
+                  </>
+                ) : (
+                  <>
+                    {siteTitle}
+                    <span className="text-[#09A46E]">.</span>
+                  </>
+                )}
               </div>
               <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#09A46E]">
-                Panel Pengurus
+                {tagline}
               </div>
             </div>
           </NavLink>
@@ -177,47 +266,101 @@ export default function AdminSidebar({
                 </div>
 
                 <div className="space-y-1">
-                  {groupItems.map((item) => (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.to === ROUTES.admin.dashboard.root}
-                      onClick={onClose}
-                      className={({ isActive }) =>
-                        `flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs font-semibold transition-all duration-200 ${
-                          isActive
-                            ? "bg-[#09A46E] text-white shadow-sm shadow-[#09A46E]/25"
-                            : "text-[#526158] hover:bg-[#E8F7F1] hover:text-[#09A46E]"
-                        }`
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span
-                              className={
-                                isActive ? "text-white" : "text-[#09A46E]"
-                              }
-                            >
-                              {getIcon(item.to)}
-                            </span>
-                            <span className="truncate">{item.label}</span>
-                          </div>
+                  {groupItems.map((item) => {
+                    const badge = getBadgeCount(item.to);
+                    return (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end={item.to === ROUTES.admin.dashboard.root}
+                        onClick={onClose}
+                        className={({ isActive }) =>
+                          `flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs font-semibold transition-all duration-200 ${
+                            isActive
+                              ? "bg-[#09A46E] text-white shadow-sm shadow-[#09A46E]/25"
+                              : "text-[#526158] hover:bg-[#E8F7F1] hover:text-[#09A46E]"
+                          }`
+                        }
+                      >
+                        {({ isActive }) => (
+                          <>
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span
+                                className={
+                                  isActive ? "text-white" : "text-[#09A46E]"
+                                }
+                              >
+                                {getIcon(item.to)}
+                              </span>
+                              <span className="truncate">{item.label}</span>
+                            </div>
 
-                          {isActive && (
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-white" />
-                          )}
-                        </>
-                      )}
-                    </NavLink>
-                  ))}
+                            {badge ? (
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                                  isActive
+                                    ? "bg-white text-[#09A46E]"
+                                    : "bg-[#E8F7F1] text-[#09A46E]"
+                                }`}
+                              >
+                                {badge}
+                              </span>
+                            ) : isActive ? (
+                              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-white" />
+                            ) : null}
+                          </>
+                        )}
+                      </NavLink>
+                    );
+                  })}
                 </div>
               </div>
             );
           })}
+
+          {activeSection && activeSection.items.length > 0 && (
+            <div className="pt-3 border-t border-[#E4EDE8]">
+              <div className="mb-2 px-3 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#09A46E]">
+                Sub-Fitur Modul Aktif
+              </div>
+              <div className="space-y-1">
+                {activeSection.items.map((sub) => (
+                  <NavLink
+                    key={sub.to}
+                    to={sub.to}
+                    end
+                    onClick={onClose}
+                    className={({ isActive }) =>
+                      `flex w-full items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${
+                        isActive
+                          ? "bg-[#E8F7F1] text-[#09A46E] font-bold"
+                          : "text-[#526158] hover:bg-stone-100"
+                      }`
+                    }
+                  >
+                    <span className="truncate">{sub.label}</span>
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          )}
         </nav>
 
         <div className="space-y-2 border-t border-[#E4EDE8] p-4">
+          {onOpenProfile && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenProfile();
+              }}
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#DCE3DE] bg-[#F8FAF7] px-3 py-2 text-xs font-bold text-[#17211C] transition-colors hover:border-[#09A46E]/40 hover:bg-[#E8F7F1]"
+            >
+              <Settings size={13} className="text-[#09A46E]" />
+              <span>Pengaturan Profil & Akun</span>
+            </button>
+          )}
+
           <NavLink
             to={ROUTES.anggota.dashboard}
             onClick={onClose}

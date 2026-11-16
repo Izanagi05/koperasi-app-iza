@@ -5,6 +5,7 @@ import { ROUTES } from "@/config/routes";
 import { Button } from "@/components/ui/Button";
 import { Field, FormError, TextArea, TextInput } from "@/components/common/Field";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { useLoading } from "@/context/LoadingContext";
 import {
   autentikasiActions,
   registerAnggota,
@@ -25,6 +26,7 @@ const ALLOWED_KTP_TYPES = ["image/jpeg", "image/png"];
 
 export default function RegisterPage() {
   const dispatch = useAppDispatch();
+  const { withActionLoading } = useLoading();
 
   const { registerStatus, registeredAnggota } = useAppSelector(
     (state) => state.autentikasi
@@ -96,24 +98,34 @@ export default function RegisterPage() {
 
     setError("");
 
-    const result = await dispatch(
-      registerAnggota({
-        nama_lengkap: f.fullName.trim(),
-        email: f.email.trim(),
-        password: f.password,
-        password_confirmation: f.confirm,
-        nik: f.nik,
-        nomor_telepon: f.phone.trim(),
-        alamat: f.address.trim(),
-        foto_ktp: fotoKtp,
-      })
-    );
+    await withActionLoading(
+      async () => {
+        const result = await dispatch(
+          registerAnggota({
+            nama_lengkap: f.fullName.trim(),
+            email: f.email.trim(),
+            password: f.password,
+            password_confirmation: f.confirm,
+            nik: f.nik,
+            nomor_telepon: f.phone.trim(),
+            alamat: f.address.trim(),
+            foto_ktp: fotoKtp,
+          })
+        );
 
-    if (registerAnggota.rejected.match(result)) {
-      setError(
-        result.payload ?? "Pendaftaran gagal. Silakan coba kembali."
-      );
-    }
+        if (registerAnggota.rejected.match(result)) {
+          setError(
+            result.payload ?? "Pendaftaran gagal. Silakan coba kembali."
+          );
+        }
+      },
+      {
+        title: "Memproses Pendaftaran",
+        description: "Mengunggah data pendaftaran dan mengamankan berkas KTP Anda...",
+        icon: "user",
+        minDuration: 500,
+      }
+    );
   };
 
   if (registeredAnggota) {
@@ -342,8 +354,10 @@ export default function RegisterPage() {
                 type="submit"
                 className="flex-1"
                 disabled={isLoading}
+                loading={isLoading}
+                loadingText="Memproses..."
               >
-                {isLoading ? "Memproses..." : "Daftar"}
+                Daftar
               </Button>
             </div>
           </>

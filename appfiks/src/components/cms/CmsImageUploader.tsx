@@ -1,8 +1,6 @@
 
 import { useRef, useState } from "react";
 import { Image, Link as LinkIcon, Loader2, Upload } from "lucide-react";
-import { useAppDispatch } from "@/store/hooks";
-import { unggahGambarCms } from "@/store/slices/cmsSlice";
 
 interface CmsImageUploaderProps {
   label: string;
@@ -18,19 +16,18 @@ export default function CmsImageUploader({
   label,
   value,
   onChange,
-  folder,
-  maxWidth = 1600,
+  folder: _folder,
+  maxWidth: _maxWidth = 1600,
   previewAspect = "wide",
   description,
 }: CmsImageUploaderProps) {
-  const dispatch = useAppDispatch();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [mode, setMode] = useState<"upload" | "url">("upload");
-  const [isUploading, setIsUploading] = useState(false);
+  const [isReading, setIsReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleUpload = async (file?: File) => {
+  const handleUpload = (file?: File) => {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
@@ -43,32 +40,24 @@ export default function CmsImageUploader({
       return;
     }
 
-    setIsUploading(true);
     setError(null);
+    setIsReading(true);
 
-    try {
-      const result = await dispatch(
-        unggahGambarCms({
-          image: file,
-          folder,
-          max_width: maxWidth,
-          quality: 80,
-        }),
-      ).unwrap();
-
-      onChange(result.url);
-    } catch (error: unknown) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Gagal mengunggah gambar.",
-      );
-    } finally {
-      setIsUploading(false);
-
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        onChange(reader.result);
       }
+      setIsReading(false);
+    };
+    reader.onerror = () => {
+      setError("Gagal membaca berkas gambar.");
+      setIsReading(false);
+    };
+    reader.readAsDataURL(file);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
     }
   };
 
@@ -125,9 +114,9 @@ export default function CmsImageUploader({
 
       {mode === "upload" ? (
         <div
-          onClick={() => !isUploading && fileInputRef.current?.click()}
+          onClick={() => !isReading && fileInputRef.current?.click()}
           className={`border-2 border-dashed rounded-2xl p-5 text-center transition-colors ${
-            isUploading
+            isReading
               ? "border-emerald-500 bg-emerald-50 cursor-wait"
               : "border-stone-300 bg-stone-50 hover:border-emerald-500 cursor-pointer"
           }`}
@@ -137,17 +126,17 @@ export default function CmsImageUploader({
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif"
             className="hidden"
-            disabled={isUploading}
+            disabled={isReading}
             onChange={(event) => {
               handleUpload(event.target.files?.[0]);
             }}
           />
 
-          {isUploading ? (
+          {isReading ? (
             <div className="flex flex-col items-center gap-2">
               <Loader2 className="w-6 h-6 animate-spin text-emerald-700" />
               <p className="text-xs font-semibold text-stone-700">
-                Mengunggah dan mengompresi gambar...
+                Mempersiapkan pratinjau gambar...
               </p>
             </div>
           ) : (
@@ -196,7 +185,9 @@ export default function CmsImageUploader({
               Gambar terpilih
             </div>
             <p className="text-[10px] text-stone-500 font-mono truncate mt-1">
-              {value}
+              {value.startsWith("data:image")
+                ? "Gambar lokal (dikompresi & disimpan saat klik Simpan)"
+                : value}
             </p>
           </div>
 

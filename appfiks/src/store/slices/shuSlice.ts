@@ -693,7 +693,7 @@ const shuSlice = createSlice({
       })
       .addCase(fetchShuSchemes.fulfilled, (state, action) => {
         state.loadingSchemes = false;
-        state.schemes = action.payload;
+        state.schemes = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchShuSchemes.rejected, (state, action) => {
         state.loadingSchemes = false;
@@ -847,7 +847,7 @@ const shuSlice = createSlice({
       })
       .addCase(fetchShuPeriods.fulfilled, (state, action) => {
         state.loadingPeriods = false;
-        state.periods = action.payload;
+        state.periods = Array.isArray(action.payload) ? action.payload : [];
         state.calculations = [];
         state.calculationsPeriodId = null;
       })
@@ -881,11 +881,13 @@ const shuSlice = createSlice({
       })
       .addCase(fetchShuCalculations.fulfilled, (state, action) => {
         state.loadingCalculations = false;
+        const incoming = Array.isArray(action.payload) ? action.payload : [];
+        const existing = Array.isArray(state.calculations) ? state.calculations : [];
         state.calculations = [
-          ...state.calculations.filter(
+          ...existing.filter(
             (calculation) => calculation.shuPeriodId !== action.meta.arg,
           ),
-          ...action.payload,
+          ...incoming,
         ];
         state.calculationsPeriodId = action.meta.arg;
       })
@@ -898,7 +900,7 @@ const shuSlice = createSlice({
       })
       .addCase(fetchShuAnggotaBases.fulfilled, (state, action) => {
         state.loadingMemberBases = false;
-        state.memberBases = action.payload;
+        state.memberBases = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchShuAnggotaBases.rejected, (state, action) => {
         state.loadingMemberBases = false;
@@ -1035,7 +1037,7 @@ const shuSlice = createSlice({
       })
       .addCase(fetchShuRecipients.fulfilled, (state, action) => {
         state.loadingRecipients = false;
-        state.recipients = action.payload;
+        state.recipients = Array.isArray(action.payload) ? action.payload : [];
         state.recipientsCalculationId = action.meta.arg;
         state.recipientDetails = [];
         state.recipientDetailsRecipientId = null;

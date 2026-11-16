@@ -32,10 +32,17 @@ export interface SimpananRuleListQuery {
 
 export interface CreateSimpananTransaksiDto {
   memberId: string;
-  type: SimpananType;
+  type: SimpananType | string;
+  id_jenis_simpanan?: number | string;
+  id_simpanan?: number | string;
   amount: number;
   transactionDate: string;
-  method?: "TUNAI" | "TRANSFER" | "QRIS";
+  method?: "TUNAI" | "TRANSFER" | "QRIS" | string;
+  jenis_transaksi?: "setor" | "tarik";
+  id_akun_kas_bank?: number | string;
+  cashAccountId?: number | string;
+  periode?: string;
+  status?: "menunggu" | "diterima" | "ditolak";
   referenceNumber?: string;
   notes?: string;
 }
@@ -131,7 +138,7 @@ export const simpananApi = {
 
 submitDeposit: async (data: {
   memberId: string;
-  type: SimpananType;
+  type: SimpananType | string;
   amount: number;
   paymentMethod: "QRIS" | "TRANSFER" | string;
   id_jenis_simpanan?: number | string;

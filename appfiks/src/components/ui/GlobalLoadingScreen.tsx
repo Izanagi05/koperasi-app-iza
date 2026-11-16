@@ -70,82 +70,72 @@ export const GlobalLoadingScreen: React.FC<GlobalLoadingScreenProps> = ({
     switch (iconType) {
       case 'check':
       case 'verify':
-        return <CheckCircle2 className="w-7 h-7 text-[#09A46E] animate-pulse" />
+        return <CheckCircle2 className="w-7 h-7 text-emerald-600 animate-pulse" />
       case 'cash':
       case 'money':
-        return <Wallet className="w-7 h-7 text-[#09A46E] animate-pulse" />
+        return <Wallet className="w-7 h-7 text-emerald-600 animate-pulse" />
       case 'shield':
-        return <ShieldCheck className="w-7 h-7 text-[#09A46E] animate-pulse" />
+        return <ShieldCheck className="w-7 h-7 text-emerald-600 animate-pulse" />
       case 'user':
       case 'member':
-        return <Users className="w-7 h-7 text-[#09A46E] animate-pulse" />
+        return <Users className="w-7 h-7 text-emerald-600 animate-pulse" />
       case 'trash':
       case 'delete':
         return <Trash2 className="w-7 h-7 text-rose-600 animate-pulse" />
       case 'sync':
-        return <RefreshCw className="w-7 h-7 text-[#09A46E] animate-spin" />
+        return <RefreshCw className="w-7 h-7 text-emerald-600 animate-spin" />
       case 'save':
       default:
-        return <Save className="w-7 h-7 text-[#09A46E] animate-pulse" />
+        return <Save className="w-7 h-7 text-emerald-600 animate-pulse" />
     }
   }
 
   return (
     <>
-      {/* ─── Global Loading Screen Overlay (Mobile App Green Palette) ─── */}
+      {/* ─── Global Loading Screen Overlay (Pixel-Perfect High-End Modal) ─── */}
       {isLoading && (
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-stone-950/40 backdrop-blur-sm transition-all duration-300 animate-in fade-in"
           role="dialog"
           aria-modal="true"
-          data-lenis-prevent
+          data-lenis-prevent="true"
         >
           <div
-            className="relative bg-white/95 rounded-3xl p-7 sm:p-8 max-w-sm w-full mx-4 shadow-[0_20px_60px_-15px_rgba(9,164,110,0.20)] border border-[#CCEFE1] text-center flex flex-col items-center backdrop-blur-xl animate-in zoom-in-95 duration-200"
-            data-lenis-prevent
+            className="relative bg-white/95 rounded-3xl p-7 sm:p-8 max-w-sm w-full mx-4 shadow-2xl border border-stone-200/90 text-center flex flex-col items-center backdrop-blur-xl animate-in zoom-in-95 duration-200"
+            data-lenis-prevent="true"
           >
-            {/* Animated Cooperative Dual Ring Emblem */}
+            {/* Dual Ring Spinner Emblem */}
             <div className="relative w-20 h-20 mb-5 flex items-center justify-center">
-              {/* Outer soft ambient glow */}
-              <div className="absolute inset-0 rounded-full bg-[#09A46E]/15 blur-lg animate-pulse" />
-
-              {/* Outer rotating ring (Primary Emerald #09A46E & Secondary Jade #31B285) */}
+              <div className="absolute inset-0 rounded-full border-3 border-emerald-100 border-t-emerald-600 border-r-emerald-500 animate-spin" />
               <div
-                className="absolute inset-0 rounded-full border-[3px] border-[#CCEFE1] border-t-[#09A46E] border-r-[#31B285] animate-spin"
-                style={{ animationDuration: '1.2s' }}
+                className="absolute inset-1.5 rounded-full border-2 border-dashed border-emerald-200/80 animate-spin"
+                style={{ animationDirection: 'reverse', animationDuration: '6s' }}
               />
-
-              {/* Inner reverse dashed ring (Mid-tone Jade #1E9B71) */}
-              <div
-                className="absolute inset-1.5 rounded-full border-2 border-dashed border-[#1E9B71]/40 animate-spin"
-                style={{ animationDirection: 'reverse', animationDuration: '5s' }}
-              />
-
-              {/* Center Icon badge (Soft Mint Tint #EFFBF6 & Light Mint Border #CCEFE1) */}
-              <div className="w-12 h-12 rounded-2xl bg-[#EFFBF6] border border-[#CCEFE1] flex items-center justify-center shadow-xs">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50/90 border border-emerald-200/80 flex items-center justify-center shadow-xs">
                 {renderIcon()}
               </div>
             </div>
 
             {/* Title & Description */}
-            <h3 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight leading-snug">
-              {loadingState?.title || 'Menyimpan Perubahan...'}
+            <h3 className="text-base sm:text-lg font-bold text-stone-900 tracking-tight leading-snug">
+              {loadingState?.title || 'Memverifikasi Kredensial'}
             </h3>
-            <p className="text-xs text-[#475569] mt-1.5 max-w-[280px] leading-relaxed">
-              {loadingState?.description || 'Mohon tunggu sebentar, sistem sedang memproses dan menyinkronkan data koperasi.'}
+            <p className="text-xs text-stone-500 mt-1.5 max-w-[280px] leading-relaxed">
+              {loadingState?.description ||
+                'Memeriksa hak akses dan mengautentikasi sesi akun Anda...'}
             </p>
 
-            {/* Indeterminate Animated Progress Bar (Mobile App Hero Gradient: #067A51 -> #09A46E -> #31B285) */}
-            <div className="w-full h-1.5 bg-[#EFFBF6] border border-[#CCEFE1]/60 rounded-full overflow-hidden mt-6 relative shadow-inner">
-              <div className="h-full w-2/3 bg-gradient-to-r from-[#067A51] via-[#09A46E] to-[#31B285] rounded-full animate-progress-indeterminate shadow-xs" />
+            {/* Animated Indeterminate Progress Bar */}
+            <div className="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden mt-6 relative shadow-inner">
+              <div className="h-full w-2/3 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 rounded-full animate-progress-indeterminate shadow-xs" />
             </div>
 
-            {/* Failsafe Button if process takes too long */}
-            {elapsed >= 8 && onDismiss && (
+            {/* Tombol Latar Belakang jika proses agak lama (>= 2 detik) */}
+            {elapsed >= 2 && onDismiss && (
               <button
                 type="button"
                 onClick={onDismiss}
-                className="mt-5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-[#067A51] hover:text-[#09A46E] bg-[#EFFBF6] hover:bg-[#CCEFE1] transition-colors cursor-pointer border border-[#CCEFE1]"
+                className="mt-5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-stone-500 hover:text-stone-800 bg-stone-100 hover:bg-stone-200/70 transition-colors cursor-pointer"
               >
                 Tutup & Lanjutkan di Latar Belakang
               </button>

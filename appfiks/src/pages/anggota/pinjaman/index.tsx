@@ -20,11 +20,15 @@ import {
   calculateTotalAdminFees,
 } from "@/services/loanCalculator";
 import { useNotice } from "@/hooks/useNotice";
+import { useLoading } from "@/context/LoadingContext";
+import { MemberLoanSkeleton } from "@/components/ui/Skeleton";
 import NoAnggotaProfile from "@/components/common/NoMemberProfile";
 
 export default function AnggotaPinjamanIndexPage() {
   const dispatch = useAppDispatch();
+  const { withActionLoading } = useLoading();
   const currentPengguna = useAppSelector((state) => state.autentikasi.currentUser);
+  const pinjamanLoading = useAppSelector((state) => state.pinjaman.loadingAll);
   const anggota = useAppSelector((state) => state.anggota.allItems);
   const myPinjaman = useAppSelector((state) => state.pinjaman.myItems);
   const allPinjaman = useAppSelector((state) => state.pinjaman.allItems);
@@ -113,16 +117,27 @@ export default function AnggotaPinjamanIndexPage() {
     }
 
     try {
-      await dispatch(
-        applyForPinjaman({
-          principalAmount: amount,
-          tenorMonths: tenor,
-          purpose,
-          memberId: String(anggotaId),
-        }),
-      ).unwrap();
-      setIsApplyModalOpen(false);
-      setPurpose("");
+      await withActionLoading(
+        async () => {
+          await dispatch(
+            applyForPinjaman({
+              principalAmount: amount,
+              tenorMonths: tenor,
+              purpose,
+              memberId: String(anggotaId),
+            }),
+          ).unwrap();
+          setIsApplyModalOpen(false);
+          setPurpose("");
+          return true;
+        },
+        {
+          title: "Mengajukan Pinjaman",
+          description: "Menyimpan data permohonan pinjaman dan menjadwalkan verifikasi...",
+          icon: "cash",
+          successMessage: "Pengajuan pinjaman berhasil dikirim! Menunggu persetujuan pengurus.",
+        }
+      );
       notify("Pengajuan pinjaman berhasil dikirim.");
     } catch (error: unknown) {
       notify(
@@ -134,16 +149,27 @@ export default function AnggotaPinjamanIndexPage() {
 
   const handlePayInstallment = async (pinjamanId: string, installmentId: string) => {
     try {
-      await dispatch(
-        payPinjamanInstallment({
-          loanId: pinjamanId,
-          installmentId,
-          date: new Date().toISOString().slice(0, 10),
-          method: "TUNAI",
-        }),
-      ).unwrap();
-      void dispatch(fetchCashTransaksi());
-      void dispatch(fetchKeuanganOverview());
+      await withActionLoading(
+        async () => {
+          await dispatch(
+            payPinjamanInstallment({
+              loanId: pinjamanId,
+              installmentId,
+              date: new Date().toISOString().slice(0, 10),
+              method: "TUNAI",
+            }),
+          ).unwrap();
+          void dispatch(fetchCashTransaksi());
+          void dispatch(fetchKeuanganOverview());
+          return true;
+        },
+        {
+          title: "Membayar Angsuran Pinjaman",
+          description: "Membukukan pelunasan angsuran dan memperbarui sisa pokok pinjaman...",
+          icon: "money",
+          successMessage: "Pembayaran angsuran berhasil dicatat!",
+        }
+      );
       notify("Pembayaran angsuran berhasil dicatat.");
     } catch (error: unknown) {
       notify(
@@ -165,6 +191,10 @@ export default function AnggotaPinjamanIndexPage() {
 
       return true;
     }) || [];
+
+  if (pinjamanLoading && (!pinjaman || pinjaman.length === 0)) {
+    return <MemberLoanSkeleton />;
+  }
 
   return (
     <div className="space-y-6 sm:space-y-8">

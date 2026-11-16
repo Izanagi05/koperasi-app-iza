@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAppDispatch } from '@/store/hooks';
-import { createSimpananTransaksi } from '@/store/slices/simpananSlice';
+import { fetchSimpanan, submitSavingsDeposit } from '@/store/slices/simpananSlice';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import {
@@ -19,6 +19,7 @@ interface DashboardTiketProps {
   nik?: string;
   phone?: string;
   memberId?: string | number;
+  statusKeanggotaan?: string;
   onRefresh?: () => void;
 }
 
@@ -29,6 +30,7 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
   nik,
   phone,
   memberId,
+  statusKeanggotaan,
   onRefresh,
 }) => {
   const dispatch = useAppDispatch();
@@ -39,6 +41,12 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  const normalizedStatus = String(statusKeanggotaan || '').toLowerCase();
+  const isMenungguVerifikasi =
+    normalizedStatus === 'menunggu_verifikasi' ||
+    normalizedStatus === 'pending' ||
+    normalizedStatus === 'menunggu_revisi';
 
   const handleCopy = () => {
     navigator.clipboard.writeText(nomorRegistrasi);
@@ -72,15 +80,18 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
     try {
       if (memberId) {
         await dispatch(
-          createSimpananTransaksi({
+          submitSavingsDeposit({
             memberId: String(memberId),
+            memberName: namaLengkap,
             type: 'POKOK',
             amount: 100_000,
-            transactionDate: new Date().toISOString().slice(0, 10),
-            method: 'QRIS',
+            paymentMethod: 'TRANSFER',
+            proofImage: proofFile || undefined,
             notes: `Pembayaran SP Awal Tiket ${nomorRegistrasi}`,
+            isPending: true,
           })
         ).unwrap();
+        void dispatch(fetchSimpanan({ memberId: String(memberId) }));
       }
 
       setSubmitSuccess(true);
@@ -101,13 +112,21 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-200 text-xs font-semibold">
               <IconClock size={14} className="text-amber-300" />
-              Status: Level 0 (Akun Pending / Terkunci)
+              Status: {isMenungguVerifikasi ? 'Menunggu Verifikasi Berkas (Sekretaris)' : 'Menunggu Setoran SP Awal'}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Tiket Registrasi Calon Anggota
             </h1>
             <p className="text-xs sm:text-sm text-emerald-100 max-w-xl leading-relaxed">
-              Selamat datang, <strong>{namaLengkap}</strong>! Data pendaftaran Anda telah tersimpan. Selesaikan setoran Simpanan Pokok awal sebesar <strong>Rp 100.000</strong> untuk mengaktifkan akun resmi ke <strong>Level 1 (Aktif Dasar)</strong>.
+              {isMenungguVerifikasi ? (
+                <>
+                  Selamat datang, <strong>{namaLengkap}</strong>! Data pendaftaran Anda sedang dalam proses verifikasi oleh Sekretaris / Ketua Koperasi. Form pembayaran Simpanan Pokok awal <strong>Rp 100.000</strong> akan otomatis terbuka setelah berkas Anda diverifikasi (status berubah ke <strong>Menunggu SP</strong>).
+                </>
+              ) : (
+                <>
+                  Selamat datang, <strong>{namaLengkap}</strong>! Berkas Anda telah diverifikasi. Selesaikan setoran Simpanan Pokok awal sebesar <strong>Rp 100.000</strong> untuk mengaktifkan akun resmi ke <strong>Level 1 (Aktif Dasar)</strong>.
+                </>
+              )}
             </p>
           </div>
 
@@ -146,8 +165,8 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
             </div>
           </div>
 
-          <Badge variant="warning" size="md">
-            Menunggu Setoran SP Awal
+          <Badge variant={isMenungguVerifikasi ? 'neutral' : 'warning'} size="md">
+            {isMenungguVerifikasi ? 'Menunggu Verifikasi Berkas' : 'Menunggu Setoran SP Awal'}
           </Badge>
         </div>
 
@@ -169,20 +188,36 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
 
         {/* Payment Methods Instruction */}
         <div className="p-6 sm:p-8 space-y-6">
+          {/* Locked status banner if waiting for secretary verification */}
+          {isMenungguVerifikasi && (
+            <div className="p-5 rounded-2xl bg-amber-50/85 border border-amber-200 text-amber-900 text-xs space-y-2.5">
+              <div className="flex items-center gap-2 font-bold text-sm text-amber-950">
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-200 text-xs shrink-0">🔒</span>
+                <span>Formulir Pembayaran Dinonaktifkan (Menunggu Verifikasi Sekretaris)</span>
+              </div>
+              <p className="leading-relaxed text-amber-800 pl-8">
+                Data pendaftaran dan foto e-KTP Anda sedang dalam proses verifikasi oleh Sekretaris / Ketua Koperasi. Formulir setoran awal (Transfer Bank, QRIS, maupun Setor Tunai di Kantor) dinonaktifkan sementara dan baru dapat digunakan setelah status Anda berubah menjadi <strong>Menunggu SP</strong>.
+              </p>
+            </div>
+          )}
+
           <div className="flex items-center justify-between">
             <h2 className="text-base sm:text-lg font-bold text-[#17211C] flex items-center gap-2">
               <span className="w-3 h-3 rounded-full bg-[#09A46E]" />
-              Pilih Metode Pembayaran Rp 100.000
+              Pilih Metode Pembayaran Rp 100.000 {isMenungguVerifikasi && <span className="text-xs font-normal text-amber-700 font-semibold">(Terkunci)</span>}
             </h2>
 
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setActiveTab('TRANSFER')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  activeTab === 'TRANSFER'
-                    ? 'bg-[#09A46E] text-white shadow-sm'
-                    : 'bg-[#F2F5F3] text-[#526158] hover:bg-[#E5ECE7]'
+                disabled={isMenungguVerifikasi}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  isMenungguVerifikasi
+                    ? 'bg-stone-100 text-stone-400 cursor-not-allowed opacity-60'
+                    : activeTab === 'TRANSFER'
+                      ? 'bg-[#09A46E] text-white shadow-sm cursor-pointer'
+                      : 'bg-[#F2F5F3] text-[#526158] hover:bg-[#E5ECE7] cursor-pointer'
                 }`}
               >
                 1. Transfer / QRIS Online
@@ -190,10 +225,13 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('TUNAI')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  activeTab === 'TUNAI'
-                    ? 'bg-[#09A46E] text-white shadow-sm'
-                    : 'bg-[#F2F5F3] text-[#526158] hover:bg-[#E5ECE7]'
+                disabled={isMenungguVerifikasi}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  isMenungguVerifikasi
+                    ? 'bg-stone-100 text-stone-400 cursor-not-allowed opacity-60'
+                    : activeTab === 'TUNAI'
+                      ? 'bg-[#09A46E] text-white shadow-sm cursor-pointer'
+                      : 'bg-[#F2F5F3] text-[#526158] hover:bg-[#E5ECE7] cursor-pointer'
                 }`}
               >
                 2. Setor Tunai di Kantor
@@ -203,7 +241,7 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
 
           {/* TAB 1: TRANSFER / QRIS */}
           {activeTab === 'TRANSFER' && (
-            <div className="space-y-6">
+            <div className={`space-y-6 ${isMenungguVerifikasi ? 'opacity-60 pointer-events-none select-none' : ''}`}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center p-6 rounded-2xl bg-emerald-50/50 border border-emerald-200">
                 <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-emerald-200 shadow-2xs">
                   <div className="w-48 h-48 bg-[#F8FAF7] border-2 border-dashed border-emerald-300 rounded-xl flex flex-col items-center justify-center p-2 relative">
@@ -261,7 +299,8 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
                         type="file"
                         accept="image/jpeg,image/png,image/jpg"
                         onChange={handleFileChange}
-                        className="text-xs file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer w-full sm:w-auto"
+                        disabled={isMenungguVerifikasi}
+                        className="text-xs file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer w-full sm:w-auto disabled:cursor-not-allowed"
                       />
                       {previewUrl && (
                         <div className="shrink-0 w-16 h-16 rounded-xl overflow-hidden border border-[#DCE3DE]">
@@ -279,9 +318,13 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
                         type="submit"
                         variant="primary"
                         size="sm"
-                        disabled={isSubmitting || !proofFile}
+                        disabled={isSubmitting || !proofFile || isMenungguVerifikasi}
                       >
-                        {isSubmitting ? 'Mengirim Bukti...' : 'Kirim Bukti Pembayaran'}
+                        {isMenungguVerifikasi
+                          ? 'Form Terkunci (Menunggu Verifikasi)'
+                          : isSubmitting
+                            ? 'Mengirim Bukti...'
+                            : 'Kirim Bukti Pembayaran'}
                       </Button>
                     </div>
                   </>
@@ -293,6 +336,12 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
           {/* TAB 2: TUNAI DI KANTOR */}
           {activeTab === 'TUNAI' && (
             <div className="p-6 sm:p-8 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-4">
+              {isMenungguVerifikasi && (
+                <div className="p-3.5 bg-amber-100/90 rounded-xl border border-amber-300 text-xs font-semibold text-amber-900 flex items-center gap-2">
+                  <span>⚠️</span>
+                  <span>Setoran tunai di kantor baru dapat diproses oleh kasir/bendahara setelah berkas pendaftaran diverifikasi oleh Sekretaris.</span>
+                </div>
+              )}
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0">
                   <IconBuilding size={20} />

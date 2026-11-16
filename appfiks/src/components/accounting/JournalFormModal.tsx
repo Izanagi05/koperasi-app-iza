@@ -160,8 +160,8 @@ function JournalFormModalContent({
         </div>
         <FormError message={error} />
         <div className="flex justify-end gap-2 pt-1">
-          <Button variant="secondary" size="sm" onClick={onClose}>Batal</Button>
-          <Button size="sm" onClick={save} disabled={saving}>{saving ? "Menyimpan..." : "Simpan Draf"}</Button>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>Batal</Button>
+          <Button size="sm" onClick={save} disabled={saving} loading={saving} loadingText="Menyimpan...">Simpan Draf</Button>
         </div>
       </div>
     </Modal>

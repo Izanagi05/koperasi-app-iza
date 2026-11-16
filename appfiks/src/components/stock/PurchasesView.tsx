@@ -353,21 +353,22 @@ export default function PurchasesView({
       </div>
 
       <Card>
-        {persediaan.loadingPurchases ? (
-          <div className="py-10 text-center text-sm text-gray-500">
-            Memuat data pembelian...
-          </div>
-        ) : (
-          <DataTable
-            rows={rows}
-            columns={columns}
-            rowKey={(purchase) => purchase.id}
-            searchText={(purchase) =>
-              `${purchase.number} ${purchase.supplier ?? ""} ${purchase.invoiceNumber}`
-            }
-            onRowClick={goDetail}
-          />
-        )}
+        <DataTable
+          rows={rows}
+          columns={columns}
+          rowKey={(purchase) => purchase.id}
+          searchText={(purchase) =>
+            `${purchase.number} ${purchase.supplier ?? ""} ${purchase.invoiceNumber}`
+          }
+          onRefresh={async () => {
+            await Promise.all([
+              dispatch(fetchPersediaanPurchases()),
+              dispatch(fetchPersediaanItems()),
+            ]);
+          }}
+          loading={persediaan.loadingPurchases}
+          onRowClick={goDetail}
+        />
       </Card>
 
       <Modal

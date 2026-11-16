@@ -6,11 +6,29 @@ import {
 } from "react";
 
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { verifyAnggota } from "@/store/slices/anggotaSlice";
+import {
+  activateAnggotaAfterBasicSimpanan,
+  fetchAnggota,
+  verifyAnggota,
+} from "@/store/slices/anggotaSlice";
+import {
+  createSimpananTransaksi,
+  fetchJenisSimpanan,
+  fetchSimpanan,
+  verifySavingsDeposit,
+} from "@/store/slices/simpananSlice";
 import { fetchAkunKasBank } from "@/store/slices/akuntansiSlice";
+import {
+  fetchCashTransaksi,
+  fetchKeuanganOverview,
+} from "@/store/slices/keuanganSlice";
 import { useNotice } from "@/hooks/useNotice";
+import { useLoading } from "@/context/LoadingContext";
+import { MemberManagementSkeleton } from "@/components/ui/Skeleton";
 
-import AnggotaVerificationModal from "@/components/members/MemberVerificationModal";
+import AnggotaVerificationModal, {
+  type SpPaymentPayload,
+} from "@/components/members/MemberVerificationModal";
 import MemberManagementTables from "@/components/members/MemberManagementTables";
 import MemberManagementActionModal from "@/components/members/MemberManagementActionModal";
 
@@ -19,7 +37,7 @@ import type { Anggota } from "@/types";
 /* =========================================================
    CONSTANTS
 ========================================================= */
-const PENDING_MEMBERSHIP_STATUSES = [ 
+const PENDING_MEMBERSHIP_STATUSES = [
   "menunggu_verifikasi",
   "menunggu_revisi",
   "menunggu_sp",
@@ -150,6 +168,7 @@ function isAcceptedSavings(status?: string | null) {
 ========================================================= */
 export default function AdminKeanggotaanIndexPage() {
   const dispatch = useAppDispatch();
+  const { withActionLoading } = useLoading();
 
   /* =====================================================
      REDUX
@@ -157,18 +176,30 @@ export default function AdminKeanggotaanIndexPage() {
   const currentPengguna = useAppSelector(
     (state) => state.autentikasi.currentUser,
   );
+  const anggotaLoading = useAppSelector((state) => state.anggota.loadingAll);
   const anggotaRaw = useAppSelector((state) => state.anggota.allItems);
   const simpananRaw = useAppSelector((state) => state.simpanan.allItems);
   const savingsTypesRaw = useAppSelector(
     (state) => state.referensi.savingsTypes,
   );
   const { akunKasBank } = useAppSelector((state) => state.akuntansi);
+  const jenisSimpananItems = useAppSelector(
+    (state) => state.simpanan.jenisSimpananItems,
+  );
+
+  const targetSpDinamis = useMemo(() => {
+    const jenisPokok = jenisSimpananItems.find(
+      (j) => String(j.kode || "").toUpperCase() === "POKOK",
+    );
+    return Number(jenisPokok?.nominal_standar) || 1_000_000;
+  }, [jenisSimpananItems]);
 
   /* =====================================================
      EFFECT
   ===================================================== */
   useEffect(() => {
     dispatch(fetchAkunKasBank());
+    dispatch(fetchJenisSimpanan());
   }, [dispatch]);
 
   /* =====================================================
@@ -210,11 +241,20 @@ export default function AdminKeanggotaanIndexPage() {
   /* =====================================================
      ROLE ACCESS
   ===================================================== */
-  const currentRole = currentPengguna?.role ?? "";
+  const currentRole = (currentPengguna?.role ?? "").toLowerCase().trim();
   const canVerify =
-    currentRole === "sekretaris" || currentRole === "ketua";
+    currentRole === "sekretaris" ||
+    currentRole === "ketua" ||
+    currentRole === "admin";
+  const canVerifyPayment =
+    currentRole === "bendahara" ||
+    currentRole === "ketua" ||
+    currentRole === "admin";
   const canManageMembers =
-    currentRole === "sekretaris" || currentRole === "ketua";
+    currentRole === "sekretaris" ||
+    currentRole === "bendahara" ||
+    currentRole === "ketua" ||
+    currentRole === "admin";
 
   /* =====================================================
      MEMBER STATUS
@@ -294,16 +334,16 @@ export default function AdminKeanggotaanIndexPage() {
 
         const typeId = String(
           entry.id_jenis_simpanan ??
-            entry.simpanan?.id_jenis_simpanan ??
-            "",
+          entry.simpanan?.id_jenis_simpanan ??
+          "",
         );
         const typeCode = String(
           entry.type ??
-            entry.typeCode ??
-            entry.jenis_simpanan?.kode ??
-            entry.simpanan?.jenis_simpanan?.kode ??
-            savingsTypeMap.get(typeId) ??
-            "",
+          entry.typeCode ??
+          entry.jenis_simpanan?.kode ??
+          entry.simpanan?.jenis_simpanan?.kode ??
+          savingsTypeMap.get(typeId) ??
+          "",
         ).toUpperCase();
         const amount = Number(entry.nominal ?? entry.amount ?? 0);
         if (!Number.isFinite(amount)) continue;
@@ -326,7 +366,7 @@ export default function AdminKeanggotaanIndexPage() {
     try {
       if (!canVerify) {
         notify(
-          "Hanya Sekretaris atau Ketua yang dapat memverifikasi pendaftaran anggota.",
+          "Hanya Sekretaris, Ketua, atau Admin yang dapat memverifikasi pendaftaran anggota.",
           "error",
         );
         return false;
@@ -349,15 +389,28 @@ export default function AdminKeanggotaanIndexPage() {
         return false;
       }
 
-      await dispatch(verifyAnggota({ memberId: anggotaId })).unwrap();
+      await withActionLoading(
+        async () => {
+          await dispatch(verifyAnggota({ memberId: anggotaId })).unwrap();
 
-      setAnggotaStatusOverrides((prev) => ({
-        ...prev,
-        [anggotaId]: "menunggu_sp",
-      }));
+          setAnggotaStatusOverrides((prev) => ({
+            ...prev,
+            [anggotaId]: "menunggu_sp",
+          }));
+
+          void dispatch(fetchAnggota());
+          return true;
+        },
+        {
+          title: "Memverifikasi Berkas Calon Anggota",
+          description: "Sekretaris sedang memverifikasi kesesuaian dokumen KTP dan data keanggotaan...",
+          icon: "verify",
+          successMessage: "Pendaftaran berhasil diverifikasi! Menunggu setoran Simpanan Pokok.",
+        }
+      );
 
       notify(
-        "Pendaftaran berhasil diverifikasi. Status anggota berubah menjadi menunggu Simpanan Pokok.",
+        "Pendaftaran berhasil diverifikasi. Status anggota berubah menjadi menunggu Simpanan Pokok (role tetap calon anggota sampai SP awal diterima).",
       );
       return true;
     } catch (error: unknown) {
@@ -372,34 +425,57 @@ export default function AdminKeanggotaanIndexPage() {
   };
 
   /* =====================================================
-     HANDLERS — TERIMA & AKTIFKAN (satu pintu)
-     pending + setoran_awal_sp menunggu → aktif
+     HANDLERS — TERIMA & AKTIFKAN (Bendahara / Ketua / Admin)
+     menunggu_sp + setoran_awal_sp menunggu → aktif + role anggota
   ===================================================== */
   const handleTerimaAktifkan = async (
     anggotaId: string,
   ): Promise<boolean> => {
     try {
-      if (!canVerify) {
+      if (!canVerifyPayment) {
         notify(
-          "Hanya Sekretaris atau Ketua yang dapat mengaktifkan anggota.",
+          "Hanya Bendahara, Ketua, atau Admin yang dapat menerima setoran awal dan mengaktifkan anggota.",
           "error",
         );
         return false;
       }
 
-      // Hubungkan ke thunk/endpoint Laravel yang:
-      // 1. Set transaksi_simpanan.status = 'diterima'
-      // 2. Set status_keanggotaan = 'aktif'
-      // Jika endpoint-nya sama dengan verifyAnggota, gunakan langsung:
-      await dispatch(verifyAnggota({ memberId: anggotaId })).unwrap();
+      const today = new Date().toISOString().slice(0, 10);
+      await withActionLoading(
+        async () => {
+          await dispatch(
+            activateAnggotaAfterBasicSimpanan({
+              memberId: anggotaId,
+              payment: {
+                receiptNumber: `SP-ACT-${anggotaId}-${Date.now().toString().slice(-4)}`,
+                date: today,
+              },
+            }),
+          ).unwrap();
 
-      setAnggotaStatusOverrides((prev) => ({
-        ...prev,
-        [anggotaId]: "aktif",
-      }));
+          setAnggotaStatusOverrides((prev) => ({
+            ...prev,
+            [anggotaId]: "aktif",
+          }));
 
-      notify("Anggota berhasil diverifikasi dan diaktifkan.");
-      closeAnggotaModal();
+          void dispatch(fetchAnggota());
+          void dispatch(fetchSimpanan());
+          void dispatch(fetchCashTransaksi());
+          void dispatch(fetchKeuanganOverview());
+          closeAnggotaModal();
+          return true;
+        },
+        {
+          title: "Menerima Simpanan Pokok & Mengaktifkan Anggota",
+          description: "Bendahara membukukan setoran Simpanan Pokok dan meresmikan keanggotaan aktif...",
+          icon: "cash",
+          successMessage: "Simpanan Pokok diterima! Status keanggotaan resmi Aktif.",
+        }
+      );
+
+      notify(
+        "Setoran awal Simpanan Pokok diterima. Status keanggotaan resmi Aktif dan role akun berubah menjadi Anggota.",
+      );
       return true;
     } catch (error: unknown) {
       notify(
@@ -419,27 +495,114 @@ export default function AdminKeanggotaanIndexPage() {
     anggotaId: string,
   ): Promise<boolean> => {
     try {
-      if (!canVerify) {
+      if (!canVerifyPayment) {
         notify(
-          "Hanya Sekretaris atau Ketua yang dapat menolak pengajuan.",
+          "Hanya Bendahara, Ketua, atau Admin yang dapat menolak pengajuan setoran awal.",
           "error",
         );
         return false;
       }
 
-      // TODO: Hubungkan ke thunk penolakan setoran awal
-      // await dispatch(tolakSetoranAwal({ memberId: anggotaId })).unwrap();
+      const found = getCurrentAnggota(anggotaId) as (Anggota & {
+        setoran_awal_sp?: { id_transaksi_simpanan?: number | string };
+      }) | null;
+      const txId = found?.setoran_awal_sp?.id_transaksi_simpanan;
 
-      notify(
-        "Fitur penolakan belum terhubung ke endpoint. Hubungkan thunk tolakSetoranAwal.",
-        "error",
+      if (!txId) {
+        notify("Data transaksi setoran awal tidak ditemukan.", "error");
+        return false;
+      }
+
+      await withActionLoading(
+        async () => {
+          await dispatch(
+            verifySavingsDeposit({
+              savingsId: String(txId),
+              isApproved: false,
+              rejectionReason:
+                "Bukti pembayaran setoran awal Simpanan Pokok ditolak. Silakan unggah kembali bukti pembayaran yang valid.",
+            }),
+          ).unwrap();
+
+          void dispatch(fetchAnggota());
+          void dispatch(fetchSimpanan());
+          return true;
+        },
+        {
+          title: "Menolak Bukti Setoran Simpanan Pokok",
+          description: "Mencatat penolakan berkas dan meminta calon anggota merevisi setoran...",
+          icon: "trash",
+          successMessage: "Setoran awal Simpanan Pokok telah ditolak.",
+        }
       );
-      return false;
+
+      notify("Setoran awal Simpanan Pokok telah ditolak.");
+      return true;
     } catch (error: unknown) {
       notify(
         error instanceof Error
           ? error.message
-          : "Gagal menolak pengajuan.",
+          : "Gagal menolak pengajuan setoran awal.",
+        "error",
+      );
+      return false;
+    }
+  };
+
+  /* =====================================================
+     HANDLERS — CATAT PEMBAYARAN SP MANUAL (PENGURUS)
+  ===================================================== */
+  const handleSubmitSpPayment = async (
+    payload: SpPaymentPayload,
+  ): Promise<boolean> => {
+    try {
+      if (!canVerifyPayment) {
+        notify(
+          "Hanya Bendahara, Ketua, atau Admin yang dapat mencatat pembayaran Simpanan Pokok secara manual.",
+          "error",
+        );
+        return false;
+      }
+
+      await withActionLoading(
+        async () => {
+          await dispatch(
+            createSimpananTransaksi({
+              memberId: payload.memberId,
+              type: "POKOK",
+              amount: payload.nominal,
+              transactionDate: payload.tanggalPembayaran,
+              method: payload.metodePembayaran.toUpperCase(),
+              id_akun_kas_bank: payload.idAkunKasBank,
+              jenis_transaksi: "setor",
+              status: "diterima",
+              notes: `Setoran Simpanan Pokok manual (${payload.modePembayaran}) oleh pengurus`,
+            }),
+          ).unwrap();
+
+          void dispatch(fetchAnggota());
+          void dispatch(fetchSimpanan());
+          void dispatch(fetchCashTransaksi());
+          void dispatch(fetchKeuanganOverview());
+          return true;
+        },
+        {
+          title: "Mencatat Setoran Simpanan Pokok",
+          description: "Membukukan pembayaran tunai Simpanan Pokok ke kas koperasi...",
+          icon: "cash",
+          successMessage: "Pembayaran Simpanan Pokok berhasil dicatat dan dibukukan.",
+        }
+      );
+
+      notify(
+        "Pembayaran Simpanan Pokok berhasil dicatat dan dibukukan ke sistem keuangan.",
+      );
+      return true;
+    } catch (error: unknown) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "Gagal mencatat pembayaran Simpanan Pokok.",
         "error",
       );
       return false;
@@ -504,6 +667,19 @@ export default function AdminKeanggotaanIndexPage() {
   /* =====================================================
      RENDER
   ===================================================== */
+  const handleRefresh = useCallback(async () => {
+    await Promise.all([
+      dispatch(fetchAnggota()),
+      dispatch(fetchSimpanan()),
+      dispatch(fetchJenisSimpanan()),
+      dispatch(fetchAkunKasBank()),
+    ]);
+  }, [dispatch]);
+
+  if (anggotaLoading && (!anggota || anggota.length === 0)) {
+    return <MemberManagementSkeleton />;
+  }
+
   return (
     <div className="space-y-6">
       {notice}
@@ -520,6 +696,8 @@ export default function AdminKeanggotaanIndexPage() {
         canManageMembers={canManageMembers}
         onOpenAnggota={openAnggotaModal}
         onOpenActionModal={openActionModal}
+        onRefresh={handleRefresh}
+        loading={anggotaLoading}
       />
 
       <AnggotaVerificationModal
@@ -527,10 +705,12 @@ export default function AdminKeanggotaanIndexPage() {
         anggota={selectedAnggota}
         role={currentRole}
         cashAccounts={akunKasBank || []}
+        targetSimpananPokok={targetSpDinamis}
         onClose={closeAnggotaModal}
         onVerifyAnggota={handleVerifyAnggota}
         onTerimaAktifkan={handleTerimaAktifkan}
         onTolakSetoranAwal={handleTolakSetoranAwal}
+        onSubmitSpPayment={handleSubmitSpPayment}
       />
 
       <MemberManagementActionModal

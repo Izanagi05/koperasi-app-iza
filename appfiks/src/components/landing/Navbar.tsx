@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logoutPengguna } from "@/store/slices/autentikasiSlice";
+import { resolveImageUrl } from "@/utils/imageUrl";
 
 type Page = "home" | "login" | "register";
 
@@ -75,7 +76,7 @@ const isAuthenticated = useAppSelector(
   const [activeSection, setActiveSection] =
     useState<string>("#hero");
 
-  const logo = logoUrl || "/assets/logo.png";
+  const logo = resolveImageUrl(logoUrl, "/assets/logo.png");
 
   const isMember = ["anggota", "calon_anggota"].includes(
     pengguna?.role ?? "",
@@ -142,10 +143,14 @@ const isAuthenticated = useAppSelector(
     }
 
     if (href === "#" || href === "#hero") {
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth",
-      });
+      if ((window as any).lenis) {
+        (window as any).lenis.scrollTo(0, { duration: 1.1 });
+      } else {
+        window.scrollTo({
+          top: 0,
+          behavior: "smooth",
+        });
+      }
 
       return;
     }
@@ -153,9 +158,13 @@ const isAuthenticated = useAppSelector(
     const targetElement = document.querySelector(href);
 
     if (targetElement) {
-      targetElement.scrollIntoView({
-        behavior: "smooth",
-      });
+      if ((window as any).lenis) {
+        (window as any).lenis.scrollTo(targetElement, { offset: -70, duration: 1.1 });
+      } else {
+        targetElement.scrollIntoView({
+          behavior: "smooth",
+        });
+      }
     }
   };
 
@@ -194,10 +203,14 @@ const isAuthenticated = useAppSelector(
               onNavigate("home");
               setActiveSection("#hero");
 
-              window.scrollTo({
-                top: 0,
-                behavior: "smooth",
-              });
+              if ((window as any).lenis) {
+                (window as any).lenis.scrollTo(0, { duration: 1.1 });
+              } else {
+                window.scrollTo({
+                  top: 0,
+                  behavior: "smooth",
+                });
+              }
             }}
             className="flex items-center focus:outline-none cursor-pointer group text-left shrink-0"
             aria-label="Kembali ke Beranda"

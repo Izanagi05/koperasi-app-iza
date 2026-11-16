@@ -7,7 +7,7 @@ import type {
 import { apiRequest } from "./client";
 
 export interface CreateAnggotaDto {
-  nomor_anggota: string;
+  nomor_anggota?: string;
   nama_lengkap: string;
   nik: string;
   foto_ktp?: string | null;
@@ -74,7 +74,7 @@ export interface AkunAnggotaDto {
 
 export interface TambahAnggotaLamaDto {
   id_pengguna?: number | null;
-  nomor_anggota: string;
+  nomor_anggota?: string;
   nama_lengkap: string;
   nik: string;
   foto_ktp?: string | null;

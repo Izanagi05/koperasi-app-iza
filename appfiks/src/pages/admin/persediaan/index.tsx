@@ -5,6 +5,7 @@ import PageHeader from "@/components/common/PageHeader";
 import PersediaanStatCards from "@/components/stock/PersediaanStatCards";
 import PersediaanQuickLinks from "@/components/stock/PersediaanQuickLinks";
 import PersediaanRestockList from "@/components/stock/PersediaanRestockList";
+import { InventoryManagementSkeleton } from "@/components/ui/Skeleton";
 
 import {
   fetchPersediaanCategories,
@@ -89,6 +90,10 @@ export default function AdminPersediaanIndexPage() {
     persediaan.loadingPurchases ||
     persediaan.loadingSales;
 
+  if (isLoading && items.length === 0) {
+    return <InventoryManagementSkeleton />;
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -102,30 +107,22 @@ export default function AdminPersediaanIndexPage() {
         </div>
       )}
 
-      {isLoading && items.length === 0 ? (
-        <div className="rounded-xl border bg-white px-5 py-10 text-center text-sm text-gray-500">
-          Memuat data persediaan...
-        </div>
-      ) : (
-        <>
-          <PersediaanStatCards
-            inventoryValue={inventoryValue}
-            totalItems={items.length}
-            lowStockCount={lowStockItems.length}
-            monthlySales={monthlySales}
-            draftCount={draftCount}
-          />
+      <PersediaanStatCards
+        inventoryValue={inventoryValue}
+        totalItems={items.length}
+        lowStockCount={lowStockItems.length}
+        monthlySales={monthlySales}
+        draftCount={draftCount}
+      />
 
-          <PersediaanQuickLinks
-            itemCount={items.length}
-            categoryCount={categories.length}
-            purchaseCount={purchases.length}
-            saleCount={sales.length}
-          />
+      <PersediaanQuickLinks
+        itemCount={items.length}
+        categoryCount={categories.length}
+        purchaseCount={purchases.length}
+        saleCount={sales.length}
+      />
 
-          <PersediaanRestockList items={lowStockItems} />
-        </>
-      )}
+      <PersediaanRestockList items={lowStockItems} />
 
       {items.some((item) => item.averageCost <= 0) && (
         <p className="text-xs text-amber-700">

@@ -4,12 +4,7 @@ import type {
   AsetTetap,
 } from "../../types/cooperative-modules";
 import { apiRequest } from "./client";
-
-interface ResponsDataApi<T> {
-  data?: {
-    data?: T;
-  } | null;
-}
+import { ensureArray } from "@/utils/array";
 
 export interface KueriDaftarInventaris {
   pencarian?: string;
@@ -46,16 +41,10 @@ export const inventarisApi = {
       if (kueri?.pencarian) parameter.set("search", kueri.pencarian);
       if (kueri?.status) parameter.set("status", kueri.status);
 
-      const respons = await apiRequest<ResponsDataApi<AsetTetap[]>>(
+      const respons = await apiRequest<any>(
         `/inventaris-aset${parameter.toString() ? `?${parameter.toString()}` : ""}`,
       );
-      const daftarInventaris = respons.data?.data;
-
-      if (!daftarInventaris) {
-        throw new Error("Respons data inventaris dari server tidak valid.");
-      }
-
-      return daftarInventaris;
+      return ensureArray<AsetTetap>(respons);
     } catch (error) {
       tanganiKesalahanLayanan(error, "Gagal mengambil data inventaris.");
     }
@@ -119,16 +108,10 @@ export const inventarisApi = {
       }
       if (kueri?.status) parameter.set("status", kueri.status);
 
-      const respons = await apiRequest<ResponsDataApi<PenyusutanAset[]>>(
+      const respons = await apiRequest<any>(
         `/penyusutan-aset${parameter.toString() ? `?${parameter.toString()}` : ""}`,
       );
-      const daftarPenyusutan = respons.data?.data;
-
-      if (!daftarPenyusutan) {
-        throw new Error("Respons data penyusutan inventaris dari server tidak valid.");
-      }
-
-      return daftarPenyusutan;
+      return ensureArray<PenyusutanAset>(respons);
     } catch (error) {
       tanganiKesalahanLayanan(error, "Gagal mengambil data penyusutan inventaris.");
     }

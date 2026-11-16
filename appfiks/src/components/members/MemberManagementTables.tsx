@@ -49,6 +49,8 @@ interface MemberManagementTablesProps {
 
   onOpenAnggota: (anggotaId: string) => void;
   onOpenActionModal: () => void;
+  onRefresh?: () => void | Promise<void>;
+  loading?: boolean;
 }
 
 /* =========================================================
@@ -120,6 +122,8 @@ export default function MemberManagementTables({
 
   onOpenAnggota,
   onOpenActionModal,
+  onRefresh,
+  loading = false,
 }: MemberManagementTablesProps) {
   /* =======================================================
      CALON MEMBER FILTERS
@@ -548,6 +552,8 @@ export default function MemberManagementTables({
 
           pageSizeOptions={[10, 25, 50]}
           defaultPageSize={10}
+          onRefresh={onRefresh}
+          loading={loading}
           className="rounded-3xl"
         />
       )}
@@ -578,6 +584,8 @@ export default function MemberManagementTables({
 
           pageSizeOptions={[10, 25, 50]}
           defaultPageSize={10}
+          onRefresh={onRefresh}
+          loading={loading}
           className="rounded-3xl"
         />
       )}

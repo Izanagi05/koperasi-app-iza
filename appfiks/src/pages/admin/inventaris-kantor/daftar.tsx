@@ -13,6 +13,7 @@ import ModalFormulirAset, {
 } from "@/components/inventaris/ModalFormulirAset";
 import ModalRincianAset from "@/components/inventaris/ModalRincianAset";
 import ModalPenyusutan from "@/components/inventaris/ModalPenyusutan";
+import { InventoryManagementSkeleton } from "@/components/ui/Skeleton";
 
 import { useNotice } from "@/hooks/useNotice";
 import { rp } from "@/utils/format";
@@ -252,6 +253,10 @@ export default function AdminInventarisKantorDaftarPage() {
     }
   };
 
+  if (stateInventaris.memuatSemuaAset && dataInventarisMentah.length === 0) {
+    return <InventoryManagementSkeleton />;
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -318,6 +323,12 @@ export default function AdminInventarisKantorDaftarPage() {
           saatLihatRincian={(inventaris) => aturIdRincianInventaris(inventaris.id)}
           saatUbah={bukaFormUbahInventaris}
           saatUbahStatus={bukaFormUbahInventaris}
+          saatSegarkan={async () => {
+            await Promise.all([
+              dispatch(ambilDataInventaris()),
+              dispatch(ambilDataPenyusutanInventaris()),
+            ]);
+          }}
         />
       </Card>
 

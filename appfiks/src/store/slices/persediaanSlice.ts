@@ -512,7 +512,7 @@ const persediaanSlice = createSlice({
       .addCase(fetchPersediaanCategories.fulfilled, (state, action) => {
         state.loadingCategories = false;
         state.categoriesLoaded = true;
-        state.categories = action.payload;
+        state.categories = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchPersediaanCategories.rejected, (state, action) => {
         state.loadingCategories = false;
@@ -556,7 +556,7 @@ const persediaanSlice = createSlice({
       .addCase(fetchPersediaanItems.fulfilled, (state, action) => {
         state.loadingItems = false;
         state.itemsLoaded = true;
-        state.items = action.payload;
+        state.items = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchPersediaanItems.rejected, (state, action) => {
         state.loadingItems = false;
@@ -638,7 +638,7 @@ const persediaanSlice = createSlice({
       .addCase(fetchPersediaanPurchases.fulfilled, (state, action) => {
         state.loadingPurchases = false;
         state.purchasesLoaded = true;
-        state.purchases = action.payload;
+        state.purchases = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchPersediaanPurchases.rejected, (state, action) => {
         state.loadingPurchases = false;
@@ -739,7 +739,7 @@ const persediaanSlice = createSlice({
       .addCase(fetchPersediaanSales.fulfilled, (state, action) => {
         state.loadingSales = false;
         state.salesLoaded = true;
-        state.sales = action.payload;
+        state.sales = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchPersediaanSales.rejected, (state, action) => {
         state.loadingSales = false;
@@ -825,7 +825,7 @@ const persediaanSlice = createSlice({
       .addCase(fetchPersediaanMovements.fulfilled, (state, action) => {
         state.loadingMovements = false;
         state.movementsLoaded = true;
-        state.movements = action.payload;
+        state.movements = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchPersediaanMovements.rejected, (state, action) => {
         state.loadingMovements = false;

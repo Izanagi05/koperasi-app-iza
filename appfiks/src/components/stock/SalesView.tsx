@@ -407,21 +407,22 @@ export default function SalesView({
       </div>
 
       <Card>
-        {persediaan.loadingSales ? (
-          <div className="py-10 text-center text-sm text-gray-500">
-            Memuat data penjualan...
-          </div>
-        ) : (
-          <DataTable
-            rows={rows}
-            columns={columns}
-            rowKey={(sale) => sale.id}
-            searchText={(sale) =>
-              `${sale.number} ${sale.buyerName} ${sale.memberId ?? ""}`
-            }
-            onRowClick={goDetail}
-          />
-        )}
+        <DataTable
+          rows={rows}
+          columns={columns}
+          rowKey={(sale) => sale.id}
+          searchText={(sale) =>
+            `${sale.number} ${sale.buyerName} ${sale.memberId ?? ""}`
+          }
+          onRefresh={async () => {
+            await Promise.all([
+              dispatch(fetchPersediaanSales()),
+              dispatch(fetchPersediaanItems()),
+            ]);
+          }}
+          loading={persediaan.loadingSales}
+          onRowClick={goDetail}
+        />
       </Card>
 
       <Modal

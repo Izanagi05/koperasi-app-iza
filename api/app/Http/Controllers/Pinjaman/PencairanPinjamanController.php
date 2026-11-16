@@ -275,22 +275,33 @@ $durasiPeriode = $tenorDisetujui;
                  *
                  * diproses_oleh diambil dari pengguna login.
                  */
-                $pencairan = PencairanPinjaman::query()->create([
+                $pencairanData = [
                     'id_pinjaman' => $pinjaman->id_pinjaman,
                     'nominal' => $nominal,
                     'tanggal_pencairan' => $tanggalMulai->toDateString(),
                     'metode_pembayaran' => $validated['metode_pembayaran'],
-                    'nomor_referensi' => $validated['nomor_referensi'] ?? null,
+                    'nomor_referensi' => !empty($validated['nomor_referensi'])
+                        ? $validated['nomor_referensi']
+                        : \App\Services\NomorUnikService::generateNomorPencairanPinjaman(),
                     'status' => 'berhasil',
                     'id_transaksi_keuangan' => null,
                     'diproses_oleh' => $user->getAuthIdentifier(),
                     'catatan' => $validated['catatan'] ?? null,
-                ]);
+                ];
+
+                try {
+                    $pencairan = PencairanPinjaman::query()->create($pencairanData);
+                } catch (\Illuminate\Database\QueryException $e) {
+                    if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'pencairan_pinjaman_pkey')) {
+                        \App\Services\NomorUnikService::syncSequence('pencairan_pinjaman', 'id_pencairan');
+                        $pencairan = PencairanPinjaman::query()->create($pencairanData);
+                    } else {
+                        throw $e;
+                    }
+                }
 
                 // Integrasi otomatis pencatatan pengeluaran kas di transaksi_keuangan
-                try {
-                    \App\Services\KeuanganService::recordPencairanPinjaman($pencairan, (int) $user->getAuthIdentifier());
-                } catch (\Throwable $e) {}
+                \App\Services\KeuanganService::recordPencairanPinjaman($pencairan, (int) $user->getAuthIdentifier());
 
                 /*
                  * Membuat periode pertama.
@@ -301,20 +312,30 @@ $durasiPeriode = $tenorDisetujui;
                  * Biaya administrasi baru dikenakan
                  * ketika pinjaman memasuki periode perpanjangan.
                  */
-                $idPeriode = DB::table('periode_pinjaman')
-                    ->insertGetId([
-                        'id_pinjaman' => $pinjaman->id_pinjaman,
-                        'nomor_periode' => 1,
-                        'tanggal_mulai' => $tanggalMulai->toDateString(),
-                        'tanggal_selesai' => $tanggalSelesai->toDateString(),
-                        'saldo_awal' => $nominal,
-                        'biaya_administrasi' => 0,
-                        'status_biaya' => 'gratis',
-                        'saldo_akhir' => null,
-                        'status' => 'berjalan',
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ], 'id_periode_pinjaman');
+                $periodeData = [
+                    'id_pinjaman' => $pinjaman->id_pinjaman,
+                    'nomor_periode' => 1,
+                    'tanggal_mulai' => $tanggalMulai->toDateString(),
+                    'tanggal_selesai' => $tanggalSelesai->toDateString(),
+                    'saldo_awal' => $nominal,
+                    'biaya_administrasi' => 0,
+                    'status_biaya' => 'gratis',
+                    'saldo_akhir' => null,
+                    'status' => 'berjalan',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+
+                try {
+                    $idPeriode = DB::table('periode_pinjaman')->insertGetId($periodeData, 'id_periode_pinjaman');
+                } catch (\Illuminate\Database\QueryException $e) {
+                    if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'periode_pinjaman_pkey')) {
+                        \App\Services\NomorUnikService::syncSequence('periode_pinjaman', 'id_periode_pinjaman');
+                        $idPeriode = DB::table('periode_pinjaman')->insertGetId($periodeData, 'id_periode_pinjaman');
+                    } else {
+                        throw $e;
+                    }
+                }
 
                 /*
                  * Menentukan nomor angsuran berikutnya.

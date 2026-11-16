@@ -15,6 +15,8 @@ interface Props {
   onRowClick?: (transaction: KeuanganTransaksi) => void;
   onDirectionFilterChange?: (direction: "ALL" | "INCOME" | "EXPENSE" | "TRANSFER") => void;
   onStatusTabChange?: (status: "ALL" | KeuanganTransaksi["status"]) => void;
+  onRefresh?: () => void | Promise<void>;
+  loading?: boolean;
 }
 
 export const TransaksiKeuanganTable = ({
@@ -26,6 +28,8 @@ export const TransaksiKeuanganTable = ({
   searchPlaceholder = "Cari nomor transaksi, uraian, akun, atau kategori...",
   onRowClick,
   onStatusTabChange,
+  onRefresh,
+  loading = false,
 }: Props) => {
   const catMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -198,6 +202,8 @@ export const TransaksiKeuanganTable = ({
         searchPlaceholder={searchPlaceholder}
         searchableText={(row) => `${row.referenceNumber} ${row.description} ${row.paymentMethod}`}
         onRowClick={onRowClick}
+        onRefresh={onRefresh}
+        loading={loading}
         emptyTitle="Tidak ada transaksi keuangan yang sesuai dengan kriteria penyaringan."
       />
     </div>

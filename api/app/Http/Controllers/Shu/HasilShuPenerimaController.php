@@ -33,14 +33,14 @@ class HasilShuPenerimaController extends Controller
                 'id_periode_shu' => ['required', 'integer', 'exists:periode_shu,id_periode_shu'],
                 'id_anggota' => ['nullable', 'integer', 'exists:anggota,id_anggota', Rule::unique('hasil_shu_penerima', 'id_anggota')->where(fn ($query) => $query->where('id_periode_shu', ($uniqueValues['id_periode_shu'] ?? null)))],
                 'id_pengguna' => ['nullable', 'integer', 'exists:users,id', Rule::unique('hasil_shu_penerima', 'id_pengguna')->where(fn ($query) => $query->where('id_periode_shu', ($uniqueValues['id_periode_shu'] ?? null)))],
-                'jenis_penerima' => ['required', 'string'],
+                'jenis_penerima' => ['required', Rule::in(['anggota', 'pengurus', 'pengawas', 'karyawan', 'dana', 'pengurus_pengawas'])],
                 'nama_penerima_snapshot' => ['required', 'string'],
                 'nominal_shu_bruto' => ['sometimes', 'numeric'],
                 'potongan_pajak' => ['sometimes', 'numeric'],
                 'potongan_lain' => ['sometimes', 'numeric'],
                 'nominal_shu_bersih' => ['sometimes', 'numeric'],
                 'total_dibayar' => ['sometimes', 'numeric'],
-                'status_pembayaran' => ['sometimes', 'string'],
+                'status_pembayaran' => ['sometimes', Rule::in(['belum', 'sebagian', 'lunas'])],
             ]);
             $item = HasilShuPenerima::query()->create($validated);
             return $this->success('Data hasil shu penerima berhasil ditambahkan.', $item, 201);
@@ -78,14 +78,14 @@ class HasilShuPenerimaController extends Controller
                 'id_periode_shu' => ['sometimes', 'integer', 'exists:periode_shu,id_periode_shu'],
                 'id_anggota' => ['nullable', 'integer', 'exists:anggota,id_anggota', Rule::unique('hasil_shu_penerima', 'id_anggota')->where(fn ($query) => $query->where('id_periode_shu', ($uniqueValues['id_periode_shu'] ?? null)))->ignore($id_hasil_shu, 'id_hasil_shu')],
                 'id_pengguna' => ['nullable', 'integer', 'exists:users,id', Rule::unique('hasil_shu_penerima', 'id_pengguna')->where(fn ($query) => $query->where('id_periode_shu', ($uniqueValues['id_periode_shu'] ?? null)))->ignore($id_hasil_shu, 'id_hasil_shu')],
-                'jenis_penerima' => ['sometimes', 'string'],
+                'jenis_penerima' => ['sometimes', Rule::in(['anggota', 'pengurus', 'pengawas', 'karyawan', 'dana', 'pengurus_pengawas'])],
                 'nama_penerima_snapshot' => ['sometimes', 'string'],
                 'nominal_shu_bruto' => ['sometimes', 'numeric'],
                 'potongan_pajak' => ['sometimes', 'numeric'],
                 'potongan_lain' => ['sometimes', 'numeric'],
                 'nominal_shu_bersih' => ['sometimes', 'numeric'],
                 'total_dibayar' => ['sometimes', 'numeric'],
-                'status_pembayaran' => ['sometimes', 'string'],
+                'status_pembayaran' => ['sometimes', Rule::in(['belum', 'sebagian', 'lunas'])],
             ]);
             $item->fill($validated);
             $item->save();

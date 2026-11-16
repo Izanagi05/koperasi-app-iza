@@ -213,16 +213,16 @@ class PinjamanController extends Controller
                 return $this->failure('Data pinjaman tidak ditemukan.', null, 404);
             }
 
-            // if (
-            //     !$this->isPengelola($role) &&
-            //     (int) $item->id_anggota !== (int) $this->getIdAnggota($user)
-            // ) {
-            //     return $this->failure(
-            //         'Anda tidak memiliki akses untuk melihat pinjaman ini.',
-            //         null,
-            //         403
-            //     );
-            // }
+            if (
+                !$this->isPengelola($role) &&
+                (int) $item->id_anggota !== (int) $this->getIdAnggota($user)
+            ) {
+                return $this->failure(
+                    'Anda tidak memiliki akses untuk melihat pinjaman ini.',
+                    null,
+                    403
+                );
+            }
 
             return $this->success('Detail pinjaman berhasil diambil.', $item);
         } catch (ValidationException $e) {
@@ -331,11 +331,9 @@ class PinjamanController extends Controller
     /**
      * Persetujuan pinjaman dua tahap.
      *
-     * Tahap 1: Bendahara mengisi id_penyetuju_satu.
-     * Tahap 2: Ketua mengisi id_penyetuju_dua dan menetapkan nominal serta tenor.
-     *
-     * Admin dapat menjalankan tahap yang belum terisi, tetapi tetap tidak
-     * boleh menjadi kedua penyetuju pada pinjaman yang sama.
+     * Persetujuan wajib dilakukan oleh dua pihak berwenang berbeda (Bendahara & Ketua, atau Admin + salah satu).
+     * Urutan persetujuan fleksibel (tidak harus berurutan Bendahara dahulu baru Ketua, atau sebaliknya),
+     * status pinjaman otomatis berubah menjadi 'disetujui' setelah kedua persetujuan terpenuhi.
      */
     public function setujui(Request $request, int $id_pinjaman): JsonResponse
     {
@@ -390,111 +388,91 @@ class PinjamanController extends Controller
                 $idUser = $user->getAuthIdentifier();
                 $waktuSekarang = now();
 
-                /*
-     * Penentuan persetujuan:
-     * Bendahara mengisi kolom penyetuju pertama.
-     * Ketua mengisi kolom penyetuju kedua.
-     *
-     * Admin tetap dapat mengisi tahap yang belum terisi.
-     */
-                $persetujuanPertama = $role === 'bendahara' ||
-                    ($role === 'admin' && !$item->id_penyetuju_satu);
-
-                $persetujuanKedua = $role === 'ketua' ||
-                    ($role === 'admin' && $item->id_penyetuju_satu);
-
-                if ($persetujuanPertama) {
-
-                    if ($item->id_penyetuju_satu) {
-                        throw ValidationException::withMessages([
-                            'persetujuan' => 'Persetujuan Bendahara sudah dilakukan.',
-                        ]);
-                    }
-
-                    // Kedua penyetuju harus merupakan pengguna berbeda.
-                    if (
-                        $item->id_penyetuju_dua &&
-                        (int) $item->id_penyetuju_dua === (int) $idUser
-                    ) {
-                        throw ValidationException::withMessages([
-                            'persetujuan' => 'Penyetuju pertama dan kedua harus merupakan pengguna yang berbeda.',
-                        ]);
-                    }
-
-                    $item->id_penyetuju_satu = $idUser;
-                    $item->waktu_penyetujuan_satu = $waktuSekarang;
-                } elseif ($persetujuanKedua) {
-
-                    if (!$item->id_penyetuju_satu) {
-                        throw ValidationException::withMessages([
-                            'persetujuan' => 'Persetujuan Bendahara tahap pertama harus dilakukan sebelum persetujuan Ketua.',
-                        ]);
-                    }
-
-                    if ($item->id_penyetuju_dua) {
-                        throw ValidationException::withMessages([
-                            'persetujuan' => 'Persetujuan Ketua sudah dilakukan.',
-                        ]);
-                    }
-
-                    // Ketua hanya dapat menyetujui setelah tahap Bendahara selesai.
-                    if (
-                        $item->id_penyetuju_satu &&
-                        (int) $item->id_penyetuju_satu === (int) $idUser
-                    ) {
-                        throw ValidationException::withMessages([
-                            'persetujuan' => 'Penyetuju pertama dan kedua harus merupakan pengguna yang berbeda.',
-                        ]);
-                    }
-
-                    $jumlahDisetujui = $validated['jumlah_pokok_disetujui']
-                        ?? $item->jumlah_pokok_pengajuan;
-
-                    $tenorDisetujui = $validated['tenor_bulan_disetujui']
-                        ?? $item->tenor_bulan_diajukan;
-
-                    /*
-         * Nominal yang disetujui tidak boleh melebihi pengajuan.
-         */
-                    $melebihiPengajuan = DB::table('pinjaman')
-                        ->where('id_pinjaman', $id_pinjaman)
-                        ->whereRaw(
-                            'jumlah_pokok_pengajuan < ?',
-                            [$jumlahDisetujui]
-                        )
-                        ->exists();
-
-                    if ($melebihiPengajuan) {
-                        throw ValidationException::withMessages([
-                            'jumlah_pokok_disetujui' => 'Nominal persetujuan tidak boleh melebihi nominal pengajuan.',
-                        ]);
-                    }
-
-                    if ((int) $tenorDisetujui > (int) $item->tenor_bulan_diajukan) {
-                        throw ValidationException::withMessages([
-                            'tenor_bulan_disetujui' => 'Tenor yang disetujui tidak boleh melebihi tenor yang diajukan.',
-                        ]);
-                    }
-
-                    $this->validasiJenisPinjaman(
-                        $item->id_jenis_pinjaman,
-                        $jumlahDisetujui
-                    );
-
-                    $item->id_penyetuju_dua = $idUser;
-                    $item->waktu_penyetujuan_dua = $waktuSekarang;
-
-                    $item->jumlah_pokok_disetujui = $jumlahDisetujui;
-                    $item->tenor_bulan_disetujui = $tenorDisetujui;
-                } else {
+                // Cegah pengguna yang sama menyetujui dua kali pada pinjaman yang sama
+                if (
+                    ($item->id_penyetuju_satu && (int) $item->id_penyetuju_satu === (int) $idUser) ||
+                    ($item->id_penyetuju_dua && (int) $item->id_penyetuju_dua === (int) $idUser)
+                ) {
                     throw ValidationException::withMessages([
-                        'persetujuan' => 'Tahapan persetujuan tidak sesuai dengan hak akses pengguna.',
+                        'persetujuan' => 'Anda sudah memberikan persetujuan pada pinjaman ini. Penyetuju kedua harus merupakan pengguna yang berbeda.',
                     ]);
                 }
 
                 /*
-     * Status berubah setelah kedua persetujuan terpenuhi secara berurutan.
-     */
+                 * Penentuan slot persetujuan:
+                 * - Tidak harus berurutan: Bendahara maupun Ketua dapat menyetujui lebih dahulu.
+                 * - Bendahara memprioritaskan slot 1 (atau slot 2 jika slot 1 sudah terisi oleh pengguna lain).
+                 * - Ketua memprioritaskan slot 2 (atau slot 1 jika slot 2 sudah terisi oleh pengguna lain).
+                 * - Admin dapat mengisi slot mana pun yang masih kosong.
+                 */
+                $slot = null;
+                if ($role === 'bendahara') {
+                    if (!$item->id_penyetuju_satu) {
+                        $slot = 1;
+                    } elseif (!$item->id_penyetuju_dua) {
+                        $slot = 2;
+                    }
+                } elseif ($role === 'ketua') {
+                    if (!$item->id_penyetuju_dua) {
+                        $slot = 2;
+                    } elseif (!$item->id_penyetuju_satu) {
+                        $slot = 1;
+                    }
+                } else { // admin
+                    if (!$item->id_penyetuju_satu) {
+                        $slot = 1;
+                    } elseif (!$item->id_penyetuju_dua) {
+                        $slot = 2;
+                    }
+                }
+
+                if ($slot === 1) {
+                    $item->id_penyetuju_satu = $idUser;
+                    $item->waktu_penyetujuan_satu = $waktuSekarang;
+                } elseif ($slot === 2) {
+                    $item->id_penyetuju_dua = $idUser;
+                    $item->waktu_penyetujuan_dua = $waktuSekarang;
+                } else {
+                    throw ValidationException::withMessages([
+                        'persetujuan' => 'Pinjaman sudah disetujui oleh kedua penyetuju.',
+                    ]);
+                }
+
+                // Nominal dan tenor yang disetujui
+                $jumlahDisetujui = $validated['jumlah_pokok_disetujui']
+                    ?? $item->jumlah_pokok_disetujui
+                    ?? $item->jumlah_pokok_pengajuan;
+
+                $tenorDisetujui = $validated['tenor_bulan_disetujui']
+                    ?? $item->tenor_bulan_disetujui
+                    ?? $item->tenor_bulan_diajukan;
+
+                /*
+                 * Nominal & tenor yang disetujui tidak boleh melebihi pengajuan
+                 */
+                if ((float) $jumlahDisetujui > (float) $item->jumlah_pokok_pengajuan) {
+                    throw ValidationException::withMessages([
+                        'jumlah_pokok_disetujui' => 'Nominal persetujuan tidak boleh melebihi nominal pengajuan.',
+                    ]);
+                }
+
+                if ((int) $tenorDisetujui > (int) $item->tenor_bulan_diajukan) {
+                    throw ValidationException::withMessages([
+                        'tenor_bulan_disetujui' => 'Tenor yang disetujui tidak boleh melebihi tenor yang diajukan.',
+                    ]);
+                }
+
+                $this->validasiJenisPinjaman(
+                    $item->id_jenis_pinjaman,
+                    $jumlahDisetujui
+                );
+
+                $item->jumlah_pokok_disetujui = $jumlahDisetujui;
+                $item->tenor_bulan_disetujui = $tenorDisetujui;
+
+                /*
+                 * Status berubah menjadi 'disetujui' setelah kedua persetujuan terpenuhi
+                 */
                 if (
                     $item->id_penyetuju_satu &&
                     $item->id_penyetuju_dua
@@ -511,7 +489,7 @@ class PinjamanController extends Controller
 
             $message = $item->status === 'disetujui'
                 ? 'Pinjaman berhasil disetujui oleh kedua penyetuju.'
-                : 'Persetujuan pertama berhasil dicatat. Menunggu persetujuan Ketua.';
+                : 'Persetujuan berhasil dicatat. Menunggu persetujuan lainnya.';
 
             return $this->success($message, $item);
         } catch (ValidationException $e) {
@@ -766,29 +744,32 @@ class PinjamanController extends Controller
                 $validated['jumlah_pokok_pengajuan']
             );
 
-            $item = Pinjaman::query()->create([
+            $pinjamanData = [
                 'id_anggota' => $idAnggota,
                 'id_jenis_pinjaman' => $validated['id_jenis_pinjaman'],
                 'nomor_pengajuan' => $this->buatNomorPengajuan(),
                 'skema_pembayaran' => $validated['skema_pembayaran'],
                 'jumlah_pokok_pengajuan' => $validated['jumlah_pokok_pengajuan'],
                 'tenor_bulan_diajukan' => $validated['tenor_bulan_diajukan'],
-
                 'tujuan' => $validated['tujuan'] ?? null,
-
                 'status' => 'diajukan',
-
-                /*
-                 * Belum menjadi kewajiban aktif karena uang
-                 * belum dicairkan kepada anggota.
-                 */
                 'total_kewajiban' => 0,
                 'sisa_pinjaman' => 0,
-
                 'diubah_oleh' => $idUser,
                 'tanggal_pengajuan' => now()->toDateString(),
                 'diajukan_pada' => now(),
-            ]);
+            ];
+
+            try {
+                $item = Pinjaman::query()->create($pinjamanData);
+            } catch (\Illuminate\Database\QueryException $e) {
+                if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'pinjaman_pkey')) {
+                    \App\Services\NomorUnikService::syncSequence('pinjaman', 'id_pinjaman');
+                    $item = Pinjaman::query()->create($pinjamanData);
+                } else {
+                    throw $e;
+                }
+            }
 
             return $item->fresh([
                 'anggota',
@@ -859,16 +840,7 @@ class PinjamanController extends Controller
      */
     private function buatNomorPengajuan(): string
     {
-        do {
-            $nomor = 'PJM-' . now()->format('Ymd') . '-' .
-                strtoupper(Str::random(6));
-
-            $sudahAda = Pinjaman::query()
-                ->where('nomor_pengajuan', $nomor)
-                ->exists();
-        } while ($sudahAda);
-
-        return $nomor;
+        return \App\Services\NomorUnikService::generateNomorPengajuanPinjaman();
     }
 
     /**

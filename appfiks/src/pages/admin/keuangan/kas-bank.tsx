@@ -36,6 +36,7 @@ export default function AdminKeuanganKasBankPage() {
   const [notice, notify] = useNotice();
   const [form, setForm] = useState<FormulirAkunKasBank | null>(null);
   const [formError, setFormError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
   const [selected, setSelected] = useState<string>(
     cashBankAccounts[0]?.id ?? "",
   );
@@ -108,6 +109,7 @@ export default function AdminKeuanganKasBankPage() {
   const save = async () => {
     if (!form) return;
     setFormError("");
+    setIsSaving(true);
     try {
       const account = await dispatch(saveCashBankAccount(form)).unwrap();
       notify(`Akun ${account.name} berhasil disimpan.`);
@@ -115,6 +117,8 @@ export default function AdminKeuanganKasBankPage() {
       dispatch(fetchCashBankAccounts());
     } catch (err: any) {
       setFormError(err.message || "Gagal menyimpan akun kas/bank.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -165,6 +169,12 @@ export default function AdminKeuanganKasBankPage() {
           columns={txCols}
           rowKey={(t) => t.id}
           pageSize={10}
+          onRefresh={async () => {
+            await Promise.all([
+              dispatch(fetchCashBankAccounts()),
+              dispatch(fetchCashTransaksi()),
+            ]);
+          }}
           emptyTitle="Belum Ada Mutasi pada Akun Ini"
         />
       </Card>
@@ -172,6 +182,7 @@ export default function AdminKeuanganKasBankPage() {
       <ModalAkunKasBank
         value={form}
         error={formError}
+        saving={isSaving}
         onChange={setForm}
         onClose={() => setForm(null)}
         onSave={() => void save()}

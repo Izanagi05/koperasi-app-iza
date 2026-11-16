@@ -517,7 +517,7 @@ reducers: {
       })
       .addCase(fetchAkuntansiPeriods.fulfilled, (state, action) => {
         state.loadingPeriods = false;
-        state.periods = action.payload;
+        state.periods = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchAkuntansiPeriods.rejected, (state, action) => {
         state.loadingPeriods = false;
@@ -599,7 +599,7 @@ reducers: {
       })
       .addCase(fetchAkuntansiAccounts.fulfilled, (state, action) => {
         state.loadingAccounts = false;
-        state.accounts = action.payload;
+        state.accounts = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchAkuntansiAccounts.rejected, (state, action) => {
         state.loadingAccounts = false;
@@ -642,7 +642,7 @@ reducers: {
       })
       .addCase(fetchGeneralJournals.fulfilled, (state, action) => {
         state.loadingJournals = false;
-        state.journals = action.payload;
+        state.journals = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchGeneralJournals.rejected, (state, action) => {
         state.loadingJournals = false;

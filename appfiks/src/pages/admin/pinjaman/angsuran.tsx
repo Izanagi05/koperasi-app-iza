@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { payPinjamanInstallment } from "@/store/slices/pinjamanSlice";
+import { payPinjamanInstallment, fetchPinjaman } from "@/store/slices/pinjamanSlice";
 import {
   fetchCashTransaksi,
   fetchKeuanganOverview,
@@ -47,7 +47,18 @@ export default function AdminPinjamanAngsuranPage() {
       <PageHeader title="Angsuran Pinjaman" description="Angsuran dibayar berurutan. Pembayaran pokok mengurangi piutang dan bukan pendapatan; biaya admin periode (Rp30.000) dicatat terpisah sebagai pendapatan jasa." />
       {notice}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4"><StatCard label="Pinjaman Berjalan" value={pinjaman.filter((l) => ["ACTIVE", "EXTENDED"].includes(l.status)).length} /><StatCard label="Angsuran Lewat Jatuh Tempo" value={overdue.length} subValue="tanpa denda sesuai PRD" /><StatCard label="Sisa Pokok Piutang" value={rp(pinjaman.filter((l) => ["ACTIVE", "EXTENDED"].includes(l.status)).reduce((s, l) => s + l.remainingBalance, 0))} variant="highlight" /></div>
-      <Card actions={<Tabs value={tab} onChange={setTab} tabs={[{ id: "NEXT", label: "Berikutnya" }, { id: "DUE", label: "Jatuh Tempo" }, { id: "ALL", label: "Semua Belum Lunas" }]} />}><DataTable rows={rows} columns={columns} rowKey={({ inst }) => inst.id} searchText={({ loan }) => `${loan.loanNumber} ${loan.memberName}`} emptyTitle="Tidak Ada Angsuran" /></Card>
+      <Card actions={<Tabs value={tab} onChange={setTab} tabs={[{ id: "NEXT", label: "Berikutnya" }, { id: "DUE", label: "Jatuh Tempo" }, { id: "ALL", label: "Semua Belum Lunas" }]} />}>
+        <DataTable
+          rows={rows}
+          columns={columns}
+          rowKey={({ inst }) => inst.id}
+          searchText={({ loan }) => `${loan.loanNumber} ${loan.memberName}`}
+          onRefresh={async () => {
+            await dispatch(fetchPinjaman());
+          }}
+          emptyTitle="Tidak Ada Angsuran"
+        />
+      </Card>
       <ConfirmModal isOpen={!!target} onClose={() => setTarget(null)} title="Catat Pembayaran Angsuran" message={target ? `${target.loan.loanNumber} • ${target.loan.memberName} • bulan ke-${target.inst.monthNumber} • ${rp(target.inst.amount)}` : ""} confirmLabel="Catat Pembayaran" onConfirm={async () => { if (!target) return; try { await dispatch(payPinjamanInstallment({ loanId: target.loan.id, installmentId: target.inst.id, date: new Date().toISOString().slice(0, 10), method: "TUNAI" })).unwrap(); void dispatch(fetchCashTransaksi()); void dispatch(fetchKeuanganOverview()); notify("Angsuran berhasil dicatat."); } catch (error) { return typeof error === "string" ? error : "Gagal mencatat angsuran."; } }} />
     </div>
   );

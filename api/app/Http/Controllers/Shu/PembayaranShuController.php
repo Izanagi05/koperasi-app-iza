@@ -28,13 +28,17 @@ class PembayaranShuController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
+            if (!$request->filled('nomor_referensi')) {
+                $request->merge(['nomor_referensi' => \App\Services\NomorUnikService::generateNomorReferensiShu()]);
+            }
+
             $validated = $request->validate([
                 'id_hasil_shu' => ['required', 'integer', 'exists:hasil_shu_penerima,id_hasil_shu'],
                 'nominal_pembayaran' => ['required', 'numeric'],
                 'tanggal_pembayaran' => ['required', 'date'],
-                'metode_pembayaran' => ['required', 'string'],
+                'metode_pembayaran' => ['required', Rule::in(['tunai', 'transfer', 'simpanan', 'pemindahbukuan'])],
                 'nomor_referensi' => ['nullable', 'string'],
-                'status' => ['sometimes', 'string'],
+                'status' => ['sometimes', Rule::in(['menunggu', 'dibayar', 'diterima', 'ditolak'])],
                 'id_transaksi_keuangan' => ['nullable', 'integer', 'exists:transaksi_keuangan,id_transaksi_keuangan', Rule::unique('pembayaran_shu', 'id_transaksi_keuangan')],
                 'dicatat_oleh' => ['required', 'integer', 'exists:users,id'],
                 'diverifikasi_oleh' => ['nullable', 'integer', 'exists:users,id'],
@@ -54,7 +58,9 @@ class PembayaranShuController extends Controller
                     ]);
                 }
                 \App\Services\KeuanganService::recordPembayaranShu($item, $item->dicatat_oleh);
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Sinkronisasi keuangan pembayaran SHU gagal: ' . $e->getMessage());
+            }
 
             return $this->success('Data pembayaran shu berhasil ditambahkan.', $item->fresh(), 201);
         } catch (ValidationException $e) {
@@ -90,9 +96,9 @@ class PembayaranShuController extends Controller
                 'id_hasil_shu' => ['sometimes', 'integer', 'exists:hasil_shu_penerima,id_hasil_shu'],
                 'nominal_pembayaran' => ['sometimes', 'numeric'],
                 'tanggal_pembayaran' => ['sometimes', 'date'],
-                'metode_pembayaran' => ['sometimes', 'string'],
+                'metode_pembayaran' => ['sometimes', Rule::in(['tunai', 'transfer', 'simpanan', 'pemindahbukuan'])],
                 'nomor_referensi' => ['nullable', 'string'],
-                'status' => ['sometimes', 'string'],
+                'status' => ['sometimes', Rule::in(['menunggu', 'dibayar', 'diterima', 'ditolak'])],
                 'id_transaksi_keuangan' => ['nullable', 'integer', 'exists:transaksi_keuangan,id_transaksi_keuangan', Rule::unique('pembayaran_shu', 'id_transaksi_keuangan')->ignore($id_pembayaran_shu, 'id_pembayaran_shu')],
                 'dicatat_oleh' => ['sometimes', 'integer', 'exists:users,id'],
                 'diverifikasi_oleh' => ['nullable', 'integer', 'exists:users,id'],

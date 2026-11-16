@@ -14,6 +14,7 @@ interface JenisSimpananTableProps {
   canEdit: boolean;
   onEdit: (item: JenisSimpanan) => void;
   onDelete: (item: JenisSimpanan) => void;
+  onRefresh?: () => void | Promise<void>;
 }
 
 function formatCurrency(
@@ -34,6 +35,7 @@ export function JenisSimpananTable({
   canEdit,
   onEdit,
   onDelete,
+  onRefresh,
 }: JenisSimpananTableProps) {
   const activeCount = data.filter(
     (item) => item.status_aktif,
@@ -166,6 +168,7 @@ export function JenisSimpananTable({
           : undefined
       }
       actionHeader="Tindakan"
+      onRefresh={onRefresh}
       loading={loading}
       loadingLabel="Memuat data jenis simpanan..."
       emptyTitle="Tidak Ada Jenis Simpanan"

@@ -42,8 +42,11 @@ class TransaksiKeuanganController extends Controller
     {
         try {
             if (!$request->filled('nomor_transaksi')) {
+                $kategori = \App\Models\Keuangan\KategoriTransaksiKeuangan::find($request->input('id_kategori_transaksi'));
+                $arah = $kategori ? strtolower($kategori->arah_transaksi) : 'masuk';
+                $prefix = $arah === 'masuk' ? 'TRX-IN' : ($arah === 'keluar' ? 'TRX-OUT' : 'TRX-MUT');
                 $request->merge([
-                    'nomor_transaksi' => sprintf('TRX-%s-%04d', now()->format('Ymd'), mt_rand(1000, 9999))
+                    'nomor_transaksi' => \App\Services\NomorUnikService::generateNomorTransaksiKeuangan($prefix)
                 ]);
             }
             $validated = $request->validate([
@@ -64,9 +67,10 @@ class TransaksiKeuanganController extends Controller
             ]);
 
             // Isi akun kas default jika keduanya null
+            $kategori = \App\Models\Keuangan\KategoriTransaksiKeuangan::find($validated['id_kategori_transaksi']);
+            $arah = $kategori ? strtolower($kategori->arah_transaksi) : 'masuk';
+
             if (empty($validated['id_akun_kas_asal']) && empty($validated['id_akun_kas_tujuan'])) {
-                $kategori = \App\Models\Keuangan\KategoriTransaksiKeuangan::find($validated['id_kategori_transaksi']);
-                $arah = $kategori ? strtolower($kategori->arah_transaksi) : 'masuk';
                 $akunDefault = \App\Services\KeuanganService::getDefaultAkunKasBank($validated['metode_pembayaran'] ?? 'tunai', $arah);
                 if ($akunDefault) {
                     if ($arah === 'masuk') {
@@ -77,7 +81,36 @@ class TransaksiKeuanganController extends Controller
                 }
             }
 
-            $item = TransaksiKeuangan::query()->create($validated);
+            // Validasi kecukupan saldo jika transaksi keluar / transfer asal
+            if (($arah === 'keluar' || $arah === 'mutasi') && !empty($validated['id_akun_kas_asal'])) {
+                $statusTrx = strtolower($validated['status'] ?? 'dibukukan');
+                if (in_array($statusTrx, ['dibukukan', 'terverifikasi'])) {
+                    $saldoTersedia = \App\Services\KeuanganService::getSaldoAkunKasBank((int) $validated['id_akun_kas_asal']);
+                    $nominalKeluar = (float) $validated['nominal'];
+                    if ($saldoTersedia < $nominalKeluar) {
+                        return $this->failure(
+                            sprintf(
+                                'Saldo kas/bank tidak mencukupi untuk pengeluaran. Saldo tersedia: Rp %s, nominal pengeluaran: Rp %s.',
+                                number_format($saldoTersedia, 2, ',', '.'),
+                                number_format($nominalKeluar, 2, ',', '.')
+                            ),
+                            ['nominal' => ['Saldo kas/bank tidak mencukupi.']],
+                            422
+                        );
+                    }
+                }
+            }
+
+            try {
+                $item = TransaksiKeuangan::query()->create($validated);
+            } catch (\Illuminate\Database\QueryException $e) {
+                if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'transaksi_keuangan_pkey')) {
+                    \App\Services\NomorUnikService::syncSequence('transaksi_keuangan', 'id_transaksi_keuangan');
+                    $item = TransaksiKeuangan::query()->create($validated);
+                } else {
+                    throw $e;
+                }
+            }
             return $this->success('Data transaksi keuangan berhasil ditambahkan.', $item, 201);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);

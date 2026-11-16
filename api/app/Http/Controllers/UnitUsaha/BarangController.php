@@ -28,8 +28,12 @@ class BarangController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
+            if (!$request->filled('kode_barang')) {
+                $request->merge(['kode_barang' => \App\Services\NomorUnikService::generateKodeBarang()]);
+            }
+
             $validated = $request->validate([
-                'kode_barang' => ['required', 'string', Rule::unique('barang', 'kode_barang')],
+                'kode_barang' => ['sometimes', 'nullable', 'string', Rule::unique('barang', 'kode_barang')],
                 'nama_barang' => ['required', 'string'],
                 'id_kategori_barang' => ['required', 'integer', 'exists:kategori_barang,id_kategori_barang'],
                 'satuan' => ['required', 'string'],

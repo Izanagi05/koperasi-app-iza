@@ -18,7 +18,7 @@ class ImageCompressionService
      * @param int $quality Tingkat kompresi WebP/JPEG (default 80%)
      * @return string|null Path URL publik (/storage/...) atau null jika gagal
      */
-    public static function compressAndSave($input, string $folder = 'cms', int $maxWidth = 1920, int $maxHeight = 1080, int $quality = 80): ?string
+    public static function compressAndSave($input, string $folder = 'cms', int $maxWidth = 1920, int $maxHeight = 1080, int $quality = 80, string $disk = 'public'): ?string
     {
         if (empty($input)) {
             return null;
@@ -46,8 +46,9 @@ class ImageCompressionService
             return is_string($input) ? $input : null;
         }
 
-        // Pastikan folder tujuan exists
-        $targetDir = storage_path("app/public/{$folder}");
+        // Pastikan folder tujuan exists (sesuai disk)
+        $isLocal = ($disk === 'local');
+        $targetDir = $isLocal ? storage_path("app/{$folder}") : storage_path("app/public/{$folder}");
         if (!File::isDirectory($targetDir)) {
             File::makeDirectory($targetDir, 0755, true, true);
         }
@@ -94,19 +95,19 @@ class ImageCompressionService
                     imagedestroy($srcImage);
                     imagedestroy($newImage);
 
-                    return "/storage/{$folder}/{$filename}";
+                    return $isLocal ? "{$folder}/{$filename}" : "/storage/{$folder}/{$filename}";
                 }
             } catch (\Throwable $e) {
                 // Fallback jika pemrosesan GD gagal
             }
         }
 
-        // Fallback jika GD tidak tersedia: simpan binary langsung
-        $fallbackExt = in_array($originalExt, ['jpeg', 'jpg', 'png', 'webp', 'svg', 'gif']) ? $originalExt : 'jpg';
+        // Fallback jika GD tidak tersedia: simpan binary langsung (hindari svg untuk cegah XSS)
+        $fallbackExt = in_array($originalExt, ['jpeg', 'jpg', 'png', 'webp', 'gif']) ? $originalExt : 'jpg';
         $filename = Str::random(24) . '.' . $fallbackExt;
         $fullPath = $targetDir . DIRECTORY_SEPARATOR . $filename;
         file_put_contents($fullPath, $binaryData);
 
-        return "/storage/{$folder}/{$filename}";
+        return $isLocal ? "{$folder}/{$filename}" : "/storage/{$folder}/{$filename}";
     }
 }

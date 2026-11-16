@@ -2,8 +2,10 @@ import { Link } from "react-router-dom";
 import { ROUTES } from "@/config/routes";
 import { COOPERATIVE_INFO } from "@/config/constants/rules";
 import { useFinancialStatements } from "@/context/ModulesContext";
+import { useAppSelector } from "@/store/hooks";
 import { StatCard } from "@/components/ui/StatCard";
 import PageHeader from "@/components/common/PageHeader";
+import { FinancialReportsSkeleton } from "@/components/ui/Skeleton";
 import { useReportYear } from "@/hooks/useReportYear";
 import { SelectInput } from "@/components/common/Field";
 import { rp } from "@/utils/format";
@@ -11,6 +13,14 @@ import { rp } from "@/utils/format";
 export default function AdminLaporanIndexPage() {
   const { years, year, setYear } = useReportYear();
   const s = useFinancialStatements(year, COOPERATIVE_INFO.NAME);
+  const akuntansiLoading = useAppSelector(
+    (st) => st.akuntansi.loadingAccounts || st.akuntansi.loadingJournals,
+  );
+  const akuntansiAccounts = useAppSelector((st) => st.akuntansi.accounts);
+
+  if (akuntansiLoading && akuntansiAccounts.length === 0) {
+    return <FinancialReportsSkeleton />;
+  }
   const cards = [
     { to: ROUTES.admin.laporan.phu, title: "Perhitungan Hasil Usaha (PHU)", desc: "Hasil perdagangan, pendapatan jasa, beban, dan SHU." },
     { to: ROUTES.admin.laporan.neraca, title: "Neraca", desc: "Posisi aktiva, kewajiban, dan modal." },

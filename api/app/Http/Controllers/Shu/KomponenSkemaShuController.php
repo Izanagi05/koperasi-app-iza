@@ -35,8 +35,8 @@ class KomponenSkemaShuController extends Controller
                 'kode_komponen' => ['required', 'string', Rule::unique('komponen_skema_shu', 'kode_komponen')->where(fn ($query) => $query->where('id_skema_shu', ($uniqueValues['id_skema_shu'] ?? null)))],
                 'nama_komponen' => ['required', 'string'],
                 'persentase' => ['required', 'numeric'],
-                'dasar_perhitungan' => ['required', 'string'],
-                'jenis_penerima' => ['required', 'string'],
+                'dasar_perhitungan' => ['required', Rule::in(['tetap', 'simpanan', 'pinjaman', 'jasa_pinjaman', 'pembelian', 'transaksi', 'per_peran'])],
+                'jenis_penerima' => ['required', Rule::in(['anggota', 'pengurus', 'pengawas', 'karyawan', 'dana', 'pengurus_pengawas'])],
                 'id_peran' => ['nullable', 'integer', 'exists:peran,id_peran'],
                 'urutan' => ['sometimes', 'integer', 'min:0'],
             ]);
@@ -78,8 +78,8 @@ class KomponenSkemaShuController extends Controller
                 'kode_komponen' => ['sometimes', 'string', Rule::unique('komponen_skema_shu', 'kode_komponen')->where(fn ($query) => $query->where('id_skema_shu', ($uniqueValues['id_skema_shu'] ?? null)))->ignore($id_komponen, 'id_komponen')],
                 'nama_komponen' => ['sometimes', 'string'],
                 'persentase' => ['sometimes', 'numeric'],
-                'dasar_perhitungan' => ['sometimes', 'string'],
-                'jenis_penerima' => ['sometimes', 'string'],
+                'dasar_perhitungan' => ['sometimes', Rule::in(['tetap', 'simpanan', 'pinjaman', 'jasa_pinjaman', 'pembelian', 'transaksi', 'per_peran'])],
+                'jenis_penerima' => ['sometimes', Rule::in(['anggota', 'pengurus', 'pengawas', 'karyawan', 'dana', 'pengurus_pengawas'])],
                 'id_peran' => ['nullable', 'integer', 'exists:peran,id_peran'],
                 'urutan' => ['sometimes', 'integer', 'min:0'],
             ]);

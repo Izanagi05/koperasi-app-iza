@@ -6,6 +6,7 @@ import type {
   PersediaanMovement,
 } from "../../types/cooperative-modules";
 import { apiRequest } from "./client";
+import { ensureArray } from "@/utils/array";
 
 export interface PersediaanItemListQuery {
   search?: string;
@@ -87,7 +88,7 @@ export const persediaanApi = {
   categories: async (): Promise<MerchandiseCategory[]> => {
     try {
       const response = await apiRequest<any>("/kategori-barang");
-      return (response as any)?.data?.data ?? (response as any)?.data ?? response ?? [];
+      return ensureArray<MerchandiseCategory>(response);
     } catch (error) {
       handleServiceError(error, "Gagal mengambil kategori barang.");
     }
@@ -128,7 +129,7 @@ export const persediaanApi = {
       const response = await apiRequest<any>(
         `/barang${params.toString() ? `?${params.toString()}` : ""}`,
       );
-      return (response as any)?.data?.data ?? (response as any)?.data ?? response ?? [];
+      return ensureArray<MerchandiseItem>(response);
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data stok barang.");
     }
@@ -195,7 +196,7 @@ export const persediaanApi = {
         `/pembelian-barang${params.toString() ? `?${params.toString()}` : ""}`,
       );
         
-      return (response as any)?.data?.data ?? (response as any)?.data ?? response ?? [];
+      return ensureArray<MerchandisePurchase>(response);
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data pembelian barang.");
     }
@@ -272,10 +273,10 @@ export const persediaanApi = {
       if (query?.status) params.set("status", query.status);
       if (query?.memberId) params.set("memberId", query.memberId);
 
-      const response = await apiRequest<{ data: MerchandiseSale[] }>(
+      const response = await apiRequest<any>(
         `/penjualan-barang${params.toString() ? `?${params.toString()}` : ""}`,
       );
-      return response.data;
+      return ensureArray<MerchandiseSale>(response);
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data penjualan barang.");
     }
@@ -351,10 +352,10 @@ export const persediaanApi = {
       if (query?.from) params.set("from", query.from);
       if (query?.to) params.set("to", query.to);
 
-      const response = await apiRequest<{ data: PersediaanMovement[] }>(
+      const response = await apiRequest<any>(
         `/stock/movements${params.toString() ? `?${params.toString()}` : ""}`,
       );
-      return response.data;
+      return ensureArray<PersediaanMovement>(response);
     } catch (error) {
       handleServiceError(error, "Gagal mengambil pergerakan stok barang.");
     }
@@ -366,10 +367,10 @@ export const persediaanApi = {
     month: number,
   ): Promise<MonthlyPersediaanRecapRow[]> => {
     try {
-      const response = await apiRequest<{ data: MonthlyPersediaanRecapRow[] }>(
+      const response = await apiRequest<any>(
         `/stock/reports/monthly-recap?year=${encodeURIComponent(String(year))}&month=${encodeURIComponent(String(month))}`,
       );
-      return response.data;
+      return ensureArray<MonthlyPersediaanRecapRow>(response);
     } catch (error) {
       handleServiceError(error, "Gagal mengambil rekap stok bulanan.");
     }

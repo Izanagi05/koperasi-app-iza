@@ -132,6 +132,7 @@ export interface PinjamanTableRow {
 interface PinjamanTableProps {
   data: PinjamanTableRow[];
   loading?: boolean;
+  onRefresh?: () => void | Promise<void>;
 
   canReview: boolean;
   canApprove: boolean;
@@ -255,6 +256,7 @@ function getApprovalProgress(loan: PinjamanTableRow) {
 export function PinjamanTable({
   data,
   loading = false,
+  onRefresh,
   canReview,
   canApprove,
   canReject,
@@ -509,6 +511,7 @@ export function PinjamanTable({
         },
       ]}
       actionHeader="Tindakan Pengurus"
+      onRefresh={onRefresh}
       loading={loading}
       loadingLabel="Memuat data pinjaman..."
       emptyTitle="Tidak Ada Data Pinjaman"

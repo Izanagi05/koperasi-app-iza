@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Cms;
 use App\Http\Controllers\Controller;
 use App\Models\CmsContent; 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 class CmsPublicController extends Controller
 {
@@ -404,8 +405,54 @@ $officers = collect($officersData)
 
         return response()->json([
             'success' => true,
-            'data' => $data,
+            'data' => $this->formatImageUrls($data),
         ]);
+    }
+
+    private function absoluteImageUrl(?string $imageUrl): ?string
+    {
+        if (empty($imageUrl)) {
+            return null;
+        }
+
+        if (Str::startsWith($imageUrl, [
+            'http://',
+            'https://',
+            'data:',
+            'blob:',
+        ])) {
+            return $imageUrl;
+        }
+
+        $baseUrl = request() && request()->getHttpHost()
+            ? request()->schemeAndHttpHost()
+            : rtrim(config('app.url'), '/');
+
+        return $baseUrl . '/' . ltrim($imageUrl, '/');
+    }
+
+    private function formatImageUrls(array $payload): array
+    {
+        $imageFields = [
+            'logo_url',
+            'favicon_url',
+            'image_url',
+            'avatar_url',
+            'logoUrl',
+            'faviconUrl',
+            'imageUrl',
+            'avatarUrl',
+        ];
+
+        foreach ($payload as $key => $value) {
+            if (in_array($key, $imageFields, true)) {
+                $payload[$key] = $this->absoluteImageUrl($value);
+            } elseif (is_array($value)) {
+                $payload[$key] = $this->formatImageUrls($value);
+            }
+        }
+
+        return $payload;
     }
 
     /**

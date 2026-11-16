@@ -18,6 +18,7 @@ import {
   calculateShu,
   fetchLatestShuAnggotaBases,
   fetchShuAnggotaBases,
+  fetchShuCalculations,
 } from "@/store/slices/shuSlice";
 
 export default function AdminShuPerhitunganIndexPage() {
@@ -93,7 +94,22 @@ export default function AdminShuPerhitunganIndexPage() {
     <div className="space-y-6">
       <PageHeader title="Perhitungan SHU" description="SHU dasar pembagian = SHU sebelum pajak (dari PHU) − pajak. Perhitungan baru menggantikan draf sebelumnya; yang sudah disetujui tidak dapat dihitung ulang." actions={canEdit && <Button size="sm" onClick={start} disabled={openable.length === 0 || shu.loadingMemberBases}>Hitung SHU</Button>} />
       {notice}
-      <Card><DataTable rows={shu.calculations.slice().sort((a, b) => b.version - a.version)} columns={columns} rowKey={(c) => c.id} onRowClick={(c) => navigate(ROUTES.admin.shu.perhitungan.detail.replace(":id", c.id))} emptyTitle="Belum Ada Perhitungan" /></Card>
+      <Card>
+        <DataTable
+          rows={shu.calculations.slice().sort((a, b) => b.version - a.version)}
+          columns={columns}
+          rowKey={(c) => c.id}
+          onRowClick={(c) => navigate(ROUTES.admin.shu.perhitungan.detail.replace(":id", c.id))}
+          onRefresh={async () => {
+            const targetPeriod = openable[0] || shu.periods[0];
+            if (targetPeriod?.id) {
+              await dispatch(fetchShuCalculations(targetPeriod.id));
+            }
+          }}
+          loading={shu.loadingCalculations}
+          emptyTitle="Belum Ada Perhitungan"
+        />
+      </Card>
 
       <Modal isOpen={open} onClose={() => setOpen(false)} title="Hitung SHU" subtitle="Hasil disimpan sebagai DRAF untuk ditinjau." maxWidth="xl">
         <div className="space-y-4 text-xs">
@@ -113,7 +129,20 @@ export default function AdminShuPerhitunganIndexPage() {
             <p className="text-[11px] text-[#7A857F] mt-1">Basis jasa pinjaman = biaya administrasi yang dibayar & diakui (asumsi simulasi; konfirmasi kebijakan koperasi). Anggota tanpa basis pada komponen tertentu tidak mendapat bagian komponen tersebut.</p>
           </div>
           <FormError message={error} />
-          <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setOpen(false)}>Batal</Button><Button size="sm" onClick={run} disabled={shu.loadingCalculate || bases.length === 0 || !periodId || !schemeId}>Hitung & Simpan Draf</Button></div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setOpen(false)} disabled={shu.loadingCalculate}>
+              Batal
+            </Button>
+            <Button
+              size="sm"
+              onClick={run}
+              disabled={shu.loadingCalculate || bases.length === 0 || !periodId || !schemeId}
+              loading={shu.loadingCalculate}
+              loadingText="Menghitung & Menyimpan..."
+            >
+              Hitung & Simpan Draf
+            </Button>
+          </div>
         </div>
       </Modal>
     </div>

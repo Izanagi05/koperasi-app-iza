@@ -8,10 +8,14 @@ import {
   IconSearch,
   IconShield,
 } from "@/components/ui/Icons";
-import { useAppSelector } from "@/store/hooks";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { fetchLogAuditLogs } from "@/store/slices/logAuditSlice";
+import { RefreshButton } from "@/components/ui/RefreshButton";
+import { AuditTrailSkeleton } from "@/components/ui/Skeleton";
 import type { LogAuditTrailRecord } from "@/types/cooperative-modules";
 
 export default function AdminLogAuditLogPage() {
+  const dispatch = useAppDispatch();
   const { records: logAuditLogs, loading, error } = useAppSelector(
     (state) => state.logAudit,
   );
@@ -39,6 +43,10 @@ export default function AdminLogAuditLogPage() {
 
     return true;
   });
+
+  if (loading && logAuditLogs.length === 0) {
+    return <AuditTrailSkeleton />;
+  }
 
   return (
     <div className="space-y-6">
@@ -100,10 +108,19 @@ export default function AdminLogAuditLogPage() {
             )}
           </span>
 
-          <span className="font-mono text-[11px] bg-[#F8FAF7] px-2.5 py-1 rounded-lg border border-[#DCE3DE] text-[#09A46E] font-semibold flex items-center gap-1.5">
-            <IconShield size={12} />
-            AUDIT_SERVER
-          </span>
+          <div className="flex items-center gap-2">
+            <RefreshButton
+              onRefresh={async () => {
+                await dispatch(fetchLogAuditLogs());
+              }}
+              loading={loading}
+              size="sm"
+            />
+            <span className="font-mono text-[11px] bg-[#F8FAF7] px-2.5 py-1 rounded-lg border border-[#DCE3DE] text-[#09A46E] font-semibold flex items-center gap-1.5">
+              <IconShield size={12} />
+              AUDIT_SERVER
+            </span>
+          </div>
         </div>
 
         {error ? (

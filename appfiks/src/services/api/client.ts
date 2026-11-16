@@ -131,6 +131,7 @@ export function setApiAccessToken(token: string | null): void {
 export function clearApiAccessToken(): void {
   // Bersihkan token aktif terlebih dahulu.
   accessToken = null;
+  clearApiCache();
 
   const storage = getLocalStorage();
 
@@ -153,12 +154,45 @@ export function getApiAccessToken(): string | null {
 }
 
 // ============================================================
-// REQUEST TYPES
+// REQUEST TYPES & CACHE
 // ============================================================
 
 export interface ApiRequestOptions
   extends Omit<RequestInit, "body"> {
   body?: unknown;
+  /** Lewati pembacaan cache (tetap perbarui cache dengan data fresh) */
+  skipCache?: boolean;
+  /** Jangan gunakan cache dan jangan simpan hasil di cache */
+  noCache?: boolean;
+  /** Waktu hidup cache dalam milidetik (default: 20 detik) */
+  cacheTtlMs?: number;
+}
+
+interface CacheEntry<T = unknown> {
+  data: T;
+  timestamp: number;
+  ttl: number;
+}
+
+const DEFAULT_GET_CACHE_TTL_MS = 20_000;
+const apiResponseCache = new Map<string, CacheEntry>();
+const inFlightGetRequests = new Map<string, Promise<unknown>>();
+
+/**
+ * Membersihkan cache API in-memory.
+ * Jika pathFilter diberikan, entri yang mengandung filter tersebut yang dibersihkan.
+ * Jika tidak, seluruh cache dibersihkan.
+ */
+export function clearApiCache(pathFilter?: string): void {
+  if (!pathFilter) {
+    apiResponseCache.clear();
+    return;
+  }
+  for (const key of apiResponseCache.keys()) {
+    if (key.includes(pathFilter)) {
+      apiResponseCache.delete(key);
+    }
+  }
 }
 
 type UnknownRecord = Record<string, unknown>;
@@ -457,8 +491,51 @@ export async function apiRequest<T>(
   const {
     body: requestBody,
     headers: requestHeaders,
+    skipCache = false,
+    noCache = false,
+    cacheTtlMs = DEFAULT_GET_CACHE_TTL_MS,
     ...requestOptions
   } = options;
+
+  const method = (requestOptions.method || "GET").toUpperCase();
+
+  const normalizedPath = path.startsWith("/")
+    ? path
+    : `/${path}`;
+
+  const isMasterDataPath =
+    normalizedPath.includes("/jenis-simpanan") ||
+    normalizedPath.includes("/jenis-pinjaman") ||
+    normalizedPath.includes("/akun-kas-bank") ||
+    normalizedPath.includes("/kategori-transaksi-keuangan") ||
+    normalizedPath.includes("/skema-shu") ||
+    normalizedPath.includes("/aturan-");
+
+  const effectiveCacheTtlMs =
+    options.cacheTtlMs ??
+    (isMasterDataPath ? 300_000 : DEFAULT_GET_CACHE_TTL_MS);
+
+  const url = `${API_BASE_URL}${normalizedPath}`;
+
+  // Cache key per sesi pengguna + method + url
+  const cacheKey = `${accessToken || "guest"}:${method}:${url}`;
+
+  // 1. IN-MEMORY CACHE LOOKUP (hanya untuk GET yang aman)
+  if (method === "GET" && !skipCache && !noCache) {
+    const cached = apiResponseCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < cached.ttl) {
+      return cached.data as T;
+    }
+    if (cached) {
+      apiResponseCache.delete(cacheKey);
+    }
+
+    // 2. IN-FLIGHT REQUEST DEDUPLICATION (jika request sama persis sedang berjalan)
+    const pendingRequest = inFlightGetRequests.get(cacheKey);
+    if (pendingRequest) {
+      return pendingRequest as Promise<T>;
+    }
+  }
 
   const headers = new Headers(requestHeaders);
 
@@ -486,7 +563,6 @@ export async function apiRequest<T>(
 
   if (requestBody !== undefined) {
     if (typeof requestBody === "string") {
-      // Mempertahankan kompatibilitas dengan JSON.stringify().
       body = requestBody;
 
       if (!headers.has("Content-Type")) {
@@ -497,9 +573,6 @@ export async function apiRequest<T>(
       }
     } else if (isBodyInit(requestBody)) {
       body = requestBody;
-
-      // Untuk FormData, biarkan browser menentukan multipart
-      // boundary secara otomatis.
     } else {
       body = JSON.stringify(requestBody);
 
@@ -513,81 +586,95 @@ export async function apiRequest<T>(
   }
 
   // ----------------------------------------------------------
-  // REQUEST URL
+  // SEND REQUEST & READ RESPONSE
   // ----------------------------------------------------------
 
-  const normalizedPath = path.startsWith("/")
-    ? path
-    : `/${path}`;
+  const executeFetch = async (): Promise<T> => {
+    let response: Response;
 
-  const url = `${API_BASE_URL}${normalizedPath}`;
+    try {
+      response = await fetch(url, {
+        ...requestOptions,
+        headers,
+        body,
+      });
+    } catch (error: unknown) {
+      // Jangan mengubah pembatalan request menjadi network error.
+      if (
+        error instanceof Error &&
+        error.name === "AbortError"
+      ) {
+        throw error;
+      }
 
-  // ----------------------------------------------------------
-  // SEND REQUEST
-  // ----------------------------------------------------------
+      throw new ApiError(
+        0,
+        {
+          code: "NETWORK_ERROR",
+        },
+        "Tidak dapat terhubung ke server. Periksa koneksi atau status backend.",
+      );
+    }
 
-  let response: Response;
+    const result = await readResponseBody(response);
 
-  try {
-    response = await fetch(url, {
-      ...requestOptions,
-      headers,
-      body,
-    });
-  } catch (error: unknown) {
-    // Jangan mengubah pembatalan request menjadi network error.
+    // ----------------------------------------------------------
+    // HANDLE HTTP ERRORS
+    // ----------------------------------------------------------
+
     if (
-      error instanceof Error &&
-      error.name === "AbortError"
+      response.status === 401 &&
+      normalizedPath !== "/auth/login" &&
+      normalizedPath !== "/auth/logout"
     ) {
-      throw error;
+      clearApiAccessToken();
+      clearApiCache();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("koperasi:unauthorized"));
+      }
     }
 
-    throw new ApiError(
-      0,
-      {
-        code: "NETWORK_ERROR",
-      },
-      "Tidak dapat terhubung ke server. Periksa koneksi atau status backend.",
-    );
-  }
+    if (!response.ok) {
+      const errorBody = normalizeApiErrorBody(result);
 
-  // ----------------------------------------------------------
-  // READ RESPONSE
-  // ----------------------------------------------------------
-
-  const result = await readResponseBody(response);
-
-  // ----------------------------------------------------------
-  // HANDLE HTTP ERRORS
-  // ----------------------------------------------------------
-
-  if (
-    response.status === 401 &&
-    normalizedPath !== "/auth/login" &&
-    normalizedPath !== "/auth/logout"
-  ) {
-    // Jika token kedaluwarsa saat aplikasi sedang digunakan, hapus token dan
-    // beri tahu bootstrap agar Redux ikut membersihkan identitas pengguna.
-    clearApiAccessToken();
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new Event("koperasi:unauthorized"));
+      throw new ApiError(
+        response.status,
+        errorBody,
+        getFallbackMessage(response.status),
+      );
     }
+
+    // SIMPAN KE CACHE UNTUK GET REQUEST SUKSES
+    if (method === "GET" && !noCache) {
+      apiResponseCache.set(cacheKey, {
+        data: result,
+        timestamp: Date.now(),
+        ttl: effectiveCacheTtlMs,
+      });
+    }
+
+    // INVALIDASI CACHE SETELAH OPERASI MUTASI BERHASIL
+    if (
+      method === "POST" ||
+      method === "PUT" ||
+      method === "PATCH" ||
+      method === "DELETE"
+    ) {
+      clearApiCache();
+    }
+
+    return result as T;
+  };
+
+  // Bungkus dalam in-flight request tracker jika method adalah GET
+  if (method === "GET" && !noCache) {
+    const fetchPromise = executeFetch().finally(() => {
+      inFlightGetRequests.delete(cacheKey);
+    });
+
+    inFlightGetRequests.set(cacheKey, fetchPromise);
+    return fetchPromise;
   }
 
-  if (!response.ok) {
-    const errorBody = normalizeApiErrorBody(result);
-
-    throw new ApiError(
-      response.status,
-      errorBody,
-      getFallbackMessage(response.status),
-    );
-  }
-
-  // ----------------------------------------------------------
-  // RETURN RESULT
-  // ----------------------------------------------------------
-
-  return result as T;
+  return executeFetch();
 }

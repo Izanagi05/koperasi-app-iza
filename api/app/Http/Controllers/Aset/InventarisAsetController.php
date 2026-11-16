@@ -28,8 +28,13 @@ class InventarisAsetController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
+            if (!$request->filled('kode_aset')) {
+                $year = $request->filled('tanggal_perolehan') ? (int) substr((string) $request->tanggal_perolehan, 0, 4) : null;
+                $request->merge(['kode_aset' => \App\Services\NomorUnikService::generateKodeAset($year)]);
+            }
+
             $validated = $request->validate([
-                'kode_aset' => ['required', 'string', Rule::unique('inventaris_aset', 'kode_aset')],
+                'kode_aset' => ['sometimes', 'nullable', 'string', Rule::unique('inventaris_aset', 'kode_aset')],
                 'nama_aset' => ['required', 'string'],
                 'tanggal_perolehan' => ['required', 'date'],
                 'jumlah_unit' => ['sometimes', 'integer', 'min:0'],

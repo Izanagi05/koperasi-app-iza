@@ -88,11 +88,11 @@ export function JenisSimpananFormModal({
             />
           </Field>
 
-          <Field label="Nominal Standar">
+          <Field label="Nominal Standar (Rp)">
             <input
               type="number"
-              min="0"
-              step="0.01"
+              min="500"
+              step="500"
               value={form.nominal_standar}
               onChange={(event) =>
                 onChange(
@@ -100,12 +100,12 @@ export function JenisSimpananFormModal({
                   event.target.value,
                 )
               }
-              placeholder="Kosongkan jika nominal fleksibel"
+              placeholder="Minimal Rp500 (kelipatan 500 perak)"
               className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
             />
 
             <p className="text-[11px] text-[#7A857F] mt-1">
-              Kosongkan jika nominal simpanan tidak ditentukan.
+              Minimal pembulatan kelipatan Rp 500. Khusus Simpanan Pokok minimal Rp 5.000. Pecahan/koma otomatis dibulatkan.
             </p>
           </Field>
 
@@ -171,12 +171,10 @@ export function JenisSimpananFormModal({
               size="sm"
               onClick={onSubmit}
               disabled={processing}
+              loading={processing}
+              loadingText="Menyimpan..."
             >
-              {processing
-                ? "Menyimpan..."
-                : isEdit
-                  ? "Simpan Perubahan"
-                  : "Tambah Jenis Simpanan"}
+              {isEdit ? "Simpan Perubahan" : "Tambah Jenis Simpanan"}
             </Button>
           </div>
         </div>
@@ -259,11 +257,13 @@ export function DeleteJenisSimpananModal({
 
             <Button
               size="sm"
+              variant="danger"
               onClick={onConfirm}
               disabled={processing}
-              className="bg-rose-600 hover:bg-rose-700 text-white"
+              loading={processing}
+              loadingText="Menghapus..."
             >
-              {processing ? "Menghapus..." : "Ya, Hapus"}
+              Ya, Hapus
             </Button>
           </div>
         </div>

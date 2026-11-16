@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import PageHeader from "@/components/common/PageHeader";
 import { useNotice } from "@/hooks/useNotice";
+import { useLoading } from "@/context/LoadingContext";
+import { CashManagementSkeleton } from "@/components/ui/Skeleton";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   fetchKeuanganOverview,
@@ -42,6 +44,7 @@ export default function RingkasanKeuangan() {
     loadingOverview,
   } = useAppSelector((state) => state.keuangan);
   const currentUser = useAppSelector((state) => state.autentikasi.currentUser);
+  const { withActionLoading } = useLoading();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("TRANSAKSI");
   const [directionFilter, setDirectionFilter] = useState<
@@ -102,15 +105,26 @@ export default function RingkasanKeuangan() {
 
   const handleVerifyTx = async (txId: string) => {
     try {
-      await dispatch(
-        verifyKeuanganTransaksi({
-          id: txId,
-          verifiedBy: String(currentUser?.id || 1),
-        }),
-      ).unwrap();
+      await withActionLoading(
+        async () => {
+          await dispatch(
+            verifyKeuanganTransaksi({
+              id: txId,
+              verifiedBy: String(currentUser?.id || 1),
+            }),
+          ).unwrap();
+          setSelectedTxDetail(null);
+          handleSyncOverview();
+          return true;
+        },
+        {
+          title: "Memverifikasi Transaksi Kas",
+          description: "Mencatat verifikasi arus kas dan memvalidasi rekening kas/bank...",
+          icon: "verify",
+          successMessage: "Transaksi kas berhasil diverifikasi!",
+        }
+      );
       notify("Transaksi berhasil diverifikasi.");
-      setSelectedTxDetail(null);
-      handleSyncOverview();
     } catch (err: any) {
       notify(err.message || "Gagal memverifikasi transaksi.", "error");
     }
@@ -118,10 +132,21 @@ export default function RingkasanKeuangan() {
 
   const handlePostTx = async (txId: string) => {
     try {
-      await dispatch(postKeuanganTransaksi(txId)).unwrap();
+      await withActionLoading(
+        async () => {
+          await dispatch(postKeuanganTransaksi(txId)).unwrap();
+          setSelectedTxDetail(null);
+          handleSyncOverview();
+          return true;
+        },
+        {
+          title: "Membukukan Transaksi Kas",
+          description: "Membukukan mutasi kas ke jurnal dan saldo buku besar...",
+          icon: "cash",
+          successMessage: "Status transaksi berhasil diposting / dibukukan!",
+        }
+      );
       notify("Status transaksi berhasil diposting / dibukukan.");
-      setSelectedTxDetail(null);
-      handleSyncOverview();
     } catch (err: any) {
       notify(err.message || "Gagal membukukan transaksi.", "error");
     }
@@ -129,10 +154,21 @@ export default function RingkasanKeuangan() {
 
   const handleCancelTx = async (txId: string) => {
     try {
-      await dispatch(cancelKeuanganTransaksi(txId)).unwrap();
+      await withActionLoading(
+        async () => {
+          await dispatch(cancelKeuanganTransaksi(txId)).unwrap();
+          setSelectedTxDetail(null);
+          handleSyncOverview();
+          return true;
+        },
+        {
+          title: "Membatalkan Transaksi Kas",
+          description: "Membatalkan status transaksi kas dan memulihkan saldo...",
+          icon: "trash",
+          successMessage: "Transaksi berhasil dibatalkan.",
+        }
+      );
       notify("Transaksi berhasil dibatalkan.");
-      setSelectedTxDetail(null);
-      handleSyncOverview();
     } catch (err: any) {
       notify(err.message || "Gagal membatalkan transaksi.", "error");
     }
@@ -165,6 +201,10 @@ export default function RingkasanKeuangan() {
       setCategoryFormError(err.message || "Gagal menyimpan kategori.");
     }
   };
+
+  if (loadingOverview && (!transactions || transactions.length === 0)) {
+    return <CashManagementSkeleton />;
+  }
 
   return (
     <div className="space-y-6 sm:space-y-8">

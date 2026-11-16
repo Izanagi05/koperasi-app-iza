@@ -1,6 +1,7 @@
 import { ScrollReveal } from "./ScrollReveal";
 import { COOPERATIVE_INFO } from "@/config/constants/rules";
 import { useAppSelector } from "@/store/hooks";
+import LeafletMap from "@/components/ui/LeafletMap";
 
 export default function ContactOfficeSection() {
   const contactData = useAppSelector(
@@ -261,6 +262,50 @@ export default function ContactOfficeSection() {
               </a>
             </div>
           </div>
+        </div>
+
+        {/* ─── PETA LOKASI LEAFLET INTERAKTIF (KONSISTENSI BENTO CARD) ─── */}
+        <div className="mt-8">
+          <ScrollReveal animation="fade-up" delay={250}>
+            <div className="bg-[#FAFAF8] p-6 sm:p-8 rounded-3xl border border-stone-200 shadow-2xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                <div>
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E8F7F1] border border-[#09A46E]/20 text-[10px] font-extrabold uppercase tracking-wider text-[#09A46E] mb-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#09A46E]" />
+                    <span>Titik Lokasi & Navigasi</span>
+                  </div>
+                  <h3 className="font-black text-stone-900 text-xl sm:text-2xl tracking-tight">
+                    {contactData?.mapTitle || "Peta Lokasi Kantor Sekretariat Koperasi"}
+                  </h3>
+                  <p className="text-stone-500 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
+                    {contactData?.mapAddress || address}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${contactData?.latitude || -6.4633},${contactData?.longitude || 108.4527}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#09A46E] hover:bg-[#078559] text-white text-xs font-bold transition-all shadow-xs active:scale-95"
+                  >
+                    <span>Buka Rute di Google Maps ↗</span>
+                  </a>
+                </div>
+              </div>
+
+              {/* Leaflet Map Canvas */}
+              <LeafletMap
+                latitude={contactData?.latitude || -6.4633}
+                longitude={contactData?.longitude || 108.4527}
+                zoom={contactData?.zoom || 16}
+                title={contactData?.mapTitle || "Kantor Koperasi Peduli Buruh Migran"}
+                address={contactData?.mapAddress || address}
+                operatingHours={operatingHours}
+                height="400px"
+              />
+            </div>
+          </ScrollReveal>
         </div>
       </div>
     </section>

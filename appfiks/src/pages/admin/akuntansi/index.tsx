@@ -5,10 +5,24 @@ import { StatCard } from "@/components/ui/StatCard";
 import PageHeader, { Card } from "@/components/common/PageHeader";
 import StatusBadge from "@/components/common/StatusBadge";
 import { buildTrialBalance } from "@/services/accountingEngine";
+import { FinancialReportsSkeleton } from "@/components/ui/Skeleton";
 import { rp, fmtDate } from "@/utils/format";
 
 export default function AdminAkuntansiIndexPage() {
   const { akuntansi } = useModules();
+  const isLoading =
+    akuntansi.loadingPeriods ||
+    akuntansi.loadingAccounts ||
+    akuntansi.loadingJournals;
+
+  if (
+    isLoading &&
+    akuntansi.accounts.length === 0 &&
+    akuntansi.journals.length === 0
+  ) {
+    return <FinancialReportsSkeleton />;
+  }
+
   const open = akuntansi.periods.find((p) => p.status === "OPEN");
   const posted = akuntansi.journals.filter((j) => j.status === "POSTED");
   const drafts = akuntansi.journals.filter((j) => j.status === "DRAFT");

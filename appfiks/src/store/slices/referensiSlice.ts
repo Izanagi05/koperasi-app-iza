@@ -16,11 +16,25 @@ type MasterThunkConfig = { rejectValue: string }
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'Gagal memproses data master.'
 
-export const fetchSimpananTypes = createAsyncThunk<SimpananTypeMaster[], void, MasterThunkConfig>(
+export const fetchSimpananTypes = createAsyncThunk<
+  SimpananTypeMaster[],
+  { force?: boolean } | void,
+  MasterThunkConfig
+>(
   'referensi/fetchSavingsTypes',
   async (_, { rejectWithValue }) => {
     try { return await masterApi.savingsTypes() }
     catch (error) { return rejectWithValue(errorMessage(error)) }
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && typeof arg === 'object' && arg.force) return true;
+      const state = getState() as { referensi?: MasterState };
+      if (state.referensi && state.referensi.savingsTypes.length > 0) {
+        return false;
+      }
+      return true;
+    },
   },
 )
 
@@ -32,11 +46,25 @@ export const saveSimpananType = createAsyncThunk<SimpananTypeMaster, SaveSimpana
   },
 )
 
-export const fetchPinjamanApprovalSteps = createAsyncThunk<PinjamanApprovalStep[], void, MasterThunkConfig>(
+export const fetchPinjamanApprovalSteps = createAsyncThunk<
+  PinjamanApprovalStep[],
+  { force?: boolean } | void,
+  MasterThunkConfig
+>(
   'referensi/fetchLoanApprovalSteps',
   async (_, { rejectWithValue }) => {
     try { return await masterApi.loanApprovalSteps() }
     catch (error) { return rejectWithValue(errorMessage(error)) }
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && typeof arg === 'object' && arg.force) return true;
+      const state = getState() as { referensi?: MasterState };
+      if (state.referensi && state.referensi.approvalSteps.length > 0) {
+        return false;
+      }
+      return true;
+    },
   },
 )
 

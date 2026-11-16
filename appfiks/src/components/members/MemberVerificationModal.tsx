@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
+import { useAppSelector } from "@/store/hooks";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -135,6 +136,7 @@ interface AnggotaVerificationModalProps {
   anggota: Anggota | null;
   role: string;
   cashAccounts: CashBankAccount[];
+  targetSimpananPokok?: number;
   onClose: () => void;
   onVerifyAnggota: (anggotaId: string) => Promise<boolean>;
   onRequestRevision?: (anggotaId: string) => Promise<boolean>;
@@ -265,7 +267,7 @@ const isInitialPaymentAccepted = (status?: string | null) =>
 const isSpTransaction = (transaction: SpPaymentTransaksi) => {
   const typeId = Number(
     transaction.id_jenis_simpanan ??
-      transaction.simpanan?.id_jenis_simpanan,
+    transaction.simpanan?.id_jenis_simpanan,
   );
 
   const typeCode = transaction.simpanan?.jenis_simpanan?.kode;
@@ -544,11 +546,11 @@ function AnggotaIdentityPanel({
                 title={getDocumentName(doc)}
                 url={getDocumentUrl(
                   doc.file_url ||
-                    doc.url ||
-                    doc.path_file ||
-                    doc.file_path ||
-                    doc.lokasi_file ||
-                    doc.nama_file,
+                  doc.url ||
+                  doc.path_file ||
+                  doc.file_path ||
+                  doc.lokasi_file ||
+                  doc.nama_file,
                 )}
                 mimeType={doc.mime_type}
               />
@@ -623,7 +625,9 @@ function KeanggotaanVerificationPanel({
 
   const status = anggota.status_keanggotaan;
   const anggotaId = String(anggota.id_anggota);
-  const canVerify = normalizeRole(role) === "sekretaris";
+  const canVerify = ["sekretaris", "ketua", "admin"].includes(
+    normalizeRole(role),
+  );
 
   const isWaiting = [
     "pending",
@@ -737,9 +741,9 @@ function KeanggotaanVerificationPanel({
         ) : (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
             <p className="text-xs leading-relaxed text-amber-800">
-              Verifikasi administrasi merupakan wewenang Sekretaris.
-              Bendahara dan Ketua tidak dapat mengubah status
-              administrasi melalui tahap ini.
+              Verifikasi administrasi merupakan wewenang Sekretaris atau Ketua.
+              Role Anda saat ini ({role || "pengguna"}) tidak memiliki akses untuk
+              mengubah status administrasi melalui tahap ini.
             </p>
           </div>
         )}
@@ -763,7 +767,7 @@ function InitialDepositVerificationPanel({
   const [error, setError] = useState("");
 
   const setoranAwal = anggota.setoran_awal_sp;
-  const canVerify = ["bendahara", "ketua"].includes(normalizeRole(role));
+  const canVerify = ["bendahara", "ketua", "admin"].includes(normalizeRole(role));
   const anggotaId = String(anggota.id_anggota);
 
   const isPending = isInitialPaymentPending(setoranAwal?.status);
@@ -1009,42 +1013,71 @@ function SpProgressPanel({
   anggota,
   role,
   cashAccounts,
+  targetSimpananPokok,
   onSubmitSpPayment,
 }: {
   anggota: ApiAnggota;
   role: string;
   cashAccounts: CashBankAccount[];
+  targetSimpananPokok?: number;
   onSubmitSpPayment?: (payload: SpPaymentPayload) => Promise<boolean>;
 }) {
-  const [mode, setMode] = useState<SpPaymentMode>("angsuran");
+  const targetSp = targetSimpananPokok && targetSimpananPokok > 0 ? targetSimpananPokok : BASIC_SAVINGS_AMOUNT;
+  const savingsTransactions = useAppSelector((state) => state.simpanan.allItems);
+
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<
     "tunai" | "transfer" | "qris"
-  >("transfer");
+  >("tunai");
   const [cashAccountId, setCashAccountId] = useState("");
-  const [tenor, setTenor] = useState("3");
-  const [tenorType, setTenorType] = useState<
-    "kesepakatan" | "bebas"
-  >("kesepakatan");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const anggotaId = String(anggota.id_anggota);
-  const canManagePayment = ["bendahara", "ketua"].includes(
+  const canManagePayment = ["bendahara", "ketua", "admin"].includes(
     normalizeRole(role),
   );
 
   const transactions = anggota.transaksi_simpanan ?? [];
   const spTransactions = transactions.filter(isSpTransaction);
-  const verifiedTransactions = spTransactions.filter(
-    isVerifiedSpTransaction,
-  );
 
   const totalPaid = getVerifiedSpTotal(anggota);
-  const remaining = Math.max(0, BASIC_SAVINGS_AMOUNT - totalPaid);
+
+  // Ambil transaksi simpanan pokok dari store Redux untuk keakuratan instan
+  const fromStoreTx = savingsTransactions
+    .filter((s: any) => {
+      const match = String(s.memberId ?? s.id_anggota ?? "") === anggotaId;
+      if (!match) return false;
+      if (s.status !== "diterima" && s.status !== "CONFIRMED") return false;
+      const code = String(
+        s.simpanan?.jenis_simpanan?.kode ||
+        s.simpanan?.jenisSimpanan?.kode ||
+        s.tipe ||
+        s.type ||
+        s.jenis_simpanan ||
+        ""
+      ).toUpperCase();
+      return code === "POKOK" || Number(s.id_jenis_simpanan) === 1;
+    })
+    .reduce((sum: number, s: any) => (s.jenis_transaksi === "tarik" ? sum - Number(s.amount || s.nominal || 0) : sum + Number(s.amount || s.nominal || 0)), 0);
+
+  const effectiveTotalPaid = Math.max(totalPaid, fromStoreTx);
+
+  const totalPendingSp = spTransactions
+    .filter((tx) =>
+      ["menunggu", "pending", "pending_verifikasi"].includes(
+        String(tx.status || "").toLowerCase(),
+      ),
+    )
+    .reduce((sum, tx) => sum + toNumber(tx.nominal), 0);
+
+  const remaining = Math.max(
+    0,
+    targetSp - (effectiveTotalPaid + totalPendingSp),
+  );
   const progress = Math.min(
     100,
-    (totalPaid / BASIC_SAVINGS_AMOUNT) * 100,
+    (effectiveTotalPaid / targetSp) * 100,
   );
 
   const currentLevel = anggota.level_akses ?? 0;
@@ -1058,17 +1091,35 @@ function SpProgressPanel({
       String(account.id_akun_kas_bank) === cashAccountId,
   );
 
+  const isWaitingInitial =
+    (anggota.status_keanggotaan === "menunggu_sp" || (anggota as any).status === "PAYMENT_PENDING") &&
+    effectiveTotalPaid === 0;
+
+  const minRequiredAmount = isWaitingInitial
+    ? Math.min(100_000, remaining)
+    : Math.min(10_000, remaining);
+
   const amount = Number(paymentAmount);
   const paymentAmountValid =
     Number.isFinite(amount) &&
-    amount > 0 &&
+    amount >= minRequiredAmount &&
     amount <= remaining;
 
-  const isFullyPaid = remaining === 0;
+  const isFullyPaid = effectiveTotalPaid >= targetSp;
   const canRecordPayment =
-    anggota.status_keanggotaan === "aktif" &&
+    ["aktif", "menunggu_sp"].includes(
+      anggota.status_keanggotaan || "",
+    ) &&
     canManagePayment &&
     remaining > 0;
+
+  useEffect(() => {
+    if (remaining > 0) {
+      setPaymentAmount(String(minRequiredAmount));
+    } else {
+      setPaymentAmount("");
+    }
+  }, [remaining, minRequiredAmount]);
 
   const handleSubmitPayment = async (
     event: FormEvent<HTMLFormElement>,
@@ -1084,16 +1135,19 @@ function SpProgressPanel({
       return;
     }
 
-    const nominal =
-      mode === "langsung" ? remaining : amount;
-
-    if (
-      nominal <= 0 ||
-      nominal > remaining ||
-      (mode === "angsuran" && !paymentAmountValid)
-    ) {
+    if (!paymentAmountValid || amount <= 0 || amount > remaining) {
+      if (amount < minRequiredAmount) {
+        setError(`Setoran Simpanan Pokok minimal Rp${formatRupiah(minRequiredAmount)}.`);
+      } else if (amount > remaining) {
+        setError(`Nominal setoran melebihi sisa kekurangan Simpanan Pokok (Maksimal ${formatRupiah(remaining)}).`);
+      } else {
+        setError("Nominal pembayaran tidak valid.");
+      }
       return;
     }
+
+    // Pembulatan ke kelipatan 500 perak jika ada pecahan
+    const roundedAmount = Math.round(amount / 500) * 500;
 
     const now = new Date();
     const paymentDate = `${now.getFullYear()}-${String(
@@ -1106,17 +1160,11 @@ function SpProgressPanel({
     try {
       const success = await onSubmitSpPayment({
         memberId: anggotaId,
-        nominal,
+        nominal: roundedAmount,
         metodePembayaran: paymentMethod,
         idAkunKasBank: String(selectedAccount.id_akun_kas_bank),
         tanggalPembayaran: paymentDate,
-        modePembayaran: mode,
-        tenor:
-          mode === "angsuran"
-            ? Math.max(1, Number(tenor))
-            : undefined,
-        jenisTenor:
-          mode === "angsuran" ? tenorType : undefined,
+        modePembayaran: roundedAmount >= remaining ? "langsung" : "angsuran",
       });
 
       if (success) {
@@ -1161,7 +1209,7 @@ function SpProgressPanel({
             </p>
 
             <p className="mt-1 break-words text-base font-bold text-[#17211C]">
-              {formatRupiah(BASIC_SAVINGS_AMOUNT)}
+              {formatRupiah(targetSp)}
             </p>
           </div>
 
@@ -1171,7 +1219,7 @@ function SpProgressPanel({
             </p>
 
             <p className="mt-1 break-words text-base font-bold text-emerald-800">
-              {formatRupiah(totalPaid)}
+              {formatRupiah(effectiveTotalPaid)}
             </p>
           </div>
 
@@ -1204,7 +1252,7 @@ function SpProgressPanel({
               </p>
 
               <p className="mt-1 text-[11px] text-[#89948C]">
-                {formatRupiah(totalPaid)} dari{" "}
+                {formatRupiah(effectiveTotalPaid)} dari{" "}
                 {formatRupiah(BASIC_SAVINGS_AMOUNT)}
               </p>
             </div>
@@ -1227,7 +1275,7 @@ function SpProgressPanel({
             </span>
 
             <span className="font-semibold text-[#09A46E]">
-              {formatRupiah(totalPaid)}
+              {formatRupiah(effectiveTotalPaid)}
             </span>
           </div>
         </section>
@@ -1342,222 +1390,173 @@ function SpProgressPanel({
           </div>
         )}
 
-        {anggota.status_keanggotaan === "aktif" && !isFullyPaid && (
-          <>
-            {!canManagePayment ? (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                <p className="text-xs leading-relaxed text-amber-800">
-                  Simpanan Pokok masih belum lunas. Pencatatan
-                  pembayaran manual hanya dapat dilakukan oleh
-                  Bendahara atau Ketua.
-                </p>
-              </div>
-            ) : (
-              <form
-                onSubmit={(event) => void handleSubmitPayment(event)}
-                className="space-y-4 rounded-xl border border-[#DCE3DE] bg-white p-4"
-              >
-                <div>
-                  <h4 className="text-sm font-bold text-[#17211C]">
-                    Tambah Setoran Simpanan Pokok
-                  </h4>
-
-                  <p className="mt-1 text-xs leading-relaxed text-[#7A857F]">
-                    Bendahara atau Ketua dapat mencatat pembayaran
-                    anggota secara manual, termasuk pembayaran yang
-                    tidak dilakukan melalui akun anggota.
+        {["aktif", "menunggu_sp"].includes(
+          anggota.status_keanggotaan || "",
+        ) &&
+          !isFullyPaid &&
+          remaining > 0 && (
+            <>
+              {!canManagePayment ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                  <p className="text-xs leading-relaxed text-amber-800">
+                    Simpanan Pokok masih belum lunas. Pencatatan
+                    pembayaran manual hanya dapat dilakukan oleh
+                    Bendahara atau Ketua.
                   </p>
                 </div>
+              ) : (
+                <form
+                  onSubmit={(event) => void handleSubmitPayment(event)}
+                  className="space-y-4 rounded-xl border border-[#DCE3DE] bg-white p-4"
+                >
+                  <div>
+                    <h4 className="text-sm font-bold text-[#17211C]">
+                      Catat Setoran Simpanan Pokok (Offline)
+                    </h4>
 
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      {
-                        value: "angsuran",
-                        label: "Angsuran",
-                      },
-                      {
-                        value: "langsung",
-                        label: "Pelunasan",
-                      },
-                    ] as const
-                  ).map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => setMode(option.value)}
-                      className={`rounded-lg border px-3 py-2.5 text-xs font-semibold transition-colors ${
-                        mode === option.value
-                          ? "border-[#09A46E] bg-[#EAF3EE] text-[#087D55]"
-                          : "border-[#DCE3DE] bg-white text-[#526158] hover:bg-[#F8FAF7]"
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <label className="mb-1.5 block text-xs font-medium text-[#526158]">
-                      Nominal Pembayaran
-                    </label>
-
-                    {mode === "langsung" ? (
-                      <div className="rounded-lg border border-[#DCE3DE] bg-[#F8FAF7] px-3 py-2.5 text-sm font-bold text-[#17211C]">
-                        {formatRupiah(remaining)}
-                      </div>
-                    ) : (
-                      <input
-                        type="number"
-                        min="1"
-                        max={remaining}
-                        step="1000"
-                        required
-                        value={paymentAmount}
-                        onChange={(event) =>
-                          setPaymentAmount(event.target.value)
-                        }
-                        placeholder="Masukkan nominal"
-                        className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none transition-colors focus:border-[#09A46E]"
-                      />
-                    )}
+                    <p className="mt-1 text-xs leading-relaxed text-[#7A857F]">
+                      Bendahara atau Ketua mencatat setoran pembayaran tunai/transfer/QRIS secara manual di kantor koperasi (otomatis diterima).
+                    </p>
                   </div>
 
-                  <div className="min-w-0">
-                    <label className="mb-1.5 block text-xs font-medium text-[#526158]">
-                      Metode Pembayaran
-                    </label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="min-w-0 sm:col-span-2">
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
+                        <label className="text-xs font-semibold text-[#17211C]">
+                          Nominal Setoran (Maksimal: {formatRupiah(remaining)}):
+                        </label>
+                        <div className="flex items-center gap-2">
+                          {isWaitingInitial && (
+                            <button
+                              type="button"
+                              onClick={() => setPaymentAmount(String(Math.min(100_000, remaining)))}
+                              className="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
+                            >
+                              Setoran Awal (100rb)
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setPaymentAmount(String(remaining))}
+                            className="text-[11px] font-bold text-emerald-800 hover:text-emerald-950 underline cursor-pointer"
+                          >
+                            Set Maksimal Sisa ({formatRupiah(remaining)})
+                          </button>
+                        </div>
+                      </div>
 
-                    <select
-                      value={paymentMethod}
-                      onChange={(event) =>
-                        setPaymentMethod(
-                          event.target.value as
+                      <div className="relative">
+                        <span className="absolute left-3 top-2.5 text-sm font-bold text-[#7A857F]">
+                          Rp
+                        </span>
+                        <input
+                          type="number"
+                          min={minRequiredAmount}
+                          max={remaining}
+                          step="500"
+                          required
+                          value={paymentAmount}
+                          onChange={(event) =>
+                            setPaymentAmount(event.target.value)
+                          }
+                          placeholder={`Minimal Rp${formatRupiah(minRequiredAmount)}`}
+                          className="w-full rounded-lg border border-[#DCE3DE] bg-white pl-10 pr-4 py-2.5 text-sm font-bold font-mono outline-none transition-colors focus:border-[#09A46E]"
+                        />
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#7A857F]">
+                        <span>
+                          {isWaitingInitial
+                            ? "Setoran awal minimal Rp100.000 untuk mengaktifkan akun anggota."
+                            : `Sisa kewajiban: ${formatRupiah(remaining)}`}
+                        </span>
+                        <span className="font-semibold text-emerald-800">
+                          Maksimal: {formatRupiah(remaining)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="min-w-0">
+                      <label className="mb-1.5 block text-xs font-medium text-[#526158]">
+                        Metode Pembayaran
+                      </label>
+
+                      <select
+                        value={paymentMethod}
+                        onChange={(event) =>
+                          setPaymentMethod(
+                            event.target.value as
                             | "tunai"
                             | "transfer"
                             | "qris",
-                        )
-                      }
-                      className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#09A46E]"
-                    >
-                      <option value="tunai">Tunai</option>
-                      <option value="transfer">Transfer</option>
-                      <option value="qris">QRIS</option>
-                    </select>
-                  </div>
+                          )
+                        }
+                        className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#09A46E]"
+                      >
+                        <option value="tunai">Tunai</option>
+                        <option value="transfer">Transfer</option>
+                        <option value="qris">QRIS</option>
+                      </select>
+                    </div>
 
-                  <div className="min-w-0 sm:col-span-2">
-                    <label className="mb-1.5 block text-xs font-medium text-[#526158]">
-                      Kas / Bank Penerima
-                    </label>
+                    <div className="min-w-0">
+                      <label className="mb-1.5 block text-xs font-medium text-[#526158]">
+                        Kas / Bank Penerima
+                      </label>
 
-                    <select
-                      value={cashAccountId}
-                      required
-                      onChange={(event) =>
-                        setCashAccountId(event.target.value)
-                      }
-                      className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#09A46E]"
-                    >
-                      <option value="">
-                        Pilih akun kas/bank penerima
-                      </option>
-
-                      {activeCashAccounts.map((account) => (
-                        <option
-                          key={account.id_akun_kas_bank}
-                          value={account.id_akun_kas_bank}
-                        >
-                          {account.nama}
-                          {account.nomor_rekening
-                            ? ` - ${account.nomor_rekening}`
-                            : ""}
+                      <select
+                        value={cashAccountId}
+                        required
+                        onChange={(event) =>
+                          setCashAccountId(event.target.value)
+                        }
+                        className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#09A46E]"
+                      >
+                        <option value="">
+                          Pilih akun kas/bank penerima
                         </option>
-                      ))}
-                    </select>
-                  </div>
 
-                  {mode === "angsuran" && (
-                    <>
-                      <div className="min-w-0">
-                        <label className="mb-1.5 block text-xs font-medium text-[#526158]">
-                          Ketentuan Tenor
-                        </label>
-
-                        <select
-                          value={tenorType}
-                          onChange={(event) =>
-                            setTenorType(
-                              event.target.value as
-                                | "kesepakatan"
-                                | "bebas",
-                            )
-                          }
-                          className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#09A46E]"
-                        >
-                          <option value="kesepakatan">
-                            Sesuai Kesepakatan
+                        {activeCashAccounts.map((account) => (
+                          <option
+                            key={account.id_akun_kas_bank}
+                            value={account.id_akun_kas_bank}
+                          >
+                            {account.nama}
+                            {account.nomor_rekening
+                              ? ` - ${account.nomor_rekening}`
+                              : ""}
                           </option>
-                          <option value="bebas">Bebas</option>
-                        </select>
-                      </div>
-
-                      <div className="min-w-0">
-                        <label className="mb-1.5 block text-xs font-medium text-[#526158]">
-                          Tenor (Bulan)
-                        </label>
-
-                        <input
-                          type="number"
-                          min="1"
-                          value={tenor}
-                          onChange={(event) =>
-                            setTenor(event.target.value)
-                          }
-                          className="w-full rounded-lg border border-[#DCE3DE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#09A46E]"
-                        />
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                {error && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                    {error}
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                )}
 
-                {mode === "angsuran" &&
-                  paymentAmount.trim() !== "" &&
-                  !paymentAmountValid && (
-                    <p className="text-xs text-red-600">
-                      Nominal harus lebih dari Rp0 dan tidak boleh
-                      melebihi sisa Simpanan Pokok.
-                    </p>
+                  {error && (
+                    <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                      {error}
+                    </div>
                   )}
 
-                <Button
-                  variant="primary"
-                  size="sm"
-                  className="w-full"
-                  disabled={
-                    loading ||
-                    !onSubmitSpPayment ||
-                    !cashAccountId ||
-                    (mode === "angsuran" && !paymentAmountValid)
-                  }
-                >
-                  {loading
-                    ? "Mencatat Pembayaran..."
-                    : mode === "langsung"
-                      ? "Catat Pelunasan SP"
-                      : "Catat Setoran SP"}
-                </Button>
-              </form>
-            )}
-          </>
-        )}
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="w-full"
+                    disabled={
+                      loading ||
+                      !onSubmitSpPayment ||
+                      !cashAccountId ||
+                      !paymentAmountValid
+                    }
+                  >
+                    {loading
+                      ? "Mencatat Pembayaran..."
+                      : isWaitingInitial
+                        ? "Catat Setoran Awal & Aktifkan Anggota"
+                        : "Catat Setoran Simpanan Pokok"}
+                  </Button>
+                </form>
+              )}
+            </>
+          )}
 
         {isFullyPaid && (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
@@ -1570,8 +1569,8 @@ function SpProgressPanel({
             </div>
 
             <p className="mt-1 text-xs leading-relaxed text-emerald-700">
-              Total setoran Simpanan Pokok telah mencapai target
-              Rp1.000.000. Kewajiban Simpanan Pokok anggota telah
+              Total setoran Simpanan Pokok telah mencapai target{" "}
+              {formatRupiah(targetSp)}. Kewajiban Simpanan Pokok anggota telah
               terpenuhi.
             </p>
           </div>
@@ -1586,6 +1585,7 @@ export default function AnggotaVerificationModal({
   anggota,
   role,
   cashAccounts,
+  targetSimpananPokok,
   onClose,
   onVerifyAnggota,
   onRequestRevision,
@@ -1677,6 +1677,7 @@ export default function AnggotaVerificationModal({
                   anggota={apiAnggota}
                   role={role}
                   cashAccounts={cashAccounts}
+                  targetSimpananPokok={targetSimpananPokok}
                   onSubmitSpPayment={onSubmitSpPayment}
                 />
               </>
@@ -1696,7 +1697,7 @@ export default function AnggotaVerificationModal({
                   <p className="mt-1 text-xs leading-relaxed text-emerald-700">
                     Keanggotaan telah diaktifkan. Anggota dapat
                     melanjutkan pembayaran Simpanan Pokok hingga
-                    mencapai target Rp1.000.000.
+                    mencapai target lunas.
                   </p>
 
                   <div className="mt-3 grid grid-cols-2 gap-3 border-t border-emerald-200 pt-3">
@@ -1726,6 +1727,7 @@ export default function AnggotaVerificationModal({
                   anggota={apiAnggota}
                   role={role}
                   cashAccounts={cashAccounts}
+                  targetSimpananPokok={targetSimpananPokok}
                   onSubmitSpPayment={onSubmitSpPayment}
                 />
               </>

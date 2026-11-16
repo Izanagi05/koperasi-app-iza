@@ -8,6 +8,7 @@ import {
   ArrowLeft,
 } from 'lucide-react'
 import { useAppDispatch } from '@/store/hooks'
+import { useLoading } from '@/context/LoadingContext'
 import { loginWithCredentials } from '../store/slices/autentikasiSlice'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getAuthorizedReturnPath, HOME_BY_ROLE } from '@/config/access'
@@ -40,6 +41,7 @@ export default function LoginPage(): React.JSX.Element {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const location = useLocation()
+  const { withActionLoading } = useLoading()
 
   const [showPassword, setShowPassword] = useState<boolean>(false)
 
@@ -81,23 +83,33 @@ export default function LoginPage(): React.JSX.Element {
     setLoading(true)
 
     try {
-      const result = await dispatch(
-        loginWithCredentials({
-          identifier,
-          password,
-        })
-      ).unwrap()
+      await withActionLoading(
+        async () => {
+          const result = await dispatch(
+            loginWithCredentials({
+              identifier,
+              password,
+            })
+          ).unwrap()
 
-      // Role dan identitas berasal dari /auth/me. Return target hanya dipakai
-      // bila merupakan route internal yang benar-benar diizinkan untuk role ini.
-      const stateFrom = (location.state as { from?: unknown } | null)?.from
-      const queryReturnTo = new URLSearchParams(location.search).get('returnTo')
-      const requestedPath =
-        queryReturnTo ?? (typeof stateFrom === 'string' ? stateFrom : null)
-      const destination =
-        getAuthorizedReturnPath(requestedPath, result.role) ??
-        HOME_BY_ROLE[result.role]
-      navigate(destination, { replace: true })
+          // Role dan identitas berasal dari /auth/me. Return target hanya dipakai
+          // bila merupakan route internal yang benar-benar diizinkan untuk role ini.
+          const stateFrom = (location.state as { from?: unknown } | null)?.from
+          const queryReturnTo = new URLSearchParams(location.search).get('returnTo')
+          const requestedPath =
+            queryReturnTo ?? (typeof stateFrom === 'string' ? stateFrom : null)
+          const destination =
+            getAuthorizedReturnPath(requestedPath, result.role) ??
+            HOME_BY_ROLE[result.role]
+          navigate(destination, { replace: true })
+        },
+        {
+          title: 'Memverifikasi Kredensial',
+          description: 'Memeriksa hak akses dan mengautentikasi sesi akun Anda...',
+          icon: 'check',
+          minDuration: 500,
+        }
+      )
     } catch (err: unknown) {
       const message =
         typeof err === 'string'

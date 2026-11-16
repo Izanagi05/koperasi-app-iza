@@ -1,6 +1,7 @@
 
 import type { ReactNode } from "react";
 import { Save, Loader2, Globe, CheckCircle2 } from "lucide-react";
+import { CmsManagementSkeleton } from "@/components/ui/Skeleton";
 
 interface CmsSectionLayoutProps {
   title: string;
@@ -52,12 +53,7 @@ export default function CmsSectionLayout({
       </div>
 
       {isLoading ? (
-        <div className="bg-white rounded-2xl border border-[#DCE3DE] p-12 flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-7 h-7 text-emerald-700 animate-spin" />
-          <p className="text-xs text-stone-500">
-            Mengambil data CMS...
-          </p>
-        </div>
+        <CmsManagementSkeleton />
       ) : (
         <>
           {children}

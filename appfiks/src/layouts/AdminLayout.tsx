@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { Outlet, useLocation, useNavigation } from "react-router-dom";
 
 import SectionNav from "@/components/navigation/SectionNav";
 import AdminSidebar from "@/components/navigation/AdminSidebar";
 import AuthNavbar from "@/components/ui/AuthNavbar";
+import GlobalSearchModal from "@/components/admin/GlobalSearchModal";
+import { ProfileSettingsModal } from "@/components/profile/ProfileSettingsModal";
+import { IdleSessionModal } from "@/components/ui/IdleSessionModal";
+import { AdminModuleSkeleton } from "@/components/ui/AdminModuleSkeleton";
 
 import { IconLogAudit } from "@/components/ui/Icons";
 
@@ -60,10 +64,9 @@ import {
 } from "@/store/slices/shuSlice";
 
 import {
-  fetchCmsMedia,
-  fetchCmsPages,
-  fetchCmsSettings,
-} from "@/store/slices/kontenSlice";
+  ambilKontenCmsAdmin,
+  ambilKontenCmsPublik,
+} from "@/store/slices/cmsSlice";
 
 import { fetchLogAuditLogs } from "@/store/slices/logAuditSlice";
 
@@ -82,31 +85,57 @@ export default function AdminLayout() {
 
   const dispatch = useAppDispatch();
   const location = useLocation();
+  const navigation = useNavigation();
+  const isRouteNavigating = navigation.state === "loading";
   const sessionInitialized = useAppSelector(
-  (state) => state.autentikasi.sessionInitialized,
-);
-const isAuthenticated = useAppSelector(
-  (state) => state.autentikasi.isAuthenticated,
-);
-const authStatus = useAppSelector(
-  (state) => state.autentikasi.status,
-);
-const hasRequestedMe = useRef(false);
+    (state) => state.autentikasi.sessionInitialized,
+  );
+  const isAuthenticated = useAppSelector(
+    (state) => state.autentikasi.isAuthenticated,
+  );
+  const authStatus = useAppSelector(
+    (state) => state.autentikasi.status,
+  );
+  const cmsPublikSudahDimuat = useAppSelector(
+    (state) => state.cms.kontenPublikSudahDimuat,
+  );
+  const hasRequestedMe = useRef(false);
 
-useEffect(() => {
-  if (hasRequestedMe.current || authStatus === "loading") return;
+  useEffect(() => {
+    if (hasRequestedMe.current || authStatus === "loading") return;
 
-  if (!sessionInitialized || isAuthenticated) {
-    hasRequestedMe.current = true;
-    void dispatch(fetchMe());
-  }
-}, [
-  dispatch,
-  sessionInitialized,
-  isAuthenticated,
-  authStatus,
-]);
+    if (!sessionInitialized || isAuthenticated) {
+      hasRequestedMe.current = true;
+      void dispatch(fetchMe());
+    }
+  }, [
+    dispatch,
+    sessionInitialized,
+    isAuthenticated,
+    authStatus,
+  ]);
+
+  // Muat branding & logo CMS koperasi secara global untuk navbar pengurus
+  useEffect(() => {
+    if (!cmsPublikSudahDimuat) {
+      void dispatch(ambilKontenCmsPublik());
+    }
+  }, [dispatch, cmsPublikSudahDimuat]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+
+  // Shortcut universal Ctrl+K / Cmd+K untuk Global Command Search
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const requestedDataGroup = useRef<string | null>(null);
 
@@ -115,7 +144,7 @@ useEffect(() => {
   // ==========================================================================
 
   useEffect(() => {
-      if (!sessionInitialized || !isAuthenticated) return;
+    if (!sessionInitialized || !isAuthenticated) return;
     const path = location.pathname;
     const year = new Date().getFullYear();
 
@@ -125,7 +154,7 @@ useEffect(() => {
         : path.includes("/simpanan")
           ? "savings"
           : path.includes("/pinjaman/jenis") ||
-              path.includes("/pinjaman/aturan")
+            path.includes("/pinjaman/aturan")
             ? "loan-settings"
             : path.includes("/pinjaman")
               ? "loans"
@@ -158,9 +187,11 @@ useEffect(() => {
                                         : path.includes("/audit-log")
                                           ? "audit"
                                           : path.includes("/pengguna") ||
-                                              path.includes("/peran")
+                                            path.includes("/peran")
                                             ? "users"
-                                            : path.includes("/dashboard")
+                                            : path.includes("/dashboard") ||
+                                              path === "/admin" ||
+                                              path === "/admin/"
                                               ? "dashboard"
                                               : null;
 
@@ -287,47 +318,44 @@ useEffect(() => {
     }
 
     else if (group === "cms") {
-      void dispatch(fetchCmsPages());
-      void dispatch(fetchCmsMedia());
-      void dispatch(fetchCmsSettings());
+      void dispatch(ambilKontenCmsAdmin());
     }
 
     else if (group === "audit") {
       void dispatch(fetchLogAuditLogs());
     }
 
-    else {
-      void dispatch(fetchLogAuditLogs());
+    else if (group === "dashboard") {
+      void Promise.allSettled([
+        dispatch(fetchLogAuditLogs()),
+        dispatch(fetchAnggota()),
+        dispatch(fetchPinjaman()),
+        dispatch(fetchSimpanan()),
+        dispatch(fetchCashBankAccounts(false)),
+        dispatch(fetchKeuanganCategories()),
+        dispatch(fetchKeuanganTransaksi()),
+        dispatch(fetchAkuntansiPeriods()),
+        dispatch(fetchAkuntansiAccounts()),
+        dispatch(fetchGeneralJournals()),
+        dispatch(fetchPersediaanItems()),
+        dispatch(fetchPersediaanPurchases()),
+        dispatch(fetchPersediaanSales()),
+        dispatch(fetchShuPeriods(year)),
+      ]).then((results) => {
+        const shuResult = results[13];
+        if (
+          shuResult &&
+          shuResult.status === "fulfilled" &&
+          fetchShuPeriods.fulfilled.match(shuResult.value)
+        ) {
+          shuResult.value.payload.forEach((period) => {
+            void dispatch(fetchShuCalculations(period.id));
+          });
+        }
+      });
 
       if (pengguna.role === "sekretaris") {
-        void dispatch(fetchAnggota());
-        void dispatch(fetchCmsPages());
-      }
-
-      else {
-        void dispatch(fetchKeuanganCategories());
-        void dispatch(fetchKeuanganTransaksi());
-        void dispatch(fetchCashBankAccounts(false));
-
-        void dispatch(fetchAkuntansiPeriods());
-        void dispatch(fetchAkuntansiAccounts());
-        void dispatch(fetchGeneralJournals());
-
-        if (
-          pengguna.role === "ketua" ||
-          pengguna.role === "bendahara"
-        ) {
-          void dispatch(fetchAnggota());
-        }
-
-        if (pengguna.role === "bendahara") {
-          void dispatch(fetchPersediaanPurchases());
-          void dispatch(fetchPersediaanSales());
-        }
-
-        if (pengguna.role === "pengawas") {
-          void dispatch(fetchPersediaanItems());
-        }
+        void dispatch(ambilKontenCmsAdmin());
       }
     }
   }, [dispatch, location.pathname, pengguna.role]);
@@ -343,17 +371,38 @@ useEffect(() => {
       <AdminSidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        onOpenProfile={() => setIsProfileModalOpen(true)}
       />
 
       {/* AUTH NAVBAR */}
       <AuthNavbar
         onOpenSidebar={() => setSidebarOpen(true)}
+        onOpenSearch={() => setIsSearchOpen(true)}
+        onOpenProfile={() => setIsProfileModalOpen(true)}
       />
 
-      {/* MAIN CONTENT */}
-      <div className="mx-auto flex w-full max-w-[1440px] flex-1 items-start gap-4 px-3 pb-10 pt-2 sm:gap-5 sm:px-5 lg:gap-6 lg:px-6">
+      {/* GLOBAL COMMAND SEARCH MODAL */}
+      {isSearchOpen && (
+        <GlobalSearchModal
+          isOpen={isSearchOpen}
+          onClose={() => setIsSearchOpen(false)}
+          onOpenProfile={() => setIsProfileModalOpen(true)}
+        />
+      )}
 
-        <SectionNav />
+      {/* MODAL PENGATURAN AKUN & PROFIL */}
+      <ProfileSettingsModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+      />
+
+      {/* IDLE SESSION AUTO-LOGOUT SECURITY */}
+      <IdleSessionModal />
+
+      {/* MAIN CONTENT */}
+      <div className="mx-auto flex flex-col lg:flex-row w-full max-w-[1440px] flex-1 items-start gap-4 px-4 pb-10 pt-2 sm:gap-5 sm:px-6 lg:gap-6 lg:px-8 relative">
+
+        <SectionNav onOpenProfile={() => setIsProfileModalOpen(true)} />
 
         <main className="relative min-h-[calc(100vh-140px)] min-w-0 w-full flex-1 pt-1 sm:pt-2 print:m-0 print:max-w-none print:p-0">
 
@@ -382,9 +431,26 @@ useEffect(() => {
             </div>
           )}
 
+          {/* TOP PAGE LOADING BAR (SLIM, HIGH-END EMERALD NPROGRESS STYLE) */}
+          {isRouteNavigating && (
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#09A46E] via-[#22C55E] to-[#09A46E] animate-pulse z-20" />
+          )}
+
           {/* PAGE CONTENT */}
           <div className="w-full min-w-0">
-            <Outlet />
+            {isRouteNavigating ? (
+              <AdminModuleSkeleton
+                pathname={navigation.location?.pathname || location.pathname}
+              />
+            ) : (
+              <Suspense
+                fallback={
+                  <AdminModuleSkeleton pathname={location.pathname} />
+                }
+              >
+                <Outlet />
+              </Suspense>
+            )}
           </div>
         </main>
       </div>

@@ -233,8 +233,13 @@ export default function ModalFormulirAset({
             >
               Batal
             </Button>
-            <Button type="submit" disabled={sedangMenyimpan}>
-              {sedangMenyimpan ? "Menyimpan..." : "Simpan Aset"}
+            <Button
+              type="submit"
+              disabled={sedangMenyimpan}
+              loading={sedangMenyimpan}
+              loadingText="Menyimpan..."
+            >
+              Simpan Aset
             </Button>
           </div>
         </form>

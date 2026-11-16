@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Pinjaman;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pinjaman\PembayaranPinjaman;
+use App\Models\Pinjaman\Pinjaman;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
 use Throwable;
@@ -16,7 +18,22 @@ class PembayaranPinjamanController extends Controller
     {
         try {
             $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
-            $items = PembayaranPinjaman::query()->orderBy('id_pembayaran_pinjaman', 'desc')->paginate($perPage);
+            $currentUser = auth('api')->user();
+            $roleName = strtolower(trim($currentUser?->peran?->nama ?? ''));
+            $isPengelola = in_array($roleName, ['admin', 'bendahara', 'ketua', 'pengawas'], true);
+
+            $query = PembayaranPinjaman::query()
+                ->with(['pinjaman.anggota'])
+                ->orderBy('id_pembayaran_pinjaman', 'desc');
+
+            if (!$isPengelola && $currentUser) {
+                $idAnggota = $currentUser->anggota?->id_anggota;
+                $query->whereHas('pinjaman', function ($q) use ($idAnggota) {
+                    $q->where('id_anggota', $idAnggota ?: 0);
+                });
+            }
+
+            $items = $query->paginate($perPage);
             return $this->success('Data pembayaran pinjaman berhasil diambil.', $items);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
@@ -28,33 +45,127 @@ class PembayaranPinjamanController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
+            $user = auth('api')->user();
+
             if (!$request->filled('nomor_kwitansi')) {
-                $request->merge([
-                    'nomor_kwitansi' => sprintf('KW-%s-%04d', now()->format('Ymd'), mt_rand(1000, 9999))
-                ]);
+                $request->merge(['nomor_kwitansi' => \App\Services\NomorUnikService::generateNomorKwitansiPembayaranPinjaman()]);
             }
+
             $validated = $request->validate([
                 'id_pinjaman' => ['required', 'integer', 'exists:pinjaman,id_pinjaman'],
                 'id_angsuran' => ['nullable', 'integer', 'exists:angsuran_pinjaman,id_angsuran'],
-                'nominal' => ['required', 'numeric'],
+                'nominal' => ['required', 'numeric', 'gt:0'],
                 'tanggal_pembayaran' => ['required', 'date'],
                 'metode_pembayaran' => ['required', 'string'],
                 'nomor_kwitansi' => ['required', 'string', Rule::unique('pembayaran_pinjaman', 'nomor_kwitansi')],
                 'status' => ['sometimes', 'string'],
                 'id_transaksi_keuangan' => ['nullable', 'integer', 'exists:transaksi_keuangan,id_transaksi_keuangan', Rule::unique('pembayaran_pinjaman', 'id_transaksi_keuangan')],
-                'dicatat_oleh' => ['required', 'integer', 'exists:users,id'],
+                'dicatat_oleh' => ['sometimes', 'integer', 'exists:users,id'],
                 'diverifikasi_oleh' => ['nullable', 'integer', 'exists:users,id'],
                 'diverifikasi_pada' => ['nullable', 'date'],
                 'catatan' => ['nullable', 'string'],
             ]);
-            $item = PembayaranPinjaman::query()->create($validated);
 
-            // Integrasi otomatis pencatatan penerimaan kas di transaksi_keuangan
-            try {
-                \App\Services\KeuanganService::recordPembayaranPinjaman($item, $item->dicatat_oleh);
-            } catch (\Throwable $e) {}
+            // Validasi id_angsuran harus milik id_pinjaman terkait (BUG-018)
+            if (!empty($validated['id_angsuran'])) {
+                $angsuranCocok = DB::table('angsuran_pinjaman')
+                    ->join('periode_pinjaman', 'angsuran_pinjaman.id_periode_pinjaman', '=', 'periode_pinjaman.id_periode_pinjaman')
+                    ->where('periode_pinjaman.id_pinjaman', $validated['id_pinjaman'])
+                    ->where('angsuran_pinjaman.id_angsuran', $validated['id_angsuran'])
+                    ->exists();
 
-            return $this->success('Data pembayaran pinjaman berhasil ditambahkan.', $item->fresh(), 201);
+                if (!$angsuranCocok) {
+                    throw ValidationException::withMessages([
+                        'id_angsuran' => ['Angsuran yang dipilih tidak sesuai dengan pinjaman ini.'],
+                    ]);
+                }
+            }
+
+            // Gunakan user login sebagai pencatat asli (BUG-018)
+            $validated['dicatat_oleh'] = $user ? $user->id : ($validated['dicatat_oleh'] ?? 1);
+
+            $item = DB::transaction(function () use ($validated, $user) {
+                $pinjaman = Pinjaman::query()->lockForUpdate()->findOrFail($validated['id_pinjaman']);
+
+                if (!in_array($pinjaman->status, ['aktif', 'disetujui'], true)) {
+                    throw ValidationException::withMessages([
+                        'id_pinjaman' => ["Pembayaran tidak dapat diproses karena pinjaman berstatus '{$pinjaman->status}'."],
+                    ]);
+                }
+
+                $nominalBayar = (float) $validated['nominal'];
+
+                // 1. Alokasikan pembayaran ke jadwal angsuran (BUG-003)
+                $queryAngsuran = DB::table('angsuran_pinjaman')
+                    ->join('periode_pinjaman', 'angsuran_pinjaman.id_periode_pinjaman', '=', 'periode_pinjaman.id_periode_pinjaman')
+                    ->where('periode_pinjaman.id_pinjaman', $pinjaman->id_pinjaman)
+                    ->where('angsuran_pinjaman.status', '!=', 'lunas')
+                    ->select('angsuran_pinjaman.*')
+                    ->orderBy('angsuran_pinjaman.tanggal_jatuh_tempo', 'asc')
+                    ->orderBy('angsuran_pinjaman.nomor_angsuran', 'asc');
+
+                $daftarAngsuran = $queryAngsuran->get();
+
+                // Jika ada target id_angsuran spesifik, tempatkan di prioritas pertama
+                if (!empty($validated['id_angsuran'])) {
+                    $targetAngsuran = $daftarAngsuran->firstWhere('id_angsuran', $validated['id_angsuran']);
+                    if ($targetAngsuran) {
+                        $daftarAngsuran = collect([$targetAngsuran])->concat($daftarAngsuran->where('id_angsuran', '!=', $validated['id_angsuran']));
+                    }
+                }
+
+                $sisaAlokasi = $nominalBayar;
+                foreach ($daftarAngsuran as $angsuran) {
+                    if ($sisaAlokasi <= 0) {
+                        break;
+                    }
+                    $sisaTagihan = (float) $angsuran->sisa_tagihan;
+                    $bayarPorsiIni = min($sisaAlokasi, $sisaTagihan);
+
+                    $dibayarBaru = (float) $angsuran->jumlah_dibayar + $bayarPorsiIni;
+                    $sisaTagihanBaru = max(0, (float) $angsuran->total_tagihan - $dibayarBaru);
+                    $statusBaru = ($sisaTagihanBaru <= 0) ? 'lunas' : $angsuran->status;
+
+                    DB::table('angsuran_pinjaman')
+                        ->where('id_angsuran', $angsuran->id_angsuran)
+                        ->update([
+                            'jumlah_dibayar' => $dibayarBaru,
+                            'sisa_tagihan' => $sisaTagihanBaru,
+                            'status' => $statusBaru,
+                            'updated_at' => now(),
+                        ]);
+
+                    $sisaAlokasi -= $bayarPorsiIni;
+                }
+
+                // 2. Kurangi sisa_pinjaman dan tandai lunas jika sudah 0 (BUG-003)
+                $pinjaman->sisa_pinjaman = max(0, (float) $pinjaman->sisa_pinjaman - $nominalBayar);
+                if ($pinjaman->sisa_pinjaman <= 0) {
+                    $pinjaman->status = 'lunas';
+                    $pinjaman->dilunasi_pada = now();
+                }
+                $pinjaman->diubah_oleh = $user ? $user->id : $pinjaman->diubah_oleh;
+                $pinjaman->save();
+
+                // 3. Simpan baris pembayaran_pinjaman
+                try {
+                    $pembayaran = PembayaranPinjaman::query()->create($validated);
+                } catch (\Illuminate\Database\QueryException $e) {
+                    if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'pembayaran_pinjaman_pkey')) {
+                        \App\Services\NomorUnikService::syncSequence('pembayaran_pinjaman', 'id_pembayaran_pinjaman');
+                        $pembayaran = PembayaranPinjaman::query()->create($validated);
+                    } else {
+                        throw $e;
+                    }
+                }
+
+                // 4. Catat penerimaan kas di transaksi_keuangan tanpa menelan exception (BUG-006 & BUG-017)
+                \App\Services\KeuanganService::recordPembayaranPinjaman($pembayaran, $pembayaran->dicatat_oleh);
+
+                return $pembayaran;
+            });
+
+            return $this->success('Data pembayaran pinjaman berhasil ditambahkan dan sisa pinjaman berhasil diperbarui.', $item->fresh(), 201);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {
@@ -65,10 +176,25 @@ class PembayaranPinjamanController extends Controller
     public function show(int $id_pembayaran_pinjaman): JsonResponse
     {
         try {
-            $item = PembayaranPinjaman::query()->find($id_pembayaran_pinjaman);
+            $currentUser = auth('api')->user();
+            $roleName = strtolower(trim($currentUser?->peran?->nama ?? ''));
+            $isPengelola = in_array($roleName, ['admin', 'bendahara', 'ketua', 'pengawas'], true);
+
+            $item = PembayaranPinjaman::query()
+                ->with(['pinjaman.anggota'])
+                ->find($id_pembayaran_pinjaman);
+
             if (!$item) {
                 return $this->failure('Data pembayaran pinjaman tidak ditemukan.', null, 404);
             }
+
+            if (!$isPengelola && $currentUser) {
+                $idAnggota = $currentUser->anggota?->id_anggota;
+                if ((int) ($item->pinjaman?->id_anggota) !== (int) $idAnggota) {
+                    return $this->failure('Anda tidak memiliki akses untuk melihat rincian pembayaran ini.', null, 403);
+                }
+            }
+
             return $this->success('Data pembayaran pinjaman berhasil diambil.', $item);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
@@ -80,14 +206,21 @@ class PembayaranPinjamanController extends Controller
     public function update(Request $request, int $id_pembayaran_pinjaman): JsonResponse
     {
         try {
+            $user = auth('api')->user();
+            $roleName = strtolower(trim($user?->peran?->nama ?? ''));
+            if (!in_array($roleName, ['admin', 'bendahara'], true)) {
+                return $this->failure('Hanya Admin atau Bendahara yang berhak memperbarui pembayaran pinjaman.', null, 403);
+            }
+
             $item = PembayaranPinjaman::query()->find($id_pembayaran_pinjaman);
             if (!$item) {
                 return $this->failure('Data pembayaran pinjaman tidak ditemukan.', null, 404);
             }
+
             $validated = $request->validate([
                 'id_pinjaman' => ['sometimes', 'integer', 'exists:pinjaman,id_pinjaman'],
                 'id_angsuran' => ['nullable', 'integer', 'exists:angsuran_pinjaman,id_angsuran'],
-                'nominal' => ['sometimes', 'numeric'],
+                'nominal' => ['sometimes', 'numeric', 'gt:0'],
                 'tanggal_pembayaran' => ['sometimes', 'date'],
                 'metode_pembayaran' => ['sometimes', 'string'],
                 'nomor_kwitansi' => ['sometimes', 'string', Rule::unique('pembayaran_pinjaman', 'nomor_kwitansi')->ignore($id_pembayaran_pinjaman, 'id_pembayaran_pinjaman')],
@@ -98,13 +231,17 @@ class PembayaranPinjamanController extends Controller
                 'diverifikasi_pada' => ['nullable', 'date'],
                 'catatan' => ['nullable', 'string'],
             ]);
+
+            // Jika transaksi kas sudah tercatat, tolak modifikasi nominal sepihak
+            if ($item->id_transaksi_keuangan && isset($validated['nominal']) && (float) $validated['nominal'] !== (float) $item->nominal) {
+                return $this->failure('Nominal tidak dapat diubah pada pembayaran pinjaman yang sudah dibukukan ke kas.', null, 422);
+            }
+
             $item->fill($validated);
             $item->save();
 
             if (!$item->id_transaksi_keuangan) {
-                try {
-                    \App\Services\KeuanganService::recordPembayaranPinjaman($item, $item->dicatat_oleh);
-                } catch (\Throwable $e) {}
+                \App\Services\KeuanganService::recordPembayaranPinjaman($item, $item->dicatat_oleh);
             }
 
             return $this->success('Data pembayaran pinjaman berhasil diperbarui.', $item->fresh());
@@ -129,6 +266,4 @@ class PembayaranPinjamanController extends Controller
             return $this->exceptionResponse('Gagal menghapus data pembayaran pinjaman.', $e);
         }
     }
-
-
 }

@@ -1,10 +1,29 @@
 import type { AnggotaStatus } from "@/types";
 
+function normalizeStatus(s: AnggotaStatus): string {
+  return String(s || "").toLowerCase();
+}
+
 const STEPS: Array<{ key: string; label: string; desc: string; done: (s: AnggotaStatus) => boolean }> = [
   { key: "reg", label: "Pendaftaran online", desc: "Akun dan biodata tersimpan.", done: () => true },
-  { key: "ver", label: "Verifikasi berkas fisik", desc: "Bawa berkas ke kantor; sekretaris memeriksa & mencocokkan data.", done: (s) => s !== "PENDING_VERIFICATION" },
-  { key: "pay", label: "Simpanan Pokok Rp1.000.000", desc: "Dibayar langsung kepada bendahara (offline).", done: (s) => s === "ACTIVE" },
-  { key: "act", label: "Anggota aktif", desc: "Dapat menyetor simpanan wajib dan mengajukan pinjaman.", done: (s) => s === "ACTIVE" },
+  {
+    key: "ver",
+    label: "Verifikasi data & berkas e-KTP",
+    desc: "Sekretaris / Ketua memeriksa kelengkapan data & berkas.",
+    done: (s) => !["pending_verification", "menunggu_verifikasi", "pending", "menunggu_revisi"].includes(normalizeStatus(s)),
+  },
+  {
+    key: "pay",
+    label: "Setoran awal Simpanan Pokok (Rp100.000)",
+    desc: "Transfer online atau setor tunai di kantor koperasi.",
+    done: (s) => ["active", "aktif"].includes(normalizeStatus(s)),
+  },
+  {
+    key: "act",
+    label: "Anggota aktif",
+    desc: "Keanggotaan resmi aktif, simpanan wajib terbuka.",
+    done: (s) => ["active", "aktif"].includes(normalizeStatus(s)),
+  },
 ];
 
 export default function CalonSteps({ status }: { status: AnggotaStatus }) {

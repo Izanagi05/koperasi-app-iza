@@ -15,7 +15,7 @@ import { paidAmount } from "@/services/ops/shuOps";
 import { fmtDate, rp, todayStr } from "@/utils/format";
 import type { ShuPayment, ShuRecipient } from "@/types/cooperative-modules";
 import { useAppDispatch } from "@/store/hooks";
-import { payShuRecipient } from "@/store/slices/shuSlice";
+import { payShuRecipient, fetchShuPayments, fetchShuRecipients } from "@/store/slices/shuSlice";
 
 export default function AdminShuPembayaranPage() {
   const { keuangan, can } = useModules();
@@ -26,6 +26,7 @@ export default function AdminShuPembayaranPage() {
   const [target, setTarget] = useState<ShuRecipient | null>(null);
   const [f, setF] = useState({ amount: 0, date: todayStr(), method: "CASH" as "CASH" | "TRANSFER", account: "", notes: "" });
   const [error, setError] = useState("");
+  const [isPaying, setIsPaying] = useState(false);
 
   const payable = recipients.filter((r) => r.recipientType !== "FUND");
   const approved = calc?.status === "APPROVED";
@@ -54,7 +55,8 @@ export default function AdminShuPembayaranPage() {
   ];
 
   const pay = async () => {
-    if (!target) return;
+    if (!target || isPaying) return;
+    setIsPaying(true);
     setError("");
     try {
       await dispatch(payShuRecipient({ recipientId: target.id, data: { amount: f.amount, paymentDate: f.date, method: f.method, cashBankAccountId: f.account, notes: f.notes } })).unwrap();
@@ -62,6 +64,8 @@ export default function AdminShuPembayaranPage() {
       setTarget(null);
     } catch (error) {
       setError(typeof error === "string" ? error : "Gagal mencatat pembayaran SHU.");
+    } finally {
+      setIsPaying(false);
     }
   };
 
@@ -71,8 +75,37 @@ export default function AdminShuPembayaranPage() {
       {notice}
       {!approved && <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">Perhitungan belum disetujui (status {calc?.status ?? "-"}). Pembayaran hanya dapat dilakukan setelah disetujui.</div>}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4"><StatCard label="Total Hak Bersih" value={rp(totalNet)} /><StatCard label="Sudah Dibayar" value={rp(totalPaid)} /><StatCard label="Sisa Belum Dibayar" value={rp(totalNet - totalPaid)} variant="highlight" /></div>
-      <Card title="Hak per Penerima"><DataTable rows={payable} columns={columns} rowKey={(r) => r.id} searchText={(r) => r.nameSnapshot} /></Card>
-      <Card title="Riwayat Pembayaran"><DataTable rows={payments} columns={payCols} rowKey={(p) => p.id} emptyTitle="Belum Ada Pembayaran" /></Card>
+      <Card title="Hak per Penerima">
+        <DataTable
+          rows={payable}
+          columns={columns}
+          rowKey={(r) => r.id}
+          searchText={(r) => r.nameSnapshot}
+          onRefresh={async () => {
+            if (calc?.id) {
+              await Promise.all([
+                dispatch(fetchShuRecipients(calc.id)),
+                dispatch(fetchShuPayments(calc.id)),
+              ]);
+            }
+          }}
+          loading={shu.loadingRecipients}
+        />
+      </Card>
+      <Card title="Riwayat Pembayaran">
+        <DataTable
+          rows={payments}
+          columns={payCols}
+          rowKey={(p) => p.id}
+          onRefresh={async () => {
+            if (calc?.id) {
+              await dispatch(fetchShuPayments(calc.id));
+            }
+          }}
+          loading={shu.loadingPayments}
+          emptyTitle="Belum Ada Pembayaran"
+        />
+      </Card>
 
       <Modal isOpen={!!target} onClose={() => setTarget(null)} title="Bayar SHU" subtitle={target ? `${target.nameSnapshot} • sisa ${rp(target.netShu - paidAmount(shu.payments, target.id))}` : undefined} maxWidth="sm">
         <div className="space-y-3 text-xs">
@@ -81,7 +114,10 @@ export default function AdminShuPembayaranPage() {
           <Field label="Dibayar dari"><SelectInput value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })}>{keuangan.cashBankAccounts.filter((a) => a.isActive).map((a) => <option key={a.id} value={a.id}>{a.name} ({rp(cashBalance(keuangan.transactions, a.id, a.openingBalance, a.openingBalanceDate))})</option>)}</SelectInput></Field>
           <Field label="Catatan"><TextInput value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
           <FormError message={error} />
-          <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setTarget(null)}>Batal</Button><Button size="sm" onClick={pay}>Catat Pembayaran</Button></div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setTarget(null)} disabled={isPaying}>Batal</Button>
+            <Button size="sm" onClick={pay} disabled={isPaying} loading={isPaying} loadingText="Mencatat...">Catat Pembayaran</Button>
+          </div>
         </div>
       </Modal>
     </div>

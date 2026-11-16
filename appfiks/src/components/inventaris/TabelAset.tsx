@@ -16,6 +16,7 @@ interface Props {
   saatLihatRincian: (inventaris: DataInventaris) => void;
   saatUbah: (inventaris: DataInventaris) => void;
   saatUbahStatus: (inventaris: DataInventaris) => void;
+  saatSegarkan?: () => void | Promise<void>;
 }
 
 function labelStatus(status: string) {
@@ -45,6 +46,7 @@ export default function TabelAset({
   saatLihatRincian,
   saatUbah,
   saatUbahStatus,
+  saatSegarkan,
 }: Props) {
   const [filterStatus, aturFilterStatus] = useState("semua");
 
@@ -189,6 +191,8 @@ export default function TabelAset({
           columns={kolom}
           rowKey={(inventaris) => inventaris.id}
           searchText={(inventaris) => `${inventaris.kode} ${inventaris.nama}`}
+          onRefresh={saatSegarkan}
+          loading={sedangMemuat}
         />
       )}
     </div>

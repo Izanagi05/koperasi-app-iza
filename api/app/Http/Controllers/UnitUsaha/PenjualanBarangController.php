@@ -30,7 +30,7 @@ class PenjualanBarangController extends Controller
         try {
             if (!$request->filled('nomor_penjualan')) {
                 $request->merge([
-                    'nomor_penjualan' => sprintf('PJ-%s-%04d', now()->format('Ymd'), mt_rand(1000, 9999))
+                    'nomor_penjualan' => \App\Services\NomorUnikService::generateNomorPenjualanBarang()
                 ]);
             }
             $validated = $request->validate([
