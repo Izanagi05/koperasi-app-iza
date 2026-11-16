@@ -2,7 +2,8 @@ import React, { useState, useMemo, useEffect } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { createSimpananTransaksi } from "@/store/slices/simpananSlice";
+import { createSimpananTransaksi, fetchSimpanan } from "@/store/slices/simpananSlice";
+import { fetchAnggota } from "@/store/slices/anggotaSlice";
 
 const formatCurrency = (amount: number | string): string =>
   `Rp${Number(amount || 0).toLocaleString("id-ID")}`;
@@ -111,6 +112,33 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
     return Math.max(fromMember, fromTransactions);
   };
 
+  // Helper kalkulasi Simpanan Pokok yang sedang dalam antrean verifikasi (menunggu)
+  const getMemberPendingPokok = (memberId: string | number) => {
+    return savingsTransactions
+      .filter((s: any) => {
+        const matchesMember =
+          String(s.memberId ?? s.id_anggota ?? "") === String(memberId);
+        if (!matchesMember) return false;
+
+        const isPending = s.status === "menunggu" || s.status === "PENDING";
+        if (!isPending) return false;
+
+        const typeCode = String(
+          s.simpanan?.jenis_simpanan?.kode ||
+          s.simpanan?.jenisSimpanan?.kode ||
+          s.tipe ||
+          s.type ||
+          s.jenis_simpanan ||
+          ""
+        ).toUpperCase();
+        return typeCode === "POKOK" || Number(s.id_jenis_simpanan) === 1;
+      })
+      .reduce((sum: number, s: any) => {
+        const amt = Number(s.amount || s.nominal || 0);
+        return sum + amt;
+      }, 0);
+  };
+
   // Filter anggota yang memenuhi syarat
   const eligibleAnggota = useMemo(() => {
     if (depositKind.toUpperCase() === "POKOK" && transactionKind === "setor") {
@@ -124,7 +152,8 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
         if (!isWaitingSp && !isActive) return false;
 
         const paidSp = getMemberPaidPokok(mId);
-        return paidSp < targetSp;
+        const pendingSp = getMemberPendingPokok(mId);
+        return (paidSp + pendingSp) < targetSp;
       });
     }
     return anggotaList.filter((member) => {
@@ -147,16 +176,53 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
     return getMemberPaidPokok(currentAnggotaId);
   }, [currentAnggotaId, anggotaList, savingsTransactions]);
 
+  const pendingPokok = useMemo(() => {
+    if (!currentAnggotaId) return 0;
+    return getMemberPendingPokok(currentAnggotaId);
+  }, [currentAnggotaId, savingsTransactions]);
+
+  const maxAllowedPokok = Math.max(0, targetSp - (paidPokok + pendingPokok));
   const remainingPokok = Math.max(0, targetSp - paidPokok);
 
   const isPokokSetor = depositKind.toUpperCase() === "POKOK" && transactionKind === "setor";
+
+  // Saldo bersih yang tersedia untuk ditarik bagi anggota & jenis simpanan terpilih
+  const selectedMemberAvailableBalance = useMemo(() => {
+    if (!currentAnggotaId || !depositKind) return 0;
+    const targetMid = String(currentAnggotaId);
+    let totalSetor = 0;
+    let totalTarik = 0;
+    savingsTransactions.forEach((s: any) => {
+      const sMid = String(s.memberId ?? s.id_anggota ?? "");
+      if (sMid !== targetMid) return;
+      const typeCode = String(
+        s.simpanan?.jenis_simpanan?.kode ||
+        s.simpanan?.jenisSimpanan?.kode ||
+        s.tipe ||
+        s.type ||
+        s.jenis_simpanan ||
+        ""
+      ).toUpperCase();
+      if (typeCode !== depositKind.toUpperCase()) return;
+      const status = String(s.status || "").toLowerCase();
+      const amt = Number(s.amount || s.nominal || 0);
+      const isTarik = String(s.jenis_transaksi || s.transactionType || "setor").toLowerCase() === "tarik";
+      if (status === "diterima" || status === "confirmed") {
+        if (isTarik) totalTarik += amt;
+        else totalSetor += amt;
+      } else if ((status === "menunggu" || status === "pending") && isTarik) {
+        totalTarik += amt;
+      }
+    });
+    return Math.max(0, totalSetor - totalTarik);
+  }, [currentAnggotaId, depositKind, savingsTransactions]);
 
   // Auto-adjust customAmount saat jenis simpanan atau anggota berubah
   useEffect(() => {
     if (isOpen) {
       if (isPokokSetor) {
-        if (remainingPokok > 0) {
-          setCustomAmount(Math.min(100_000, remainingPokok));
+        if (maxAllowedPokok > 0) {
+          setCustomAmount(Math.min(100_000, maxAllowedPokok));
         } else {
           setCustomAmount(0);
         }
@@ -164,7 +230,7 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
         setCustomAmount(monthlySavingsAmount);
       }
     }
-  }, [isOpen, depositKind, transactionKind, currentAnggotaId, isPokokSetor, remainingPokok, monthlySavingsAmount]);
+  }, [isOpen, depositKind, transactionKind, currentAnggotaId, isPokokSetor, maxAllowedPokok, monthlySavingsAmount]);
 
   const selectedTypeObj = useMemo(
     () =>
@@ -202,24 +268,32 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
       return;
     }
 
-    // Validasi khusus Simpanan Pokok: maksimal = sisa simpanan pokok yang harus dibayar
+    // Validasi khusus Simpanan Pokok: maksimal = sisa simpanan pokok yang harus dibayar (memperhitungkan antrean verifikasi)
     if (isPokokSetor) {
-      if (remainingPokok <= 0) {
-        onError?.("Simpanan Pokok anggota ini sudah lunas penuh.");
+      if (maxAllowedPokok <= 0) {
+        onError?.("Kewajiban Simpanan Pokok anggota ini sudah terpenuhi atau sedang dalam antrean verifikasi.");
         return;
       }
       const minSpRequired = paidPokok === 0
-        ? Math.min(100_000, remainingPokok)
-        : Math.min(5_000, remainingPokok);
+        ? Math.min(100_000, maxAllowedPokok)
+        : Math.min(5_000, maxAllowedPokok);
 
       if (amount < minSpRequired) {
         onError?.(`Minimal setoran Simpanan Pokok adalah Rp${formatCurrency(minSpRequired)}.`);
         return;
       }
-      if (amount > remainingPokok) {
-        onError?.(`Nominal setoran Simpanan Pokok melebihi sisa kewajiban anggota (Maksimal Rp${formatCurrency(remainingPokok)}).`);
+      if (amount > maxAllowedPokok) {
+        onError?.(`Nominal setoran Simpanan Pokok melebihi batas maksimal sisa (Maksimal Rp${formatCurrency(maxAllowedPokok)}).`);
         return;
       }
+    }
+
+    // Validasi penarikan simpanan: saldo mencukupi
+    if (transactionKind === "tarik" && amount > selectedMemberAvailableBalance) {
+      onError?.(
+        `Nominal penarikan (Rp${formatCurrency(amount)}) melebihi saldo yang tersedia untuk ditarik (Rp${formatCurrency(selectedMemberAvailableBalance)}).`
+      );
+      return;
     }
 
     // Pembulatan ke kelipatan Rp 500 perak jika ada pecahan
@@ -249,6 +323,9 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
             } manual pengurus (${selectedTypeObj?.name || depositKind}) via ${depositMethod}`,
         })
       ).unwrap();
+
+      void dispatch(fetchSimpanan());
+      void dispatch(fetchAnggota());
 
       onClose();
 
@@ -295,7 +372,17 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setTransactionKind("tarik")}
+              onClick={() => {
+                setTransactionKind("tarik");
+                if (depositKind.toUpperCase() === "POKOK" || depositKind.toUpperCase() === "WAJIB") {
+                  const fallbackType = savingsTypes.find(
+                    (t) => t.code.toUpperCase() !== "POKOK" && t.code.toUpperCase() !== "WAJIB"
+                  );
+                  if (fallbackType) {
+                    setDepositKind(fallbackType.code);
+                  }
+                }
+              }}
               className={`py-2 px-3 rounded-xl font-bold border cursor-pointer transition-all ${transactionKind === "tarik"
                 ? "border-rose-600 bg-rose-50 text-rose-700"
                 : "border-[#DCE3DE] text-[#526158] hover:bg-stone-50"
@@ -328,7 +415,10 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
             }}
             className="w-full px-3 py-2 rounded-xl border border-[#DCE3DE] text-sm font-medium focus:outline-none focus:border-[#09A46E] bg-[#F8FAF7]"
           >
-            {savingsTypes.map((type) => (
+            {(transactionKind === "tarik"
+              ? savingsTypes.filter((t) => t.code.toUpperCase() !== "POKOK" && t.code.toUpperCase() !== "WAJIB")
+              : savingsTypes
+            ).map((type) => (
               <option key={type.id} value={type.code}>
                 {type.name} ({type.code})
                 {type.standardAmount > 0
@@ -338,6 +428,30 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
             ))}
           </select>
         </div>
+
+        {/* Khusus Penarikan: Informasi Saldo Tersedia untuk Ditarik */}
+        {transactionKind === "tarik" && (
+          <div className="p-3.5 rounded-xl bg-rose-50/80 border border-rose-200 text-xs text-[#17211C] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-rose-900">Saldo Bersih Tersedia untuk Ditarik:</span>
+              <span className="font-extrabold text-sm font-mono text-rose-800">
+                Rp{formatCurrency(selectedMemberAvailableBalance)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-rose-700">
+              <span>(Setelah dikurangi antrean verifikasi tarik)</span>
+              {selectedMemberAvailableBalance > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCustomAmount(selectedMemberAvailableBalance)}
+                  className="font-bold underline cursor-pointer hover:text-rose-900"
+                >
+                  Set Maksimal Saldo
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Pilih Anggota */}
         <div>
@@ -375,6 +489,30 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
           </select>
         </div>
 
+        {/* Khusus Penarikan: Informasi Saldo Tersedia untuk Ditarik */}
+        {transactionKind === "tarik" && (
+          <div className="p-3.5 rounded-xl bg-rose-50/80 border border-rose-200 text-xs text-[#17211C] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-rose-900">Saldo Bersih Tersedia untuk Ditarik:</span>
+              <span className="font-extrabold text-sm font-mono text-rose-800">
+                Rp{formatCurrency(selectedMemberAvailableBalance)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-rose-700">
+              <span>(Setelah dikurangi antrean verifikasi tarik)</span>
+              {selectedMemberAvailableBalance > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCustomAmount(selectedMemberAvailableBalance)}
+                  className="font-bold underline cursor-pointer hover:text-rose-900"
+                >
+                  Set Maksimal Saldo
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Khusus Simpanan Pokok: Informasi & Pembatasan Maksimal Sisa Kewajiban */}
         {isPokokSetor && (
           <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-xs text-[#17211C] space-y-2.5">
@@ -385,22 +523,31 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
               </span>
             </div>
 
-            {remainingPokok <= 0 ? (
+            {pendingPokok > 0 && (
+              <div className="flex items-center justify-between text-[11px] text-amber-800 bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-200">
+                <span>Sedang dalam antrean verifikasi:</span>
+                <span className="font-bold font-mono">Rp{formatCurrency(pendingPokok)}</span>
+              </div>
+            )}
+
+            {maxAllowedPokok <= 0 ? (
               <div className="p-2.5 rounded-lg bg-emerald-100 text-[#064E3B] font-bold text-center border border-emerald-300">
-                ✓ Simpanan Pokok anggota ini sudah lunas penuh (Rp{formatCurrency(targetSp)}).
+                {remainingPokok <= 0
+                  ? `✓ Simpanan Pokok anggota ini sudah lunas penuh (Rp${formatCurrency(targetSp)}).`
+                  : `✓ Simpanan Pokok sebesar Rp${formatCurrency(targetSp)} sudah terpenuhi termasuk antrean verifikasi.`}
               </div>
             ) : (
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="font-semibold text-[#17211C]">
-                    Nominal Setoran Pokok (Maksimal Rp{formatCurrency(remainingPokok)}):
+                    Nominal Setoran Pokok (Maksimal Rp{formatCurrency(maxAllowedPokok)}):
                   </label>
                   <button
                     type="button"
-                    onClick={() => setCustomAmount(remainingPokok)}
+                    onClick={() => setCustomAmount(maxAllowedPokok)}
                     className="text-[11px] font-bold text-emerald-800 hover:text-emerald-950 underline cursor-pointer"
                   >
-                    Set Maksimal Sisa (Rp{formatCurrency(remainingPokok)})
+                    Set Maksimal Sisa (Rp{formatCurrency(maxAllowedPokok)})
                   </button>
                 </div>
                 <div className="relative">
@@ -409,22 +556,22 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
                   </span>
                   <input
                     type="number"
-                    min={paidPokok === 0 ? Math.min(100_000, remainingPokok) : Math.min(5_000, remainingPokok)}
-                    max={remainingPokok}
+                    min={paidPokok === 0 ? Math.min(100_000, maxAllowedPokok) : Math.min(5_000, maxAllowedPokok)}
+                    max={maxAllowedPokok}
                     step={500}
                     value={customAmount || ""}
                     onChange={(e) => {
                       const val = Number(e.target.value);
-                      setCustomAmount(Math.min(remainingPokok, Math.max(0, val)));
+                      setCustomAmount(Math.min(maxAllowedPokok, Math.max(0, val)));
                     }}
                     className="w-full pl-10 pr-3 py-2 rounded-xl border border-emerald-300 bg-white text-sm font-bold tabular-nums text-[#064E3B] focus:outline-none focus:border-[#09A46E]"
                     required
                   />
                 </div>
                 <div className="flex justify-between text-[11px] text-[#526158] mt-1">
-                  <span>Sisa simpanan yang harus dibayarkan:</span>
+                  <span>Sisa simpanan yang dapat disetor sekarang:</span>
                   <strong className="text-emerald-800 font-mono">
-                    Rp{formatCurrency(remainingPokok)}
+                    Rp{formatCurrency(maxAllowedPokok)}
                   </strong>
                 </div>
               </div>

@@ -45,6 +45,9 @@ class TransaksiSimpananSequenceTest extends TestCase
             'catatan' => 'Uji sequence dan nomor transaksi keuangan',
         ]);
 
+        if ($response->status() !== 201) {
+            dump($response->json());
+        }
         $response->assertStatus(201);
         $data = $response->json('data');
 
@@ -71,30 +74,57 @@ class TransaksiSimpananSequenceTest extends TestCase
             $this->markTestSkipped('Jenis simpanan POKOK belum tersedia.');
         }
 
-        // Cari atau buat anggota berstatus menunggu_sp
-        $anggota = Anggota::where('status_keanggotaan', 'menunggu_sp')->first();
-        if (!$anggota) {
-            $anggota = Anggota::latest('id_anggota')->first();
-            $anggota->status_keanggotaan = 'menunggu_sp';
-            $anggota->save();
-        }
+        $idKas = DB::table('akun_kas_bank')->value('id_akun_kas_bank') ?? 1;
 
-        $response = $this->actingAs($admin, 'api')->postJson('/api/transaksi-simpanan', [
-            'id_anggota' => $anggota->id_anggota,
-            'id_jenis_simpanan' => $jenisPokok->id_jenis_simpanan,
-            'nominal' => 100000,
-            'tanggal_pembayaran' => now()->toDateString(),
-            'metode_pembayaran' => 'QRIS',
-            'jenis_transaksi' => 'setor',
-            'status' => 'diterima',
-            'id_akun_kas_bank' => 3,
-            'catatan' => 'Setoran Simpanan Pokok Aktivasi',
+        // Buat user calon_anggota dan profil anggota baru yang belum memiliki transaksi SP
+        $idPeranCalon = DB::table('peran')->where('nama', 'calon_anggota')->value('id_peran') ?? 2;
+        $uniq = time() . rand(100, 999);
+        $user = User::create([
+            'name' => 'Calon Uji ' . $uniq,
+            'email' => 'calon_uji_' . $uniq . '@example.com',
+            'password' => bcrypt('password123'),
+            'id_peran' => $idPeranCalon,
+            'status' => 'aktif',
         ]);
 
-        $response->assertStatus(201);
-        $anggotaFresh = $anggota->fresh();
-        $this->assertEquals('aktif', $anggotaFresh->status_keanggotaan);
-        $this->assertNotNull($anggotaFresh->diaktifkan_pada);
-        $this->assertStringStartsWith('ANG-', $anggotaFresh->nomor_anggota);
+        $anggota = Anggota::create([
+            'id_user' => $user->id,
+            'nomor_anggota' => 'REG-' . date('Ym') . '-' . substr($uniq, -4),
+            'nama_lengkap' => $user->name,
+            'nik' => substr('320101' . $uniq . '00000000', 0, 16),
+            'jenis_kelamin' => 'L',
+            'tempat_lahir' => 'Jakarta',
+            'tanggal_lahir' => '1995-01-01',
+            'alamat' => 'Jl. Test No. ' . $uniq,
+            'no_telepon' => '0812' . substr($uniq, -8),
+            'status_keanggotaan' => 'menunggu_sp',
+            'tanggal_registrasi' => now(),
+        ]);
+
+        try {
+            $response = $this->actingAs($admin, 'api')->postJson('/api/transaksi-simpanan', [
+                'id_anggota' => $anggota->id_anggota,
+                'id_jenis_simpanan' => $jenisPokok->id_jenis_simpanan,
+                'nominal' => 100000,
+                'tanggal_pembayaran' => now()->toDateString(),
+                'metode_pembayaran' => 'QRIS',
+                'jenis_transaksi' => 'setor',
+                'status' => 'diterima',
+                'id_akun_kas_bank' => $idKas,
+                'catatan' => 'Setoran Simpanan Pokok Aktivasi',
+            ]);
+
+            $response->assertStatus(201);
+            $anggotaFresh = $anggota->fresh();
+            $this->assertEquals('aktif', $anggotaFresh->status_keanggotaan);
+            $this->assertNotNull($anggotaFresh->diaktifkan_pada);
+            $this->assertStringStartsWith('ANG-', $anggotaFresh->nomor_anggota);
+        } finally {
+            // Bersihkan data uji
+            DB::table('transaksi_simpanan')->where('id_anggota', $anggota->id_anggota)->delete();
+            DB::table('simpanan')->where('id_anggota', $anggota->id_anggota)->delete();
+            $anggota->delete();
+            $user->delete();
+        }
     }
 }

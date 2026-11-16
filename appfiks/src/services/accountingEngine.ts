@@ -32,7 +32,7 @@ export interface RangeOpts {
 }
 
 export const postedJournals = (journals: GeneralJournal[], opts: RangeOpts = {}): GeneralJournal[] =>
-  journals.filter(
+  (Array.isArray(journals) ? journals : []).filter(
     (j) =>
       j.status === 'POSTED' &&
       (!opts.from || j.date >= opts.from) &&
@@ -44,6 +44,7 @@ export const postedJournals = (journals: GeneralJournal[], opts: RangeOpts = {})
 export function totalsByAccount(journals: GeneralJournal[], opts: RangeOpts = {}): Totals {
   const map: Totals = new Map()
   for (const j of postedJournals(journals, opts)) {
+    if (!j.lines || !Array.isArray(j.lines)) continue
     for (const l of j.lines) {
       const cur = map.get(l.accountingAccountId) ?? { debit: 0, credit: 0 }
       cur.debit += l.debit
@@ -61,8 +62,9 @@ export const naturalBalance = (a: AkuntansiAccount, t?: { debit: number; credit:
 }
 
 export function buildTrialBalance(accounts: AkuntansiAccount[], journals: GeneralJournal[], asOfDate: string) {
+  const safeAccounts = Array.isArray(accounts) ? accounts : []
   const totals = totalsByAccount(journals, { to: asOfDate })
-  const rows: TrialBalanceRow[] = accounts
+  const rows: TrialBalanceRow[] = safeAccounts
     .filter((a) => totals.has(a.id) || a.isActive)
     .map((a) => {
       const t = totals.get(a.id) ?? { debit: 0, credit: 0 }
@@ -87,7 +89,7 @@ export function buildTrialBalance(accounts: AkuntansiAccount[], journals: Genera
 }
 
 const bal = (accounts: AkuntansiAccount[], totals: Totals, id: string): number => {
-  const a = accounts.find((x) => x.id === id)
+  const a = (Array.isArray(accounts) ? accounts : []).find((x) => x.id === id)
   return a ? naturalBalance(a, totals.get(id)) : 0
 }
 
@@ -97,27 +99,28 @@ export function buildProfitAndLoss(
   year: number,
   koperasi: string,
 ): ProfitAndLossStatement {
+  const safeAccounts = Array.isArray(accounts) ? accounts : []
   const from = `${year}-01-01`
   const to = `${year}-12-31`
   // Jurnal penutup tidak dihitung supaya PHU tetap terbaca setelah periode ditutup.
   const t = totalsByAccount(journals, { from, to, excludeTypes: ['CLOSING', 'OPENING_BALANCE'] })
   const opening = totalsByAccount(journals, { from, to, onlyTypes: ['OPENING_BALANCE'] })
-  const penjualan = bal(accounts, t, ACC.sales)
-  const hpp = bal(accounts, t, ACC.cogs)
-  const persediaanAwal = bal(accounts, opening, ACC.inventory)
+  const penjualan = bal(safeAccounts, t, ACC.sales)
+  const hpp = bal(safeAccounts, t, ACC.cogs)
+  const persediaanAwal = bal(safeAccounts, opening, ACC.inventory)
   const allInv = totalsByAccount(journals, { to })
-  const persediaanAkhir = bal(accounts, allInv, ACC.inventory)
+  const persediaanAkhir = bal(safeAccounts, allInv, ACC.inventory)
   const pembelian = persediaanAkhir - persediaanAwal + hpp
-  const jasa = bal(accounts, t, ACC.loanService)
-  const lain = bal(accounts, t, ACC.bankInterest)
-  const bebanAkun = accounts.filter((a) => a.type === 'EXPENSE' && a.id !== ACC.cogs && a.id !== ACC.incomeTax)
+  const jasa = bal(safeAccounts, t, ACC.loanService)
+  const lain = bal(safeAccounts, t, ACC.bankInterest)
+  const bebanAkun = safeAccounts.filter((a) => a.type === 'EXPENSE' && a.id !== ACC.cogs && a.id !== ACC.incomeTax)
   const bebanUsaha: FinancialAmount[] = bebanAkun
     .map((a) => ({ akun: a.name, currentYear: naturalBalance(a, t.get(a.id)), previousYear: 0 }))
     .filter((r) => r.currentYear !== 0)
   const jumlahBeban = bebanUsaha.reduce((s, r) => s + r.currentYear, 0)
   const hasilPerdagangan = penjualan - hpp
   const shuSebelumPajak = hasilPerdagangan + jasa + lain - jumlahBeban
-  const pajak = bal(accounts, t, ACC.incomeTax)
+  const pajak = bal(safeAccounts, t, ACC.incomeTax)
   return {
     koperasi,
     startDate: from,
@@ -154,19 +157,21 @@ export interface BalanceSheetView {
 }
 
 export function buildBalanceSheet(accounts: AkuntansiAccount[], journals: GeneralJournal[], asOfDate: string): BalanceSheetView {
+  const safeAccounts = Array.isArray(accounts) ? accounts : []
+  const safeJournals = Array.isArray(journals) ? journals : []
   const year = Number(asOfDate.slice(0, 4))
   const prevDate = `${year - 1}-12-31`
-  const cur = totalsByAccount(journals, { to: asOfDate })
+  const cur = totalsByAccount(safeJournals, { to: asOfDate })
   // Pembanding: posisi akhir tahun sebelumnya = saldo awal (jurnal OPENING_BALANCE) + transaksi sampai 31 Des tahun lalu.
-  const prev = totalsByAccount(journals, { to: prevDate })
-  const prevOpening = totalsByAccount(journals, { from: `${year}-01-01`, to: `${year}-01-01`, onlyTypes: ['OPENING_BALANCE'] })
+  const prev = totalsByAccount(safeJournals, { to: prevDate })
+  const prevOpening = totalsByAccount(safeJournals, { from: `${year}-01-01`, to: `${year}-01-01`, onlyTypes: ['OPENING_BALANCE'] })
   const prevT: Totals = new Map(prev)
   prevOpening.forEach((v, k) => {
     const c = prevT.get(k) ?? { debit: 0, credit: 0 }
     prevT.set(k, { debit: c.debit + v.debit, credit: c.credit + v.credit })
   })
   const rowsFor = (type: AkuntansiAccount['type']): BalanceSheetRow[] =>
-    accounts
+    safeAccounts
       .filter((a) => a.type === type && a.reportPosition === 'BALANCE_SHEET')
       .map((a) => ({
         code: a.code,
@@ -183,9 +188,9 @@ export function buildBalanceSheet(accounts: AkuntansiAccount[], journals: Genera
     previousTotal: rows.reduce((s, r) => s + r.previous, 0),
   })
   // SHU tahun berjalan (setelah pajak) belum ditutup ke ekuitas -> ditampilkan sebagai baris ekuitas.
-  const pnl = buildProfitAndLoss(accounts, journals, year, '')
+  const pnl = buildProfitAndLoss(safeAccounts, safeJournals, year, '')
   const equityRows = rowsFor('EQUITY')
-  const closed = journals.some((j) => j.status === 'POSTED' && j.type === 'CLOSING' && j.date <= asOfDate)
+  const closed = safeJournals.some((j) => j.status === 'POSTED' && j.type === 'CLOSING' && j.date <= asOfDate)
   if (!closed) equityRows.push({ code: '3999', name: 'SHU Tahun Berjalan (setelah pajak)', current: pnl.shuSetelahPajak, previous: 0 })
   const assets = sectionOf('Aktiva', rowsFor('ASSET'))
   const liabilities = sectionOf('Kewajiban', rowsFor('LIABILITY'))

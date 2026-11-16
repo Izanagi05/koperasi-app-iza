@@ -25,4 +25,47 @@ export default defineConfig({
     react(),
     tailwindcss()
   ],
+  server: {
+    host: '0.0.0.0',
+    allowedHosts: [
+      'noncrenated-addisyn-leptophyllous.ngrok-free.dev',
+      '.ngrok-free.dev',
+      'localhost',
+      '127.0.0.1'
+    ],
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:4080',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/storage': {
+        target: 'http://127.0.0.1:4080',
+        changeOrigin: true,
+        secure: false,
+      },
+    },
+  },
+  preview: {
+    host: '0.0.0.0',
+    port: 4173,
+    allowedHosts: [
+      'noncrenated-addisyn-leptophyllous.ngrok-free.dev',
+      '.ngrok-free.dev',
+      'localhost',
+      '127.0.0.1'
+    ],
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:4080',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/storage': {
+        target: 'http://127.0.0.1:4080',
+        changeOrigin: true,
+        secure: false,
+      },
+    },
+  },
 })

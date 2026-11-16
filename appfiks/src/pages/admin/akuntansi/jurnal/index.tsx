@@ -29,10 +29,13 @@ export default function AdminAkuntansiJurnalIndexPage() {
   const [periodId, setPeriodId] = useState("ALL");
   const [open, setOpen] = useState(false);
 
-  const rows = akuntansi.journals
-    .filter((j) => (status === "ALL" || j.status === status) && (periodId === "ALL" || j.accountingPeriodId === periodId))
+  const safeJournals = Array.isArray(akuntansi.journals) ? akuntansi.journals : [];
+  const safePeriods = Array.isArray(akuntansi.periods) ? akuntansi.periods : [];
+
+  const rows = safeJournals
+    .filter((j) => (status === "ALL" || j.status === status) && (periodId === "ALL" || String(j.accountingPeriodId) === String(periodId)))
     .slice()
-    .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number));
+    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || (b.number ?? "").localeCompare(a.number ?? ""));
 
   const columns: Column<GeneralJournal>[] = [
     { key: "no", header: "No. Jurnal", render: (j) => <span className="font-mono font-semibold text-[#09A46E]">{j.number}</span> },
@@ -51,7 +54,7 @@ export default function AdminAkuntansiJurnalIndexPage() {
       <Card actions={
         <div className="flex flex-wrap items-center gap-2">
           <SelectInput value={periodId} onChange={(e) => setPeriodId(e.target.value)} className="!w-auto !py-1.5 text-xs">
-            <option value="ALL">Semua periode</option>{akuntansi.periods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <option value="ALL">Semua periode</option>{safePeriods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </SelectInput>
           <Tabs value={status} onChange={setStatus} tabs={[{ id: "ALL", label: "Semua" }, { id: "DRAFT", label: "Draf" }, { id: "POSTED", label: "Diposting" }, { id: "CANCELLED", label: "Batal" }]} />
         </div>}>

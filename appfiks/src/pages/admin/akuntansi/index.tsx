@@ -23,14 +23,18 @@ export default function AdminAkuntansiIndexPage() {
     return <FinancialReportsSkeleton />;
   }
 
-  const open = akuntansi.periods.find((p) => p.status === "OPEN");
-  const posted = akuntansi.journals.filter((j) => j.status === "POSTED");
-  const drafts = akuntansi.journals.filter((j) => j.status === "DRAFT");
-  const tb = buildTrialBalance(akuntansi.accounts, akuntansi.journals, open?.endDate ?? new Date().toISOString().slice(0, 10));
+  const safePeriods = Array.isArray(akuntansi.periods) ? akuntansi.periods : [];
+  const safeJournals = Array.isArray(akuntansi.journals) ? akuntansi.journals : [];
+  const safeAccounts = Array.isArray(akuntansi.accounts) ? akuntansi.accounts : [];
+
+  const open = safePeriods.find((p) => p.status === "OPEN");
+  const posted = safeJournals.filter((j) => j.status === "POSTED");
+  const drafts = safeJournals.filter((j) => j.status === "DRAFT");
+  const tb = buildTrialBalance(safeAccounts, safeJournals, open?.endDate ?? new Date().toISOString().slice(0, 10));
   const recent = posted.slice(-6).reverse();
 
   const links = [
-    { to: ROUTES.admin.akuntansi.akun, title: "Bagan Akun", desc: `${akuntansi.accounts.length} akun terdaftar` },
+    { to: ROUTES.admin.akuntansi.akun, title: "Bagan Akun", desc: `${safeAccounts.length} akun terdaftar` },
     { to: ROUTES.admin.akuntansi.periode, title: "Periode Akuntansi", desc: "Buka, tutup, dan kunci tahun buku" },
     { to: ROUTES.admin.akuntansi.saldoAwal, title: "Saldo Awal", desc: "Posisi awal tahun buku" },
     { to: ROUTES.admin.akuntansi.jurnal.root, title: "Jurnal Umum", desc: `${posted.length} diposting • ${drafts.length} draf` },

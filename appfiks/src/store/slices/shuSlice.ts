@@ -775,7 +775,7 @@ const shuSlice = createSlice({
       })
       .addCase(fetchShuSchemeComponents.fulfilled, (state, action) => {
         state.loadingSchemeComponents = false;
-        state.schemeComponents = action.payload;
+        state.schemeComponents = Array.isArray(action.payload) ? action.payload : [];
         state.schemeComponentsSchemeId = action.meta.arg;
       })
       .addCase(fetchShuSchemeComponents.rejected, (state, action) => {
@@ -913,7 +913,7 @@ const shuSlice = createSlice({
       })
       .addCase(fetchLatestShuAnggotaBases.fulfilled, (state, action) => {
         state.loadingMemberBases = false;
-        state.latestMemberBases = action.payload;
+        state.latestMemberBases = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchLatestShuAnggotaBases.rejected, (state, action) => {
         state.loadingMemberBases = false;
@@ -1021,7 +1021,7 @@ const shuSlice = createSlice({
       })
       .addCase(fetchShuAllocations.fulfilled, (state, action) => {
         state.loadingAllocations = false;
-        state.allocations = action.payload;
+        state.allocations = Array.isArray(action.payload) ? action.payload : [];
         state.allocationsCalculationId = action.meta.arg;
       })
       .addCase(fetchShuAllocations.rejected, (state, action) => {
@@ -1055,11 +1055,12 @@ const shuSlice = createSlice({
       })
       .addCase(fetchShuRecipientDetails.fulfilled, (state, action) => {
         state.loadingRecipientDetails = false;
+        const incoming = Array.isArray(action.payload) ? action.payload : [];
         state.recipientDetails = [
           ...state.recipientDetails.filter(
             (detail) => detail.recipientResultId !== action.meta.arg,
           ),
-          ...action.payload,
+          ...incoming,
         ];
         state.recipientDetailsRecipientId = action.meta.arg;
       })
@@ -1078,7 +1079,7 @@ const shuSlice = createSlice({
       })
       .addCase(fetchShuDeductions.fulfilled, (state, action) => {
         state.loadingDeductions = false;
-        state.deductions = action.payload;
+        state.deductions = Array.isArray(action.payload) ? action.payload : [];
         state.deductionsRecipientId = action.meta.arg;
       })
       .addCase(fetchShuDeductions.rejected, (state, action) => {
@@ -1094,7 +1095,7 @@ const shuSlice = createSlice({
       })
       .addCase(fetchShuDeductionRules.fulfilled, (state, action) => {
         state.loadingDeductionRules = false;
-        state.deductionRules = action.payload;
+        state.deductionRules = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchShuDeductionRules.rejected, (state, action) => {
         state.loadingDeductionRules = false;
@@ -1137,7 +1138,7 @@ const shuSlice = createSlice({
       })
       .addCase(fetchShuPayments.fulfilled, (state, action) => {
         state.loadingPayments = false;
-        state.payments = action.payload;
+        state.payments = Array.isArray(action.payload) ? action.payload : [];
         state.paymentsRecipientId = action.meta.arg;
       })
       .addCase(fetchShuPayments.rejected, (state, action) => {
@@ -1179,8 +1180,12 @@ const shuSlice = createSlice({
       })
       .addCase(fetchAnggotaShuDistribution.fulfilled, (state, action) => {
         state.loadingMemberDistribution = false;
-        state.memberDistribution = action.payload.rows;
-        state.memberDistributionYear = action.payload.year;
+        state.memberDistribution = Array.isArray(action.payload?.rows)
+          ? action.payload.rows
+          : Array.isArray(action.payload)
+            ? action.payload
+            : [];
+        state.memberDistributionYear = action.payload?.year ?? null;
       })
       .addCase(fetchAnggotaShuDistribution.rejected, (state, action) => {
         state.loadingMemberDistribution = false;
@@ -1197,8 +1202,12 @@ const shuSlice = createSlice({
       })
       .addCase(fetchShuDistributionRules.fulfilled, (state, action) => {
         state.loadingDistributionRules = false;
-        state.distributionRules = action.payload.rows;
-        state.distributionRulesYear = action.payload.year;
+        state.distributionRules = Array.isArray(action.payload?.rows)
+          ? action.payload.rows
+          : Array.isArray(action.payload)
+            ? action.payload
+            : [];
+        state.distributionRulesYear = action.payload?.year ?? null;
       })
       .addCase(fetchShuDistributionRules.rejected, (state, action) => {
         state.loadingDistributionRules = false;

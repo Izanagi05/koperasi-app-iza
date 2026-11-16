@@ -396,6 +396,11 @@ $officers = collect($officersData)
                         'email' => $contact['email'] ?? '',
                         'operatingHours' => $contact['operating_hours'] ?? '',
                         'googleMapsUrl' => $contact['google_maps_url'] ?? null,
+                        'mapTitle' => $contact['map_title'] ?? $contact['mapTitle'] ?? null,
+                        'mapAddress' => $contact['map_address'] ?? $contact['mapAddress'] ?? ($contact['address'] ?? null),
+                        'latitude' => isset($contact['latitude']) && is_numeric($contact['latitude']) ? (float) $contact['latitude'] : null,
+                        'longitude' => isset($contact['longitude']) && is_numeric($contact['longitude']) ? (float) $contact['longitude'] : null,
+                        'zoom' => isset($contact['zoom']) && is_numeric($contact['zoom']) ? (int) $contact['zoom'] : null,
                     ] : null,
 
                     'faqs' => $faqs,

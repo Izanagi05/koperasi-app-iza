@@ -105,10 +105,12 @@ Integrasi payment gateway · aplikasi mobile native · multi-koperasi · pelapor
 | 1 | `admin` | Administrator sistem |
 | 2 | `calon_anggota` | Hasil registrasi online, belum penuh |
 | 3 | `anggota` | Anggota |
-| 4 | `ketua` | Pengurus |
-| 5 | `bendahara` | Pengurus |
-| 6 | `sekretaris` | Pengurus |
-| 7 | `pengawas` | Pengawas |
+| 4 | `ketua` | Pengurus (Eksekutif Tertinggi / Setara Admin dalam Operasional & Sistem) |
+| 5 | `bendahara` | Pengurus (Operasional Keuangan & Kas) |
+| 6 | `sekretaris` | Pengurus (Administrasi Keanggotaan & CMS) |
+| 7 | `pengawas` | Pengawas (Monitoring & Audit) |
+
+> **Prinsip Kesetaraan Admin & Ketua:** Peran `admin` dan `ketua` berstatus setara (*peer executive administrator*) dalam sistem. Seluruh wewenang fungsionalitas, pengelolaan data master, konfigurasi sistem, audit, persetujuan pinjaman, aktivasi keanggotaan, hingga pembukuan/keuangan yang dapat diakses oleh `admin` juga dapat diakses oleh `ketua` (`role:admin,ketua`).
 
 Beberapa flow memakai ID `2` dan `3` secara *hardcoded*. ⚠️ Disarankan lookup berdasarkan `peran.nama`.
 
@@ -129,10 +131,10 @@ Kewenangan di bawah adalah **target produk**. Kolom *Enforcement* menunjukkan ko
 
 | Aksi | admin | ketua | bendahara | sekretaris | pengawas | anggota | Enforcement saat ini |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|---|
-| Verifikasi administratif calon (KTP & data diri) | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | Server (`role:admin,sekretaris,ketua`) |
-| Validasi setoran SP awal / SP | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | Server (`role:admin,bendahara,ketua`) |
+| Verifikasi administratif calon (KTP & data diri) | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | Server (`role:admin,ketua,sekretaris`) |
+| Validasi setoran SP awal / SP | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | Server (`role:admin,ketua,bendahara`) |
 | Catat/setor simpanan manual & operasional | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ (milik sendiri) | Server & UI |
-| Ajukan pinjaman | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ | Tidak ada cek level |
+| Ajukan pinjaman | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | Server & UI |
 | Setujui pinjaman (2 tahap fleksibel) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | **Server** (`setujui`, bebas urutan) |
 | Kelola master jenis simpanan & jenis pinjaman | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Server (`role:admin,ketua`) |
 | Kelola pengaturan sistem koperasi | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Server (`role:admin,ketua`) |
@@ -657,8 +659,8 @@ Catatan: `users` tidak punya kolom `role`; peran lewat `users.id_peran` → `per
 
 | ID | Kriteria uji |
 |---|---|
-| AC-01 | Request `PATCH /anggota/verifikasiAnggota` oleh role selain `sekretaris`/`admin` → 403 |
-| AC-02 | Validasi `transaksi_simpanan` POKOK oleh role selain `bendahara`/`admin` → 403 |
+| AC-01 | Request `PATCH /anggota/verifikasiAnggota` oleh role selain `sekretaris`/`admin`/`ketua` → 403 |
+| AC-02 | Validasi `transaksi_simpanan` POKOK oleh role selain `bendahara`/`admin`/`ketua` → 403 |
 | AC-03 | Setoran SP dengan `nominal > 1.000.000 − (terverifikasi + menunggu)` → 422 walau lewat request langsung |
 | AC-04 | Dua setoran SP paralel yang jumlahnya melewati target → salah satu ditolak (tanpa overpay) |
 | AC-05 | Setelah Bendahara menerima SP awal Rp100.000: `status_keanggotaan='aktif'`, `diaktifkan_pada` terisi, `users.id_peran` = role `anggota`, `level_akses=1`, dan UI menampilkan nilai dari respons server |

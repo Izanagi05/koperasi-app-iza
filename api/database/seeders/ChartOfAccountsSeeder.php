@@ -2,14 +2,13 @@
 
 namespace Database\Seeders;
 
-use App\Models\Akuntansi\AccountingAccount;
+use App\Models\Akuntansi\AkunAkuntansi;
 use Illuminate\Database\Seeder;
 
 class ChartOfAccountsSeeder extends Seeder
 {
     /**
-     * Bagan akun awal mengikuti kode akun yang sudah dipakai oleh
-     * src/services/accountingEngine.ts dan src/data/seedLedger.ts.
+     * Bagan akun awal mengikuti kode akun standar koperasi.
      * Seeder hanya menambah akun yang belum ada; akun yang telah disesuaikan
      * pengurus tidak ditimpa saat seeder dijalankan kembali.
      */
@@ -48,15 +47,15 @@ class ChartOfAccountsSeeder extends Seeder
         ];
 
         foreach ($accounts as [$code, $name, $type, $group, $normalBalance, $reportPosition]) {
-            AccountingAccount::query()->firstOrCreate(
-                ['code' => $code],
+            AkunAkuntansi::query()->firstOrCreate(
+                ['kode' => $code],
                 [
-                    'name' => $name,
-                    'type' => $type,
-                    'account_group' => $group,
-                    'report_position' => $reportPosition,
-                    'normal_balance' => $normalBalance,
-                    'is_active' => true,
+                    'nama' => $name,
+                    'jenis' => $type,
+                    'kelompok_akun' => $group,
+                    'posisi_laporan' => $reportPosition,
+                    'saldo_normal' => $normalBalance,
+                    'aktif' => true,
                 ]
             );
         }

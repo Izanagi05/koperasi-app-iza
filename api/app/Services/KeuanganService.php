@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\Akuntansi\AkunAkuntansi;
+use App\Models\Akuntansi\JurnalUmum;
+use App\Models\Akuntansi\PeriodeAkuntansi;
 use App\Models\Aset\InventarisAset;
 use App\Models\Aset\PenyusutanAset;
 use App\Models\Keanggotaan\Anggota;
@@ -20,11 +23,13 @@ use App\Models\Shu\PeriodeShu;
 use App\Models\Shu\SkemaShu;
 use App\Models\Simpanan\Simpanan;
 use App\Models\Simpanan\TransaksiSimpanan;
+use App\Models\Sistem\PengaturanSistem;
 use App\Models\UnitUsaha\Barang;
 use App\Models\UnitUsaha\PembelianBarang;
 use App\Models\UnitUsaha\PenjualanBarang;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Throwable;
 
 class KeuanganService
@@ -141,14 +146,113 @@ class KeuanganService
         }
 
         try {
-            return TransaksiKeuangan::create($data);
+            $trx = TransaksiKeuangan::create($data);
         } catch (\Illuminate\Database\QueryException $e) {
             // Jika terjadi 23505 (unique violation pada sequence primary key), selaraskan sequence PG lalu coba lagi sekali
             if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'transaksi_keuangan_pkey')) {
                 NomorUnikService::syncSequence('transaksi_keuangan', 'id_transaksi_keuangan');
-                return TransaksiKeuangan::create($data);
+                $trx = TransaksiKeuangan::create($data);
+            } else {
+                throw $e;
             }
-            throw $e;
+        }
+
+        // Hubungkan L2 (TransaksiKeuangan) -> L3 (JurnalUmum) secara otomatis jika status dibukukan/terverifikasi
+        if (in_array(strtolower((string) $trx->status), ['dibukukan', 'terverifikasi'], true)) {
+            self::generateAutoJournalForKeuangan($trx, $kategori);
+        }
+
+        return $trx;
+    }
+
+    /**
+     * Membuat Jurnal Umum (L3) otomatis 1-to-1 untuk TransaksiKeuangan (L2) jika terdapat PeriodeAkuntansi OPEN.
+     */
+    public static function generateAutoJournalForKeuangan(TransaksiKeuangan $trx, ?KategoriTransaksiKeuangan $kategori = null): ?JurnalUmum
+    {
+        if (JurnalUmum::where('id_transaksi_keuangan', $trx->id_transaksi_keuangan)->exists()) {
+            return null;
+        }
+
+        $nominal = (float) $trx->nominal;
+        if ($nominal <= 0) {
+            return null;
+        }
+
+        $tgl = $trx->tanggal_transaksi ? Carbon::parse($trx->tanggal_transaksi)->toDateString() : now()->toDateString();
+        $periode = PeriodeAkuntansi::where('status', 'OPEN')
+            ->whereDate('tanggal_mulai', '<=', $tgl)
+            ->whereDate('tanggal_selesai', '>=', $tgl)
+            ->first();
+
+        if (!$periode) {
+            return null;
+        }
+
+        $kategori = $kategori ?? ($trx->id_kategori_transaksi ? KategoriTransaksiKeuangan::find($trx->id_kategori_transaksi) : null);
+        $kodeKat = strtoupper((string) ($kategori?->kode ?? ''));
+        $arah = strtolower((string) ($kategori?->arah_transaksi ?? 'masuk'));
+
+        // Tentukan akun kas/bank (1101 Kas Tunai atau 1102 Bank)
+        $idAkunKasBank = $arah === 'masuk' ? $trx->id_akun_kas_tujuan : $trx->id_akun_kas_asal;
+        $akunKasModel = $idAkunKasBank ? AkunKasBank::find($idAkunKasBank) : null;
+        $kodeKasCoa = ($akunKasModel && strtolower((string) $akunKasModel->jenis) === 'bank') ? '1102' : '1101';
+
+        $kodeLawan = match ($kodeKat) {
+            'SIMPANAN_POKOK' => '3101',
+            'SIMPANAN_WAJIB' => '3102',
+            'SIMPANAN_SUKARELA', 'PENARIKAN_SIMPANAN' => '2103',
+            'PENCAIRAN_PINJAMAN', 'PEMBAYARAN_ANGSURAN' => '1201',
+            'PEMBELIAN_BARANG' => '1301',
+            'PENJUALAN_BARANG' => '4101',
+            'PEMBAYARAN_SHU' => '2101',
+            default => ($arah === 'masuk' ? '4202' : '6101'),
+        };
+
+        $coaKas = AkunAkuntansi::where('kode', $kodeKasCoa)->first();
+        $coaLawan = AkunAkuntansi::where('kode', $kodeLawan)->first();
+        if (!$coaKas || !$coaLawan) {
+            return null;
+        }
+
+        $actorId = (int) ($trx->dicatat_oleh ?: 1);
+        $debitId = $arah === 'masuk' ? $coaKas->id : $coaLawan->id;
+        $kreditId = $arah === 'masuk' ? $coaLawan->id : $coaKas->id;
+
+        try {
+            $jurnal = JurnalUmum::create([
+                'nomor' => 'JRN-AUTO-' . $trx->id_transaksi_keuangan . '-' . strtoupper(Str::random(4)),
+                'id_periode_akuntansi' => $periode->id,
+                'tanggal' => $tgl,
+                'jenis' => 'TRANSACTION',
+                'keterangan' => $trx->deskripsi ?: ('Jurnal otomatis ' . $trx->nomor_transaksi),
+                'id_transaksi_keuangan' => $trx->id_transaksi_keuangan,
+                'status' => 'POSTED',
+                'dibuat_oleh' => $actorId,
+                'diposting_oleh' => $actorId,
+                'diposting_pada' => now(),
+            ]);
+
+            $jurnal->detail()->createMany([
+                [
+                    'id_akun_akuntansi' => $debitId,
+                    'keterangan' => $trx->deskripsi,
+                    'debit' => $nominal,
+                    'kredit' => 0,
+                ],
+                [
+                    'id_akun_akuntansi' => $kreditId,
+                    'keterangan' => $trx->deskripsi,
+                    'debit' => 0,
+                    'kredit' => $nominal,
+                ],
+            ]);
+
+            return $jurnal;
+        } catch (Throwable $e) {
+            NomorUnikService::syncSequence('jurnal_umum', 'id');
+            NomorUnikService::syncSequence('detail_jurnal_umum', 'id');
+            return null;
         }
     }
 
@@ -331,7 +435,7 @@ class KeuanganService
     /**
      * Otomatis catat Transaksi Keuangan dari Pembelian Barang Dagangan (Uang Kas Keluar).
      */
-    public static function recordPembelianBarang(PembelianBarang $pembelian, ?int $userId = null): ?TransaksiKeuangan
+    public static function recordPembelianBarang(PembelianBarang $pembelian, ?int $userId = null, ?int $idAkunKasBank = null): ?TransaksiKeuangan
     {
         if ($pembelian->id_transaksi_keuangan) {
             return TransaksiKeuangan::find($pembelian->id_transaksi_keuangan);
@@ -345,7 +449,7 @@ class KeuanganService
         $deskripsi = sprintf('Pembelian Barang Dagang %s - Pemasok: %s', $pembelian->nomor_pembelian, $pembelian->nama_pemasok ?? 'Umum');
         $catatUser = $userId ?? $pembelian->dicatat_oleh ?? 1;
 
-        $keuangan = self::catatTransaksiKeuangan([
+        $payload = [
             'id_kategori_transaksi' => $kategori ? $kategori->id_kategori_transaksi : 9,
             'nominal' => $pembelian->total_pembelian,
             'tanggal_transaksi' => $pembelian->tanggal_pembelian ?? now()->toDateString(),
@@ -357,7 +461,12 @@ class KeuanganService
             'dicatat_oleh' => $catatUser,
             'diverifikasi_oleh' => $catatUser,
             'diverifikasi_pada' => now(),
-        ]);
+        ];
+        if ($idAkunKasBank && $idAkunKasBank > 0) {
+            $payload['id_akun_kas_asal'] = $idAkunKasBank;
+        }
+
+        $keuangan = self::catatTransaksiKeuangan($payload);
 
         $pembelian->update(['id_transaksi_keuangan' => $keuangan->id_transaksi_keuangan]);
 
@@ -367,7 +476,7 @@ class KeuanganService
     /**
      * Otomatis catat Transaksi Keuangan dari Penjualan Barang Dagangan (Uang Kas Masuk).
      */
-    public static function recordPenjualanBarang(PenjualanBarang $penjualan, ?int $userId = null): ?TransaksiKeuangan
+    public static function recordPenjualanBarang(PenjualanBarang $penjualan, ?int $userId = null, ?int $idAkunKasBank = null): ?TransaksiKeuangan
     {
         if ($penjualan->id_transaksi_keuangan) {
             return TransaksiKeuangan::find($penjualan->id_transaksi_keuangan);
@@ -382,7 +491,7 @@ class KeuanganService
         $deskripsi = sprintf('Penjualan Barang Toko %s - Pembeli: %s', $penjualan->nomor_penjualan, $namaPembeli);
         $catatUser = $userId ?? $penjualan->dicatat_oleh ?? 1;
 
-        $keuangan = self::catatTransaksiKeuangan([
+        $payload = [
             'id_kategori_transaksi' => $kategori ? $kategori->id_kategori_transaksi : 8,
             'nominal' => $penjualan->total_penjualan,
             'tanggal_transaksi' => $penjualan->tanggal_penjualan ?? now()->toDateString(),
@@ -394,7 +503,12 @@ class KeuanganService
             'dicatat_oleh' => $catatUser,
             'diverifikasi_oleh' => $catatUser,
             'diverifikasi_pada' => now(),
-        ]);
+        ];
+        if ($idAkunKasBank && $idAkunKasBank > 0) {
+            $payload['id_akun_kas_tujuan'] = $idAkunKasBank;
+        }
+
+        $keuangan = self::catatTransaksiKeuangan($payload);
 
         $penjualan->update(['id_transaksi_keuangan' => $keuangan->id_transaksi_keuangan]);
 
@@ -404,7 +518,7 @@ class KeuanganService
     /**
      * Otomatis catat Transaksi Keuangan dari Pembayaran SHU (Uang Kas Keluar).
      */
-    public static function recordPembayaranShu(PembayaranShu $pembayaranShu, ?int $userId = null): ?TransaksiKeuangan
+    public static function recordPembayaranShu(PembayaranShu $pembayaranShu, ?int $userId = null, ?int $idAkunKasBank = null): ?TransaksiKeuangan
     {
         if ($pembayaranShu->id_transaksi_keuangan) {
             return TransaksiKeuangan::find($pembayaranShu->id_transaksi_keuangan);
@@ -420,7 +534,7 @@ class KeuanganService
         $deskripsi = sprintf('Pembayaran SHU kepada %s (Ref: %s)', $namaPenerima, $pembayaranShu->nomor_referensi ?? '-');
         $catatUser = $userId ?? $pembayaranShu->dicatat_oleh ?? 1;
 
-        $keuangan = self::catatTransaksiKeuangan([
+        $payload = [
             'id_kategori_transaksi' => $kategori ? $kategori->id_kategori_transaksi : 13,
             'nominal' => $pembayaranShu->nominal_pembayaran,
             'tanggal_transaksi' => $pembayaranShu->tanggal_pembayaran ?? now()->toDateString(),
@@ -432,7 +546,12 @@ class KeuanganService
             'dicatat_oleh' => $catatUser,
             'diverifikasi_oleh' => $pembayaranShu->diverifikasi_oleh ?? $catatUser,
             'diverifikasi_pada' => now(),
-        ]);
+        ];
+        if ($idAkunKasBank && $idAkunKasBank > 0) {
+            $payload['id_akun_kas_asal'] = $idAkunKasBank;
+        }
+
+        $keuangan = self::catatTransaksiKeuangan($payload);
 
         $pembayaranShu->update(['id_transaksi_keuangan' => $keuangan->id_transaksi_keuangan]);
 
@@ -542,41 +661,109 @@ class KeuanganService
     }
 
     /**
-     * Hitung otomatis Penyusutan Aset Tetap Tahunan.
+     * Hitung otomatis Penyusutan Aset Tetap Tahunan (bcmath + jurnal DEPRECIATION).
      */
     public static function processPenyusutanTahunan(int $tahunBuku): array
     {
-        $assets = InventarisAset::where('status', 'aktif')->get();
-        $results = [];
+        return DB::transaction(function () use ($tahunBuku) {
+            $assets = InventarisAset::where('status', 'aktif')->lockForUpdate()->get();
+            $results = [];
+            $totalBebanTahun = '0.00';
 
-        foreach ($assets as $asset) {
-            $umur = max(1, (int) $asset->umur_manfaat_tahun);
-            $bebanTahunan = round((float) $asset->nilai_perolehan / $umur, 2);
+            foreach ($assets as $asset) {
+                $umur = max(1, (int) $asset->umur_manfaat_tahun);
+                $nilaiPerolehan = number_format((float) $asset->nilai_perolehan, 2, '.', '');
+                $bebanTahunan = bcdiv($nilaiPerolehan, (string) $umur, 2);
 
-            // Cek akumulasi tahun sebelumnya
-            $akumulasiSebelumnya = (float) PenyusutanAset::where('id_aset', $asset->id_aset)
-                ->where('tahun_buku', '<', $tahunBuku)
-                ->sum('beban_penyusutan') + (float) $asset->akumulasi_penyusutan_awal;
+                $akumulasiPrevSum = number_format((float) PenyusutanAset::where('id_aset', $asset->id_aset)
+                    ->where('tahun_buku', '<', $tahunBuku)
+                    ->sum('beban_penyusutan'), 2, '.', '');
+                $akumulasiAwal = number_format((float) $asset->akumulasi_penyusutan_awal, 2, '.', '');
+                $akumulasiSebelumnya = bcadd($akumulasiPrevSum, $akumulasiAwal, 2);
 
-            $akumulasiAkhir = min((float) $asset->nilai_perolehan, $akumulasiSebelumnya + $bebanTahunan);
-            $nilaiBukuAkhir = max(0, (float) $asset->nilai_perolehan - $akumulasiAkhir);
+                $kandidatAkhir = bcadd($akumulasiSebelumnya, $bebanTahunan, 2);
+                if (bccomp($kandidatAkhir, $nilaiPerolehan, 2) > 0) {
+                    $bebanTahunan = bccomp($nilaiPerolehan, $akumulasiSebelumnya, 2) > 0
+                        ? bcsub($nilaiPerolehan, $akumulasiSebelumnya, 2)
+                        : '0.00';
+                    $akumulasiAkhir = $nilaiPerolehan;
+                } else {
+                    $akumulasiAkhir = $kandidatAkhir;
+                }
 
-            $penyusutan = PenyusutanAset::updateOrCreate(
-                [
-                    'id_aset' => $asset->id_aset,
-                    'tahun_buku' => $tahunBuku,
-                ],
-                [
-                    'beban_penyusutan' => $bebanTahunan,
-                    'akumulasi_akhir' => $akumulasiAkhir,
-                    'nilai_buku_akhir' => $nilaiBukuAkhir,
-                ]
-            );
+                $nilaiBukuAkhir = bcsub($nilaiPerolehan, $akumulasiAkhir, 2);
+                if (bccomp($nilaiBukuAkhir, '0.00', 2) < 0) {
+                    $nilaiBukuAkhir = '0.00';
+                }
 
-            $results[] = $penyusutan;
-        }
+                try {
+                    $penyusutan = PenyusutanAset::updateOrCreate(
+                        [
+                            'id_aset' => $asset->id_aset,
+                            'tahun_buku' => $tahunBuku,
+                        ],
+                        [
+                            'beban_penyusutan' => $bebanTahunan,
+                            'akumulasi_akhir' => $akumulasiAkhir,
+                            'nilai_buku_akhir' => $nilaiBukuAkhir,
+                        ]
+                    );
+                } catch (\Illuminate\Database\QueryException $e) {
+                    NomorUnikService::syncSequence('penyusutan_aset', 'id_penyusutan_aset');
+                    $penyusutan = PenyusutanAset::updateOrCreate(
+                        [
+                            'id_aset' => $asset->id_aset,
+                            'tahun_buku' => $tahunBuku,
+                        ],
+                        [
+                            'beban_penyusutan' => $bebanTahunan,
+                            'akumulasi_akhir' => $akumulasiAkhir,
+                            'nilai_buku_akhir' => $nilaiBukuAkhir,
+                        ]
+                    );
+                }
 
-        return $results;
+                $totalBebanTahun = bcadd($totalBebanTahun, $bebanTahunan, 2);
+                $results[] = $penyusutan->load('aset');
+            }
+
+            // Buat jurnal DEPRECIATION jika total beban > 0 dan periode OPEN tersedia
+            if (bccomp($totalBebanTahun, '0.00', 2) > 0) {
+                $tgl = "{$tahunBuku}-12-31";
+                $periode = PeriodeAkuntansi::where('status', 'OPEN')
+                    ->whereDate('tanggal_mulai', '<=', $tgl)
+                    ->whereDate('tanggal_selesai', '>=', $tgl)
+                    ->first();
+                $coaBeban = AkunAkuntansi::where('kode', '6108')->first();
+                $coaAkum = AkunAkuntansi::where('kode', '1402')->first();
+
+                if ($periode && $coaBeban && $coaAkum) {
+                    $already = JurnalUmum::where('id_periode_akuntansi', $periode->id)
+                        ->where('jenis', 'DEPRECIATION')
+                        ->whereDate('tanggal', $tgl)
+                        ->exists();
+                    if (!$already) {
+                        $jurnal = JurnalUmum::create([
+                            'nomor' => 'JRN-DEP-' . $tahunBuku . '-' . strtoupper(Str::random(4)),
+                            'id_periode_akuntansi' => $periode->id,
+                            'tanggal' => $tgl,
+                            'jenis' => 'DEPRECIATION',
+                            'keterangan' => "Penyusutan Aset Tetap Tahun Buku {$tahunBuku}",
+                            'status' => 'POSTED',
+                            'dibuat_oleh' => 1,
+                            'diposting_oleh' => 1,
+                            'diposting_pada' => now(),
+                        ]);
+                        $jurnal->detail()->createMany([
+                            ['id_akun_akuntansi' => $coaBeban->id, 'keterangan' => "Beban Penyusutan {$tahunBuku}", 'debit' => (float) $totalBebanTahun, 'kredit' => 0],
+                            ['id_akun_akuntansi' => $coaAkum->id, 'keterangan' => "Akumulasi Penyusutan {$tahunBuku}", 'debit' => 0, 'kredit' => (float) $totalBebanTahun],
+                        ]);
+                    }
+                }
+            }
+
+            return $results;
+        });
     }
 
     /**
@@ -632,8 +819,47 @@ class KeuanganService
                 ]);
             }
 
-            // 2. Hitung Pembagian Anggota jika daftar members disertakan
+            // 2. Hitung Pembagian Anggota (gunakan daftar members dari payload atau hitung otomatis dari DB)
             $membersData = $payload['members'] ?? $payload['anggota'] ?? [];
+            if (empty($membersData)) {
+                $yr = (int) $periode->tahun_buku;
+                $startDt = "{$yr}-01-01";
+                $endDt = "{$yr}-12-31";
+                $membersData = Anggota::where('status_keanggotaan', 'aktif')->get()->map(function ($m) use ($startDt, $endDt) {
+                    $basic = (float) DB::table('transaksi_simpanan as ts')
+                        ->join('simpanan as s', 'ts.id_simpanan', '=', 's.id_simpanan')
+                        ->join('jenis_simpanan as js', 's.id_jenis_simpanan', '=', 'js.id_jenis_simpanan')
+                        ->where('ts.id_anggota', $m->id_anggota)->where('ts.status', 'diterima')
+                        ->whereRaw("UPPER(js.kode) = 'POKOK'")->whereDate('ts.tanggal_pembayaran', '<=', $endDt)
+                        ->selectRaw("COALESCE(SUM(CASE WHEN ts.jenis_transaksi = 'setor' THEN ts.nominal ELSE -ts.nominal END), 0) as t")->value('t');
+                    $wajib = (float) DB::table('transaksi_simpanan as ts')
+                        ->join('simpanan as s', 'ts.id_simpanan', '=', 's.id_simpanan')
+                        ->join('jenis_simpanan as js', 's.id_jenis_simpanan', '=', 'js.id_jenis_simpanan')
+                        ->where('ts.id_anggota', $m->id_anggota)->where('ts.status', 'diterima')
+                        ->whereRaw("UPPER(js.kode) = 'WAJIB'")->whereDate('ts.tanggal_pembayaran', '<=', $endDt)
+                        ->selectRaw("COALESCE(SUM(CASE WHEN ts.jenis_transaksi = 'setor' THEN ts.nominal ELSE -ts.nominal END), 0) as t")->value('t');
+                    $jasa = (float) DB::table('detail_pembayaran_pinjaman as dpp')
+                        ->join('pembayaran_pinjaman as pp', 'dpp.id_pembayaran_pinjaman', '=', 'pp.id_pembayaran_pinjaman')
+                        ->join('pinjaman as p', 'pp.id_pinjaman', '=', 'p.id_pinjaman')
+                        ->where('p.id_anggota', $m->id_anggota)->whereIn('dpp.jenis_komponen', ['jasa', 'administrasi'])
+                        ->whereBetween('pp.tanggal_pembayaran', [$startDt, $endDt])->sum('dpp.nominal');
+                    $beli = (float) DB::table('penjualan_barang')
+                        ->where('id_anggota', $m->id_anggota)->whereIn('status', ['selesai', 'completed', 'POSTED'])
+                        ->whereBetween('tanggal_penjualan', [$startDt, $endDt])->sum('total_penjualan');
+                    return [
+                        'memberId' => (string) $m->id_anggota,
+                        'name' => $m->nama_lengkap,
+                        'basicSavings' => max(0.0, $basic),
+                        'mandatorySavings' => max(0.0, $wajib),
+                        'loanService' => max(0.0, $jasa),
+                        'purchases' => max(0.0, $beli),
+                    ];
+                })->all();
+            }
+
+            $taxRatePersen = (float) (PengaturanSistem::where('kunci', 'pajak_shu_anggota_persen')->value('nilai') ?? 10.0);
+            $taxMultiplier = max(0.0, $taxRatePersen / 100.0);
+
             if (!empty($membersData)) {
                 $totSimpanan = 0;
                 $totJasaPinjaman = 0;
@@ -646,9 +872,12 @@ class KeuanganService
                 }
 
                 // Cari alokasi komponen anggota
-                $kompSimpanan = $komponenList->firstWhere('kode_komponen', 'ANGGOTA_SIMPANAN');
-                $kompPinjaman = $komponenList->firstWhere('kode_komponen', 'ANGGOTA_PINJAMAN');
-                $kompPembelian = $komponenList->firstWhere('kode_komponen', 'ANGGOTA_PEMBELIAN');
+                $kompSimpanan = $komponenList->firstWhere('kode_komponen', 'ANGGOTA_SIMPANAN')
+                    ?? $komponenList->first(fn ($k) => strtoupper((string) $k->distribution_method) === 'SAVINGS');
+                $kompPinjaman = $komponenList->firstWhere('kode_komponen', 'ANGGOTA_PINJAMAN')
+                    ?? $komponenList->first(fn ($k) => strtoupper((string) $k->distribution_method) === 'LOAN_SERVICE');
+                $kompPembelian = $komponenList->firstWhere('kode_komponen', 'ANGGOTA_PEMBELIAN')
+                    ?? $komponenList->first(fn ($k) => strtoupper((string) $k->distribution_method) === 'PURCHASES');
 
                 $allocSimpanan = $kompSimpanan ? ($alokasiMap[$kompSimpanan->id_komponen] ?? 0) : 0;
                 $allocPinjaman = $kompPinjaman ? ($alokasiMap[$kompPinjaman->id_komponen] ?? 0) : 0;
@@ -667,8 +896,8 @@ class KeuanganService
                     $shareBeli = $totPembelian > 0 ? ($beliAnggota / $totPembelian) * $allocPembelian : 0;
 
                     $bruto = round($shareSimp + $sharePinj + $shareBeli, 2);
-                    $pajakMember = round($bruto * 0.10, 2); // Pajak 10% atas SHU anggota
-                    $bersih = max(0, $bruto - $pajakMember);
+                    $pajakMember = round($bruto * $taxMultiplier, 2);
+                    $bersih = max(0, round($bruto - $pajakMember, 2));
 
                     $penerima = HasilShuPenerima::create([
                         'id_periode_shu' => $periodeId,
@@ -711,6 +940,36 @@ class KeuanganService
                             'nominal_shu' => round($shareBeli, 2),
                         ]);
                     }
+                }
+            }
+
+            // 3. Simpan Penerima Non-Anggota (pengurus, pengawas, karyawan, dana)
+            foreach ($komponenList as $k) {
+                $jenisPenerima = strtolower((string) $k->jenis_penerima);
+                if (in_array($jenisPenerima, ['pengurus', 'pengawas', 'karyawan', 'dana'], true)) {
+                    $allocNom = (float) ($alokasiMap[$k->id_komponen] ?? 0);
+                    if ($allocNom <= 0) {
+                        continue;
+                    }
+                    $penerimaNon = HasilShuPenerima::create([
+                        'id_periode_shu' => $periodeId,
+                        'id_anggota' => null,
+                        'id_pengguna' => null,
+                        'jenis_penerima' => $jenisPenerima,
+                        'nama_penerima_snapshot' => $k->nama_komponen,
+                        'nominal_shu_bruto' => $allocNom,
+                        'potongan_pajak' => 0,
+                        'nominal_shu_bersih' => $allocNom,
+                        'total_dibayar' => 0,
+                        'status_pembayaran' => 'belum',
+                    ]);
+                    DetailHasilShu::create([
+                        'id_hasil_shu' => $penerimaNon->id_hasil_shu,
+                        'id_komponen' => $k->id_komponen,
+                        'nilai_basis_penerima' => $allocNom,
+                        'total_basis_komponen' => $allocNom,
+                        'nominal_shu' => $allocNom,
+                    ]);
                 }
             }
 

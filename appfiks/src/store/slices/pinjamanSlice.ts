@@ -35,6 +35,33 @@ function getErrorMessage(error: unknown): string {
     : "Terjadi kesalahan saat memproses data pinjaman.";
 }
 
+function mergePinjamanItem(
+  existingItem: Pinjaman | null | undefined,
+  updatedItem: Pinjaman,
+): Pinjaman {
+  if (!existingItem) {
+    return updatedItem;
+  }
+  return {
+    ...existingItem,
+    ...updatedItem,
+    anggota: updatedItem.anggota ?? existingItem.anggota,
+    jenis_pinjaman: updatedItem.jenis_pinjaman ?? existingItem.jenis_pinjaman,
+    periode:
+      updatedItem.periode && updatedItem.periode.length > 0
+        ? updatedItem.periode
+        : existingItem.periode,
+    pencairan:
+      updatedItem.pencairan && updatedItem.pencairan.length > 0
+        ? updatedItem.pencairan
+        : existingItem.pencairan,
+    pembayaran:
+      updatedItem.pembayaran && updatedItem.pembayaran.length > 0
+        ? updatedItem.pembayaran
+        : existingItem.pembayaran,
+  };
+}
+
 // # FETCH DATA PINJAMAN
 
 export const fetchPinjaman = createAsyncThunk<
@@ -139,7 +166,7 @@ export const createPinjamanDariPengurus = createAsyncThunk<
       const response = await pinjamanApi.storeDariPengurus(data);
 
       // Refresh list agar data mengikuti struktur response GET, termasuk relasi periode.
-      dispatch(fetchPinjaman());
+      void dispatch(fetchPinjaman({ force: true }));
 
       return response;
     } catch (error) {
@@ -200,7 +227,7 @@ export const approvePinjamanApplication = createAsyncThunk<
       jumlah_pokok_disetujui,
       tenor_bulan_disetujui,
     },
-    { rejectWithValue },
+    { rejectWithValue, dispatch },
   ) => {
     try {
       const data: ApprovePinjamanDto = {
@@ -208,7 +235,9 @@ export const approvePinjamanApplication = createAsyncThunk<
         tenor_bulan_disetujui,
       };
 
-      return await pinjamanApi.approve(pinjamanId, data);
+      const response = await pinjamanApi.approve(pinjamanId, data);
+      void dispatch(fetchPinjaman({ force: true }));
+      return response;
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
@@ -224,9 +253,11 @@ export const reviewPinjamanApplication = createAsyncThunk<
   PinjamanThunkConfig
 >(
   "pinjaman/reviewLoanApplication",
-  async ({ loanId: pinjamanId }, { rejectWithValue }) => {
+  async ({ loanId: pinjamanId }, { rejectWithValue, dispatch }) => {
     try {
-      return await pinjamanApi.approve(pinjamanId, {});
+      const response = await pinjamanApi.approve(pinjamanId, {});
+      void dispatch(fetchPinjaman({ force: true }));
+      return response;
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
@@ -241,9 +272,11 @@ export const rejectPinjamanApplication = createAsyncThunk<
   PinjamanThunkConfig
 >(
   "pinjaman/rejectLoanApplication",
-  async ({ loanId: pinjamanId }, { rejectWithValue }) => {
+  async ({ loanId: pinjamanId }, { rejectWithValue, dispatch }) => {
     try {
-      return await pinjamanApi.reject(pinjamanId);
+      const response = await pinjamanApi.reject(pinjamanId);
+      void dispatch(fetchPinjaman({ force: true }));
+      return response;
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
@@ -258,9 +291,11 @@ export const cancelPinjamanApplication = createAsyncThunk<
   PinjamanThunkConfig
 >(
   "pinjaman/cancelLoanApplication",
-  async ({ loanId: pinjamanId }, { rejectWithValue }) => {
+  async ({ loanId: pinjamanId }, { rejectWithValue, dispatch }) => {
     try {
-      return await pinjamanApi.cancel(pinjamanId);
+      const response = await pinjamanApi.cancel(pinjamanId);
+      void dispatch(fetchPinjaman({ force: true }));
+      return response;
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
@@ -322,9 +357,9 @@ export const disbursePinjaman = createAsyncThunk<
        * Refresh cache daftar dan detail agar data pinjaman
        * mengikuti hasil proses pencairan dari backend.
        */
-      dispatch(fetchPinjaman());
-      dispatch(fetchPinjamanSaya());
-      dispatch(fetchPinjamanDetail(pinjamanId));
+      void dispatch(fetchPinjaman({ force: true }));
+      void dispatch(fetchPinjamanSaya({ force: true }));
+      void dispatch(fetchPinjamanDetail(pinjamanId));
 
       return response;
     } catch (error) {
@@ -766,9 +801,23 @@ const pinjamanSlice = createSlice({
         state.error = null;
       })
 
-      .addCase(createPinjamanDariPengurus.fulfilled, (state) => {
+      .addCase(createPinjamanDariPengurus.fulfilled, (state, action) => {
         state.loadingCreate = false;
         state.error = null;
+
+        if (action.payload && action.payload.id_pinjaman) {
+          const index = state.allItems.findIndex(
+            (item) => item.id_pinjaman === action.payload.id_pinjaman,
+          );
+          if (index >= 0) {
+            state.allItems[index] = mergePinjamanItem(
+              state.allItems[index],
+              action.payload,
+            );
+          } else {
+            state.allItems = [action.payload, ...state.allItems];
+          }
+        }
       })
 
       .addCase(createPinjamanDariPengurus.rejected, (state, action) => {
@@ -789,19 +838,29 @@ const pinjamanSlice = createSlice({
       .addCase(applyForPinjaman.fulfilled, (state, action) => {
         state.loadingMutation = false;
 
-        state.allItems = [
-          action.payload,
-          ...state.allItems.filter(
-            (item) => item.id_pinjaman !== action.payload.id_pinjaman,
-          ),
-        ];
+        const indexAll = state.allItems.findIndex(
+          (item) => item.id_pinjaman === action.payload.id_pinjaman,
+        );
+        if (indexAll >= 0) {
+          state.allItems[indexAll] = mergePinjamanItem(
+            state.allItems[indexAll],
+            action.payload,
+          );
+        } else {
+          state.allItems = [action.payload, ...state.allItems];
+        }
 
-        state.myItems = [
-          action.payload,
-          ...state.myItems.filter(
-            (item) => item.id_pinjaman !== action.payload.id_pinjaman,
-          ),
-        ];
+        const indexMy = state.myItems.findIndex(
+          (item) => item.id_pinjaman === action.payload.id_pinjaman,
+        );
+        if (indexMy >= 0) {
+          state.myItems[indexMy] = mergePinjamanItem(
+            state.myItems[indexMy],
+            action.payload,
+          );
+        } else {
+          state.myItems = [action.payload, ...state.myItems];
+        }
       })
 
       .addCase(applyForPinjaman.rejected, (state, action) => {
@@ -824,20 +883,20 @@ const pinjamanSlice = createSlice({
 
         state.allItems = state.allItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         state.myItems = state.myItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         if (
           state.detail?.id_pinjaman === action.payload.id_pinjaman
         ) {
-          state.detail = action.payload;
+          state.detail = mergePinjamanItem(state.detail, action.payload);
         }
       })
 
@@ -1006,20 +1065,20 @@ const pinjamanSlice = createSlice({
 
         state.allItems = state.allItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         state.myItems = state.myItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         if (
           state.detail?.id_pinjaman === action.payload.id_pinjaman
         ) {
-          state.detail = action.payload;
+          state.detail = mergePinjamanItem(state.detail, action.payload);
         }
       })
 
@@ -1043,20 +1102,20 @@ const pinjamanSlice = createSlice({
 
         state.allItems = state.allItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         state.myItems = state.myItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         if (
           state.detail?.id_pinjaman === action.payload.id_pinjaman
         ) {
-          state.detail = action.payload;
+          state.detail = mergePinjamanItem(state.detail, action.payload);
         }
       })
 
@@ -1080,20 +1139,20 @@ const pinjamanSlice = createSlice({
 
         state.allItems = state.allItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         state.myItems = state.myItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         if (
           state.detail?.id_pinjaman === action.payload.id_pinjaman
         ) {
-          state.detail = action.payload;
+          state.detail = mergePinjamanItem(state.detail, action.payload);
         }
       })
 
@@ -1117,20 +1176,20 @@ const pinjamanSlice = createSlice({
 
         state.allItems = state.allItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         state.myItems = state.myItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         if (
           state.detail?.id_pinjaman === action.payload.id_pinjaman
         ) {
-          state.detail = action.payload;
+          state.detail = mergePinjamanItem(state.detail, action.payload);
         }
       })
 
@@ -1187,20 +1246,20 @@ const pinjamanSlice = createSlice({
 
         state.allItems = state.allItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         state.myItems = state.myItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         if (
           state.detail?.id_pinjaman === action.payload.id_pinjaman
         ) {
-          state.detail = action.payload;
+          state.detail = mergePinjamanItem(state.detail, action.payload);
         }
       })
 
@@ -1224,20 +1283,20 @@ const pinjamanSlice = createSlice({
 
         state.allItems = state.allItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         state.myItems = state.myItems.map((item) =>
           item.id_pinjaman === action.payload.id_pinjaman
-            ? action.payload
+            ? mergePinjamanItem(item, action.payload)
             : item,
         );
 
         if (
           state.detail?.id_pinjaman === action.payload.id_pinjaman
         ) {
-          state.detail = action.payload;
+          state.detail = mergePinjamanItem(state.detail, action.payload);
         }
       })
 

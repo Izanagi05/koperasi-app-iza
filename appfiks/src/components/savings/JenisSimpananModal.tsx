@@ -15,7 +15,9 @@ export interface JenisSimpananFormValues {
   nama: string;
   deskripsi: string;
   nominal_standar: string;
+  minimal_setoran: string;
   wajib_dibayar: boolean;
+  bisa_ditarik: boolean;
   status_aktif: boolean;
 }
 
@@ -88,26 +90,47 @@ export function JenisSimpananFormModal({
             />
           </Field>
 
-          <Field label="Nominal Standar (Rp)">
-            <input
-              type="number"
-              min="500"
-              step="500"
-              value={form.nominal_standar}
-              onChange={(event) =>
-                onChange(
-                  "nominal_standar",
-                  event.target.value,
-                )
-              }
-              placeholder="Minimal Rp500 (kelipatan 500 perak)"
-              className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Nominal Standar (Rp)">
+              <input
+                type="number"
+                min="0"
+                step="500"
+                value={form.nominal_standar}
+                onChange={(event) =>
+                  onChange(
+                    "nominal_standar",
+                    event.target.value,
+                  )
+                }
+                placeholder="Misal 50.000 (0 jika fleksibel)"
+                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+              />
+              <p className="text-[11px] text-[#7A857F] mt-1">
+                Patokan nominal default (kelipatan 500 perak).
+              </p>
+            </Field>
 
-            <p className="text-[11px] text-[#7A857F] mt-1">
-              Minimal pembulatan kelipatan Rp 500. Khusus Simpanan Pokok minimal Rp 5.000. Pecahan/koma otomatis dibulatkan.
-            </p>
-          </Field>
+            <Field label="Minimal Setoran (Rp)">
+              <input
+                type="number"
+                min="0"
+                step="500"
+                value={form.minimal_setoran}
+                onChange={(event) =>
+                  onChange(
+                    "minimal_setoran",
+                    event.target.value,
+                  )
+                }
+                placeholder="Minimal setoran (Rp)"
+                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+              />
+              <p className="text-[11px] text-[#7A857F] mt-1">
+                Batas nominal minimum setiap kali melakukan setoran.
+              </p>
+            </Field>
+          </div>
 
           <div className="space-y-3 rounded-xl border border-[#DCE3DE] p-3">
             <label className="flex items-start gap-2 font-medium text-[#17211C] cursor-pointer">
@@ -127,7 +150,29 @@ export function JenisSimpananFormModal({
                 Wajib Dibayar
 
                 <span className="block text-[11px] text-[#7A857F] font-normal mt-0.5">
-                  Simpanan ini merupakan kewajiban pembayaran anggota.
+                  Simpanan ini merupakan kewajiban pembayaran rutin anggota.
+                </span>
+              </span>
+            </label>
+
+            <label className="flex items-start gap-2 font-medium text-[#17211C] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.bisa_ditarik}
+                onChange={(event) =>
+                  onChange(
+                    "bisa_ditarik",
+                    event.target.checked,
+                  )
+                }
+                className="mt-0.5 accent-[#09A46E]"
+              />
+
+              <span>
+                Boleh Ditarik oleh Anggota
+
+                <span className="block text-[11px] text-[#7A857F] font-normal mt-0.5">
+                  Jika dicentang, anggota berhak mengajukan penarikan dari saldo simpanan ini (misal: Sukarela/THR).
                 </span>
               </span>
             </label>

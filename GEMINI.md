@@ -169,7 +169,7 @@ valid ⇔ 0 < nominal ≤ batas_maksimal_input
 
 ## 12. Wajib: perbarui pelacak setelah tugas selesai
 
-Setiap kali agen **selesai mengerjakan tugas dan lolos verifikasi terminal** (mis. `php artisan test`, `php -l`, `php artisan route:list`, migrasi berhasil — sesuai tugas), agen **WAJIB**, sebelum melapor selesai:
+Setiap kali agen **selesai mengerjakan tugas dan lolos verifikasi terminal** (mis. `php -l`, `php artisan route:list`, `npm run build`, migrasi berhasil — sesuai tugas; lihat §13 untuk kebijakan hold unit test):
 
 1. **`PROGRESS.md`** (root proyek): ubah `- [ ]` → `- [x]` hanya untuk item yang benar-benar selesai dan terverifikasi; perbarui catatan item yang berubah status (🟡/⚠️/🔎); tambah item baru bila tugas menambah fitur; perbarui "Ringkasan" dan "Gap P0".
 2. **`CHANGELOG.md`** (root proyek): tambahkan entri di bagian `[Unreleased]` dengan kategori yang sesuai (Ditambahkan/Diubah/Diperbaiki/Dihapus/Keamanan), sebutkan file/endpoint yang disentuh dan perintah verifikasi yang dijalankan. Pindahkan item dari "Diketahui (Known Issues)" bila sudah diperbaiki.
@@ -179,3 +179,19 @@ Aturan tambahan:
 - Jangan menandai fitur selesai hanya berdasarkan perubahan frontend (§2 aturan 4).
 - Sebutkan ID requirement `PRD.md` (REQ-*/AC-*) yang terdampak pada kedua file bila ada.
 - Tugas dianggap belum selesai bila kedua file ini belum diperbarui.
+
+## 13. Kebijakan Eksekusi Pengujian & Penghematan Token (WAJIB)
+
+1. **HOLD Unit Test / Automated Test Suite (`php artisan test`):**
+   - **Dilarang** menjalankan unit test suite / automated test Laravel secara langsung/serentak setiap kali ada perbaikan bug kecil atau permintaan fitur satuan, guna menghemat token dan waktu eksekusi.
+   - Kumpulkan (batch) skenario test terlebih dahulu dan simpan dalam register pengujian.
+2. **Kapan Test Suite Dijalankan:**
+   - Test suite unit/feature baru dijalankan **HANYA KETIKA**:
+     a) Progres implementasi sistem sudah dinyatakan hampir 100% selesai, **DAN**
+     b) **User secara eksplisit meminta** pengujian dijalankan.
+3. **Verifikasi Mandiri Bebas Regresi (Non-Token-Heavy):**
+   - Selama fase pengembangan/perbaikan bug, tetap **wajib memastikan bug benar-benar teratasi** dan tidak memicu efek samping (regresi) pada modul lain dengan metode hemat token:
+     - Linting sintaks cepat: `php -l <path-to-file>`
+     - Verifikasi rute: `php artisan route:list` (jika route disentuh)
+     - Pemeriksaan kompilasi frontend: `npm --prefix appfiks run build` (jika UI/tipe data disentuh)
+     - Analisis logika kode mendalam, boundary checks, dan verifikasi relasi database.

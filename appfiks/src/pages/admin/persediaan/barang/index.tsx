@@ -31,11 +31,15 @@ export default function AdminPersediaanBarangIndexPage() {
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isAdjusting, setIsAdjusting] = useState(false);
-useEffect(() => {
-  void dispatch(fetchPersediaanCategories());
-  void dispatch(fetchPersediaanItems());
-}, [dispatch]);
-  const catName = (id?: string) => persediaan.categories.find((c) => c.id === id)?.name ?? "-";
+  const safeCategories = Array.isArray(persediaan.categories) ? persediaan.categories : [];
+  const safeItems = Array.isArray(persediaan.items) ? persediaan.items : [];
+
+  useEffect(() => {
+    void dispatch(fetchPersediaanCategories());
+    void dispatch(fetchPersediaanItems());
+  }, [dispatch]);
+
+  const catName = (id?: string) => safeCategories.find((c) => String(c.id) === String(id))?.name ?? "-";
   const columns: Column<MerchandiseItem>[] = [
     { key: "c", header: "Kode", render: (i) => <span className="font-mono font-semibold text-[#09A46E]">{i.code}</span> },
     { key: "n", header: "Barang", render: (i) => <div><div className="font-semibold text-[#17211C]">{i.name}</div><div className="text-[10px] text-[#7A857F]">{catName(i.categoryId)}</div></div> },
@@ -89,7 +93,7 @@ useEffect(() => {
       {notice}
       <Card>
         <DataTable
-          rows={persediaan.items}
+          rows={safeItems}
           columns={columns}
           rowKey={(i) => i.id}
           searchText={(i) => `${i.code} ${i.name}`}
@@ -106,7 +110,7 @@ useEffect(() => {
 
       <Modal isOpen={!!form} onClose={() => setForm(null)} title={form?.id ? "Ubah Barang" : "Tambah Barang"} maxWidth="md">
         {form && (<div className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3"><Field label="Kode"><TextInput value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="H-007" /></Field><Field label="Kategori"><SelectInput value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}><option value="">Pilih...</option>{persediaan.categories.filter((c) => c.isActive).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</SelectInput></Field></div>
+          <div className="grid grid-cols-2 gap-3"><Field label="Kode"><TextInput value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="H-007" /></Field><Field label="Kategori"><SelectInput value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}><option value="">Pilih...</option>{safeCategories.filter((c) => c.isActive).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</SelectInput></Field></div>
           <Field label="Nama Barang"><TextInput value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
           <div className="grid grid-cols-3 gap-3"><Field label="Satuan"><TextInput value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></Field><Field label="Stok Minimum"><TextInput type="number" min={0} value={form.minimumStock} onChange={(e) => setForm({ ...form, minimumStock: Number(e.target.value) })} /></Field><Field label="Harga Jual"><MoneyInput value={form.sellingPrice} onChange={(n) => setForm({ ...form, sellingPrice: n })} /></Field></div>
           {!form.id && <Field label="HPP Awal" hint="Selanjutnya diperbarui otomatis dari pembelian."><MoneyInput value={form.averageCost} onChange={(n) => setForm({ ...form, averageCost: n })} /></Field>}

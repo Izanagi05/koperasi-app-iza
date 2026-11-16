@@ -30,6 +30,74 @@ class DetailHasilShu extends Model
         'nominal_shu' => 'decimal:2',
     ];
 
+    protected $appends = [
+        'id',
+        'recipientResultId',
+        'schemeComponentId',
+        'recipientBasisAmount',
+        'collectiveBasisAmount',
+        'percentageOfParent',
+        'recipientShare',
+        'componentAllocation',
+        'shuAmount',
+    ];
+
+    public function getIdAttribute(): string
+    {
+        return (string) $this->id_detail_hasil;
+    }
+
+    public function getRecipientResultIdAttribute(): string
+    {
+        return (string) $this->id_hasil_shu;
+    }
+
+    public function getSchemeComponentIdAttribute(): string
+    {
+        return (string) $this->id_komponen;
+    }
+
+    public function getRecipientBasisAmountAttribute(): float
+    {
+        return (float) $this->nilai_basis_penerima;
+    }
+
+    public function getCollectiveBasisAmountAttribute(): float
+    {
+        return (float) $this->total_basis_komponen;
+    }
+
+    public function getPercentageOfParentAttribute(): float
+    {
+        if ($this->relationLoaded('komponen') && $this->komponen) {
+            return (float) $this->komponen->persentase;
+        }
+        return 0.0;
+    }
+
+    public function getRecipientShareAttribute(): float
+    {
+        $total = (float) $this->total_basis_komponen;
+        if ($total <= 0) {
+            return 0.0;
+        }
+        return round(((float) $this->nilai_basis_penerima / $total) * 100.0, 4);
+    }
+
+    public function getComponentAllocationAttribute(): float
+    {
+        $share = $this->getRecipientShareAttribute();
+        if ($share > 0) {
+            return round(((float) $this->nominal_shu) / ($share / 100.0), 2);
+        }
+        return (float) $this->nominal_shu;
+    }
+
+    public function getShuAmountAttribute(): float
+    {
+        return (float) $this->nominal_shu;
+    }
+
     // Relationships
 
     public function hasilShu(): BelongsTo

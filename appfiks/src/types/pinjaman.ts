@@ -76,6 +76,23 @@ export interface Pinjaman {
   completedAt?: string;
   periods: PinjamanPeriod[];
   installments: InstallmentSchedule[];
+  anggota?: {
+    id_anggota?: number | string;
+    nomor_anggota?: string;
+    nama_lengkap?: string;
+    status_keanggotaan?: string;
+  };
+  jenis_pinjaman?: {
+    id_jenis_pinjaman?: number | string;
+    nama?: string;
+    minimal_pinjaman?: number;
+    maksimal_pinjaman?: number;
+    biaya_administrasi?: number;
+    periode_biaya_bulan?: number;
+  };
+  periode?: any[];
+  pencairan?: any[];
+  pembayaran?: any[];
 }
 
 export interface PinjamanProduct {

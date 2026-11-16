@@ -41,7 +41,7 @@ export default function AdminShuPerhitunganDetailPage() {
       void dispatch(fetchShuSchemeComponents(calc.schemeId));
     }
     if (shu.recipientsCalculationId !== calc.id) return;
-    shu.recipients
+    (Array.isArray(shu.recipients) ? shu.recipients : [])
       .filter((recipient) => recipient.calculationId === calc.id)
       .forEach((recipient) => {
         void dispatch(fetchShuRecipientDetails(recipient.id));
@@ -57,15 +57,22 @@ export default function AdminShuPerhitunganDetailPage() {
 
   if (!calc) return <EmptyState title="Perhitungan Tidak Ditemukan" action={<Link to={ROUTES.admin.shu.perhitungan.root} className="text-[#09A46E] font-semibold text-sm">← Daftar perhitungan</Link>} />;
 
-  const period = shu.periods.find((p) => p.id === calc.shuPeriodId);
-  const scheme = shu.schemes.find((s) => s.id === calc.schemeId);
-  const allocs = shu.allocations.filter((a) => a.calculationId === calc.id);
-  const recipients = shu.recipients.filter((r) => r.calculationId === calc.id);
-  const comp = (cid: string) => shu.schemeComponents.find((c) => c.id === cid);
+  const safePeriods = Array.isArray(shu.periods) ? shu.periods : [];
+  const safeSchemes = Array.isArray(shu.schemes) ? shu.schemes : [];
+  const safeAllocations = Array.isArray(shu.allocations) ? shu.allocations : [];
+  const safeRecipients = Array.isArray(shu.recipients) ? shu.recipients : [];
+  const safeSchemeComponents = Array.isArray(shu.schemeComponents) ? shu.schemeComponents : [];
+  const safeRecipientDetails = Array.isArray(shu.recipientDetails) ? shu.recipientDetails : [];
+
+  const period = safePeriods.find((p) => String(p.id) === String(calc.shuPeriodId));
+  const scheme = safeSchemes.find((s) => String(s.id) === String(calc.schemeId));
+  const allocs = safeAllocations.filter((a) => String(a.calculationId) === String(calc.id));
+  const recipients = safeRecipients.filter((r) => String(r.calculationId) === String(calc.id));
+  const comp = (cid: string) => safeSchemeComponents.find((c) => String(c.id) === String(cid));
   const depth = (cid: string): number => { const c = comp(cid); return c?.parentComponentId ? 1 + depth(c.parentComponentId) : 0; };
   const anggota = recipients.filter((r) => r.recipientType === "MEMBER");
-  const compShare = (rid: string, cid: string) => shu.recipientDetails.find((x) => x.recipientResultId === rid && x.schemeComponentId === cid)?.shuAmount ?? 0;
-  const anggotaLeaves = shu.schemeComponents.filter((c) => c.schemeId === calc.schemeId && c.recipientType === "MEMBER" && c.parentComponentId);
+  const compShare = (rid: string, cid: string) => safeRecipientDetails.find((x) => String(x.recipientResultId) === String(rid) && String(x.schemeComponentId) === String(cid))?.shuAmount ?? 0;
+  const anggotaLeaves = safeSchemeComponents.filter((c) => String(c.schemeId) === String(calc.schemeId) && c.recipientType === "MEMBER" && c.parentComponentId);
   const canCalc = can("shu.manage");
   const open = !["APPROVED", "CANCELLED"].includes(calc.status);
 

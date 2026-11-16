@@ -21,6 +21,10 @@ class JenisPinjaman extends Model
         'maksimal_pinjaman',
         'biaya_administrasi',
         'periode_biaya_bulan',
+        'minimal_tenor',
+        'maksimal_tenor',
+        'persentase_jasa',
+        'denda_keterlambatan',
         'status'
     ];
 
@@ -29,6 +33,10 @@ class JenisPinjaman extends Model
         'maksimal_pinjaman' => 'decimal:2',
         'biaya_administrasi' => 'decimal:2',
         'periode_biaya_bulan' => 'integer',
+        'minimal_tenor' => 'integer',
+        'maksimal_tenor' => 'integer',
+        'persentase_jasa' => 'decimal:2',
+        'denda_keterlambatan' => 'decimal:2',
     ];
 
     // Relationships

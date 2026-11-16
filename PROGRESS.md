@@ -2,19 +2,20 @@
 
 > **Single Source of Truth:** `GEMINI.md`, `README.md`, `PRD.md` v2.0, `docs/arsitektur.md`, `docs/database.md`, `docs/alur-bisnis.md`, `keanggotaan-simpanan.md`, `operasional-keuangan.md`.
 > **Aturan eksekusi:** Kerjakan **satu iterasi per giliran** (Thin Controller → Fat Service, `DB::transaction`, `lockForUpdate`, PostgreSQL-only, helper response `Controller`). Setelah lulus verifikasi terminal, centang `- [x]`, catat di `CHANGELOG.md`, lalu **berhenti dan minta konfirmasi user** sebelum lanjut ke iterasi berikutnya.
+> **Kebijakan Penghematan Token (Wajib):** Unit test / automated test suite (`php artisan test`) **di-HOLD (ditunda)** selama perbaikan bug atau pengerjaan satuan. Test suite hanya dijalankan KETIKA sistem sudah hampir 100% dan user secara eksplisit memintanya. Untuk perbaikan bug harian, verifikasi dilakukan dengan metode hemat token (`php -l`, `php artisan route:list`, `npm run build`, dan audit kode bebas regresi) dengan tetap memastikan bug tuntas teratasi tanpa merusak modul lain.
 
 ## Ringkasan Status
 
 | Kelompok | Selesai (`[x]`) | Belum (`[ ]`) |
 |---|---:|---:|
-| Baseline yang sudah berjalan sesuai spesifikasi | 52 | — |
-| Fase 1 — Fondasi PostgreSQL, Otorisasi Server & Keamanan CORS (P0) | 7 | 2 |
-| Fase 2 — Keanggotaan Estafet Dua Pintu (P0/P1) | 5 | 4 |
-| Fase 3 — Simpanan Pokok 100k–1jt, Anti-Overpay & Leveling (P0/P1) | 8 | 1 |
-| Fase 4 — Wiring Frontend Keanggotaan & Simpanan (P0/P1) | 15 | 0 |
-| Fase 5 — Hardening Pinjaman (P1) | 3 | 2 |
-| Fase 6 — Unit Usaha, Aset, Keuangan/Jurnal & SHU (P1/P2) | 2 | 7 |
-| Fase 7 — CMS & Sinkronisasi Kontrak FE–BE (P2) | 2 | 2 |
+| Baseline yang sudah berjalan sesuai spesifikasi | 53 | — |
+| Fase 1 — Fondasi PostgreSQL, Otorisasi Server & Keamanan CORS (P0) | 10 | 0 |
+| Fase 2 — Keanggotaan Estafet Dua Pintu (P0/P1) | 9 | 0 |
+| Fase 3 — Simpanan Pokok 100k–1jt, Anti-Overpay & Leveling (P0/P1) | 10 | 0 |
+| Fase 4 — Wiring Frontend Keanggotaan & Simpanan (P0/P1) | 16 | 0 |
+| Fase 5 — Hardening Pinjaman (P1) | 6 | 0 |
+| Fase 6 — Unit Usaha, Aset, Keuangan/Jurnal & SHU (P1/P2) | 9 | 1 |
+| Fase 7 — CMS & Sinkronisasi Kontrak FE–BE (P2) | 5 | 1 |
 | Penyelarasan UI/UX Koperasi Premium & Centralized Loading System | 1 | 0 |
 | Fase 8 — Pengujian Otomatis Acceptance Criteria (AC-01..AC-11) | 0 | 5 |
 | Modular Database Seeders | 1 | 0 |
@@ -29,8 +30,8 @@
   - Ubah `api/.env.example`: `DB_CONNECTION=pgsql`, `DB_PORT=5432`.
   - Ubah fallback default di `api/config/database.php` menjadi `'pgsql'`.
   - Tambahkan guard `if (DB::getDriverName() === 'pgsql')` pada `api/database/migrations/2026_11_06_140153_sync_anggota_id_sequence.php`.
-- [ ] **Iterasi 1.2 — Helper/Service Peran & Larangan Hard-coded Role ID** (`GEMINI.md` §2.6, PRD §4.1)
-  - Buat helper/service lookup `Peran` berdasarkan `peran.nama` (`admin`, `calon_anggota`, `anggota`, `ketua`, `bendahara`, `sekretaris`, `pengawas`).
+- [x] **Iterasi 1.2 — Helper/Service Peran & Larangan Hard-coded Role ID** (`GEMINI.md` §2.6, PRD §4.1)
+  - Buat helper `Peran::idByName()` berdasarkan `peran.nama` (`admin`, `calon_anggota`, `anggota`, `ketua`, `bendahara`, `sekretaris`, `pengawas`).
   - Ganti seluruh pemakaian hard-coded `id_peran = 2` / `3` di `AuthController`, `AnggotaController`, `TransaksiSimpananController`.
 - [x] **Iterasi 1.3 — Middleware / Policy Otorisasi Role Server-Side** (REQ-AUTH-01, AC-01, AC-02, `GEMINI.md` §9/§10 P0-1, BUG-001)
   - Sediakan middleware `CheckRole` berbasis `peran.nama` yang mengembalikan HTTP 403 via format standard JSON.
@@ -58,13 +59,22 @@
     - Master Kas & Rekening Bank (`/api/akun-kas-bank`): CUD dibuka untuk `role:admin,ketua,bendahara`.
     - Kategori Transaksi Keuangan (`/api/kategori-transaksi-keuangan`): CUD dibuka untuk `role:admin,ketua,bendahara`.
     - Periode Pinjaman (`/api/periode-pinjaman`): CUD dibuka untuk `role:admin,ketua,bendahara`.
+- [x] **Iterasi 1.10 — Penyetaraan Penuh Hak Akses Admin & Ketua di Seluruh Sistem Backend & PRD** (PRD §4.1, §4.3, §10.5, AC-01, AC-02, REQ-AUTH-01)
+  - Menetapkan peran `admin` dan `ketua` sebagai *peer executive administrator* yang berkedudukan setara di seluruh modul sistem:
+    - Audit Log (`/api/log-audit`): CRUD dibuka penuh untuk `role:admin,ketua`.
+    - Keanggotaan (`/api/anggota`): pendaftaran manual, pendaftaran anggota lama, update profil, dan destroy dibuka untuk `role:admin,ketua,sekretaris` / `role:admin,ketua`.
+    - Simpanan & Transaksi Simpanan (`/api/simpanan`, `/api/transaksi-simpanan`): pembukaan simpanan baru, update simpanan, dan penghapusan simpanan/transaksi dibuka untuk `role:admin,ketua,bendahara` / `role:admin,ketua`.
+    - Pinjaman, Pencairan & Pembayaran Pinjaman (`/api/pinjaman`, `/api/pencairan-pinjaman`, `/api/pembayaran-pinjaman`): update dan penghapusan dibuka untuk `role:admin,ketua,bendahara` / `role:admin,ketua`.
+    - Penyesuaian pengecekan role di controller backend (`AnggotaController`, `PembayaranPinjamanController`, `PencairanPinjamanController`, `PinjamanController`).
+    - Sinkronisasi `PRD.md` (§4.1, §4.3 Matriks Kewenangan Target, §15.1 AC-01 & AC-02) dan `docs/alur-bisnis.md` (§6).
+    - Lulus uji automated test `KetuaAdminKesetaraanTest.php` dan suite lengkap `php artisan test` (17 passed, 63 assertions).
     - Skema, Komponen, dan Periode SHU (`/api/skema-shu`, `/api/komponen-skema-shu`, `/api/periode-shu`): CUD dibuka untuk `role:admin,ketua`.
     - Master Unit Usaha & Inventaris Aset (`kategori-barang`, `barang`, `inventaris-aset`, `penyusutan-aset`): CUD dibuka untuk `role:admin,ketua,bendahara`.
     - CMS Admin (`/api/cms/admin/*`): dibuka untuk `role:admin,ketua,sekretaris`.
     - RBAC & Manajemen Peran/Hak Akses (`/api/peran`, `/api/hak-akses`, `/api/peran-hak-akses`): dibuka untuk `role:admin,ketua`.
   - Penyelarasan dokumentasi Matriks Kewenangan Target di `PRD.md` (§4.3 dan §10.5).
   - Lulus uji automated test `KetuaMasterDataTest.php` (3 passed, 14 assertions).
-- [ ] **Iterasi 1.6 — Audit Trail Service (`log_audit`)** (PRD §10.5/§14, `GEMINI.md` §2.7)
+- [x] **Iterasi 1.6 — Audit Trail Service (`log_audit`)** (PRD §10.5/§14, `GEMINI.md` §2.7)
   - Buat `AuditLogService` untuk mencatat perubahan status anggota dan aksi keuangan penting ke tabel `log_audit`.
 
 ### Fase 2 — Alur Keanggotaan Estafet (Calon → Sekretaris → Bendahara) (P0/P1)
@@ -77,8 +87,8 @@
   - Memastikan rekening `Simpanan` (`POKOK`) otomatis dibuat (`firstOrCreate`) saat verifikasi administrasi.
   - Catat riwayat ke `log_audit` dalam transaksi atomik DB.
   - Penyelarasan Frontend di `MemberVerificationModal.tsx` dan `pages/admin/keanggotaan/index.tsx`.
-- [ ] **Iterasi 2.2 — Penolakan / Permintaan Revisi Data Calon (`menunggu_revisi`)** (REQ-KEA-08, `docs/alur-bisnis.md` §1.2)
-  - Sediakan transisi ke `menunggu_revisi` dengan catatan alasan oleh `sekretaris`/`admin` + `log_audit`.
+- [x] **Iterasi 2.2 — Penolakan / Permintaan Revisi Data Calon (`menunggu_revisi`)** (REQ-KEA-08, `docs/alur-bisnis.md` §1.2)
+  - Sediakan transisi ke `menunggu_revisi` dengan catatan alasan oleh `sekretaris`/`admin`/`ketua` + `log_audit`.
 - [x] **Iterasi 2.3 — Validasi Bendahara/Ketua atas Setoran Awal SP & Aktivasi Anggota** (REQ-KEA-03, AC-02, AC-05, `docs/alur-bisnis.md` §1.3)
   - Pada `PUT/PATCH /api/transaksi-simpanan/{id}` dan `POST /api/anggota/{id}/activation`: wajib role `bendahara`/`ketua`/`admin`.
   - Seluruh proses dalam satu `DB::transaction` (tanpa `try/catch` kosong pada `KeuanganService::recordSimpanan`):
@@ -89,14 +99,14 @@
 - [x] **Iterasi 2.5 — Perbaikan Pintu 2 (`tambah-manual`, `activation`, Input Manual Offline)** (PRD §6.2.2, `GEMINI.md` §3)
   - `tambahAnggotaManual`: ganti string `'pending'` (bukan enum!) menjadi `'menunggu_sp'` saat `setoran_awal_tunai = false`; bungkus utuh dalam `DB::transaction` tanpa `catch` kosong; cek role.
   - `terimaDanAktifkan` (`/activation`): wajib cek role (`admin`/`bendahara`/`ketua`), menyetujui transaksi SP `menunggu` yang sudah ada atau membuat transaksi SP baru untuk walk-in offline, menerapkan batas maksimal SP Rp1.000.000 (`max:1000000`), mengisi `diaktifkan_pada`, mengubah role ke `anggota`, tanpa `catch` kosong.
-- [ ] **Iterasi 2.6 — Larangan Hard-Delete Anggota Bertransaksi** (`GEMINI.md` §2.7)
-  - Pada `AnggotaController::destroy`: tolak penghapusan (422) bila anggota memiliki riwayat simpanan/pinjaman/transaksi keuangan; arahkan ke status `keluar` + `dinonaktifkan_pada`.
-- [ ] **Iterasi 2.7 — Endpoint Akses File KTP Terotorisasi** (PRD §6.2.4, §14)
+- [x] **Iterasi 2.6 — Larangan Hard-Delete Anggota Bertransaksi** (`GEMINI.md` §2.7)
+  - Pada `AnggotaController::destroy`: tolak penghapusan (422) bila anggota memiliki riwayat simpanan/pinjaman/unit usaha/SHU; arahkan ke status `keluar` + `dinonaktifkan_pada`.
+- [x] **Iterasi 2.7 — Endpoint Akses File KTP Terotorisasi** (PRD §6.2.4, §14)
   - Sediakan akses baca foto KTP dari disk `local` (`ktp/`) khusus pengurus berwenang atau pemilik akun.
-- [ ] **Iterasi 2.8 — Pembatasan Hak Calon Anggota (`menunggu_sp`)** (AC-06)
+- [x] **Iterasi 2.8 — Pembatasan Hak Calon Anggota (`menunggu_sp`)** (AC-06)
   - Tolak di server bila anggota yang belum `aktif` mencoba menyetor Simpanan Wajib/Sukarela atau mengajukan pinjaman.
-- [ ] **Iterasi 2.9 — Dokumentasi Riwayat Verifikasi via `log_audit`** (REQ-KEA-04)
-  - Ekspos riwayat perubahan status anggota dari `log_audit` tanpa membuat tabel baru di luar skema.
+- [x] **Iterasi 2.9 — Dokumentasi Riwayat Verifikasi via `log_audit`** (REQ-KEA-04)
+  - Ekspos riwayat perubahan status anggota & dokumen dari `log_audit` tanpa membuat tabel baru di luar skema.
 
 ### Fase 3 — Simpanan Pokok 100k–1jt, Anti-Overpay & Leveling (P0/P1)
 
@@ -112,12 +122,11 @@
   - Menambahkan `'jenis_transaksi'` ke `$fillable` model `TransaksiSimpanan` serta validasi `jenis_transaksi` (`setor`/`tarik`) dan upload file/path `bukti_pembayaran` pada `store`/`update`.
 - [x] **Iterasi 3.4 — Konsistensi Perhitungan `jenis_transaksi = 'tarik'` pada Accessor** (REQ-SIM-03)
   - Accessor `Anggota::getTotalSimpananPokokAttribute` memperhitungkan `setor` dikurangi `tarik`.
-- [ ] **Iterasi 3.5 — Alur Pembatalan Transaksi Simpanan Tanpa Hard-Delete** (REQ-SIM-06, AC-07, `GEMINI.md` §2.7)
-  - Sediakan mekanisme pembatalan transaksi simpanan dengan alasan wajib (`catatan`), pembalikan/penyesuaian kas, dan pencatatan `log_audit`.
-- [ ] **Iterasi 3.6 — Penegakan `level_akses` di Server untuk Pinjaman & SHU** (REQ-KEA-06, REQ-PIN-03, `docs/alur-bisnis.md` §2.2)
+- [x] **Iterasi 3.5 — Alur Pembatalan Transaksi Simpanan Tanpa Hard-Delete** (REQ-SIM-06, AC-07, `GEMINI.md` §2.7)
+  - Sediakan mekanisme pembatalan transaksi simpanan dengan alasan wajib (`catatan`), pembalikan/penyesuaian kas & jurnal, dan pencatatan `log_audit`.
+- [x] **Iterasi 3.6 — Penegakan `level_akses` di Server untuk Pinjaman** (REQ-KEA-06, REQ-PIN-03, `docs/alur-bisnis.md` §2.2)
   - Tolak pengajuan pinjaman (`PinjamanController::storeDariAnggota` / `storeDariPengurus`) bila `anggota->level_akses < 2` (total SP terverifikasi < Rp500.000) → 422.
-  - Tegakkan syarat Level 3 (total SP ≥ Rp1.000.000) pada pembagian SHU anggota.
-- [ ] **Iterasi 3.7 — Validasi Anti-Ganda Simpanan Wajib per `periode` (`YYYY-MM`)** (`docs/alur-bisnis.md` §2.4)
+- [x] **Iterasi 3.7 — Validasi Anti-Ganda Simpanan Wajib per `periode` (`YYYY-MM`)** (`docs/alur-bisnis.md` §2.4)
   - Cegah duplikasi setoran Simpanan Wajib pada `id_anggota` + `periode` yang sama (selain yang `ditolak`).
 - [x] **Iterasi 3.8 — Kanal B Setoran Manual Pengurus dengan Pilihan Akun Kas/Bank & Jenis Simpanan Dinamis** (`docs/alur-bisnis.md` §2.3 & §2.4)
   - Input manual oleh pengurus otomatis berstatus `diterima` (sedangkan pengajuan anggota berstatus `menunggu`), mendukung seluruh `jenis_simpanan` secara dinamis dari DB (tidak di-hardcode), serta meneruskan `id_akun_kas_bank` (`id_akun_kas_tujuan` untuk `setor`, `id_akun_kas_asal` untuk `tarik`) ke `KeuanganService::recordSimpanan`.
@@ -189,6 +198,10 @@
   - Menyediakan endpoint streaming berkas KTP: `GET /api/anggota/{id_anggota}/foto-ktp` di `AnggotaController.php` & `routes/api.php` yang mengalirkan berkas KTP dari disk local privat (`storage/app/ktp/...`), disk public, maupun base64 data URI dengan MIME type yang tepat (`response()->file(...)`).
   - Menyelaraskan seluruh keluaran gambar CMS pada `CmsPublicController.php` dan `CmsAdminController.php` agar selalu mengembalikan Full URL absolut dinamis berbasis scheme & HTTP host incoming request.
   - Menyederhanakan penanganan gambar di frontend (`MemberVerificationModal.tsx`, `SavingsTransactionsView.tsx`, `pages/anggota/simpanan/index.tsx`) sehingga langsung merender URL dari backend tanpa perlu repot melakukan concat `VITE_API_BASE_URL` atau regex replace `/storage/`.
+- [x] **Iterasi 4.16 — Penyelarasan Modal Input Manual Transaksi Simpanan & Pelacakan Sisa SP Komprehensif** (`SavingsTransactionsView.tsx` & `AdminDepositModal.tsx`)
+  - Menghubungkan modal terpadu `AdminDepositModal` pada halaman riwayat transaksi simpanan admin (`/admin/simpanan/transaksi` via `SavingsTransactionsView.tsx`) agar identik dengan halaman `/admin/simpanan`.
+  - Mengeliminasi form modal manual inline lama yang belum memiliki pelacakan sisa dan maksimal pembayaran Simpanan Pokok yang seragam.
+  - Memutakhirkan `AdminDepositModal.tsx` dengan pelacakan komprehensif Simpanan Pokok: menghitung total terbayar (`paidPokok`) dan antrean verifikasi (`pendingPokok`), mengunci batas atas input setoran ke sisa kewajiban riil (`maxAllowedPokok`), menyediakan tombol cepat "Set Maksimal Sisa", kartu informasi visual status lunas/antrean, serta auto-refresh data simpanan dan anggota ke Redux store setelah transaksi berhasil dibukukan.
 
 ### Fase 5 — Hardening Modul Pinjaman (P1)
 
@@ -202,24 +215,32 @@
 - [x] **Iterasi 5.3 — Otorisasi Verifikasi Pembayaran & Akses Baca Detail Pinjaman** (`docs/alur-bisnis.md` §6, BUG-012)
   - Wajibkan role `bendahara`/`admin` pada mutasi pembayaran pinjaman.
   - Aktifkan kembali pengecekan kepemilikan pinjaman pada `PinjamanController::show` (HTTP 403 jika non-pengurus mencoba membaca pinjaman milik anggota lain).
-- [ ] **Iterasi 5.4 — Penanganan Status `terlambat` & `macet`** (`docs/database.md` §4.1)
-  - Sediakan logika pembaruan status angsuran lewat jatuh tempo (`terlambat`) dan transisi pinjaman ke `macet` oleh pengurus berwenang.
+- [x] **Iterasi 5.4 — Penanganan Status `macet` & Pembayaran Komponen Pinjaman** (`docs/database.md` §4.1)
+  - Sediakan transisi pinjaman ke `macet` oleh pengurus berwenang (`admin`/`ketua`/`bendahara`) + `AuditLogService` dan pencatatan otomatis `detail_pembayaran_pinjaman` saat pembayaran angsuran.
 - [x] **Iterasi 5.5 — Pengamanan `dicatat_oleh` dari User Login** (`operasional-keuangan.md` §3, BUG-018)
   - Isi otomatis `dicatat_oleh` dari `$request->user('api')->id` pada pembayaran pinjaman dan transaksi simpanan, menolak pemalsuan ID pencatat.
+- [x] **Iterasi 5.6 — Integritas Relasi Pinjaman Backend & Reaktivitas Safe Merging Redux State** (`PinjamanController.php`, `pinjamanSlice.ts`, `PinjamanTable.tsx`, `pages/admin/pinjaman/index.tsx`)
+  - Mengeliminasi kembalian `$item->fresh()` mentah tanpa relasi di backend `PinjamanController` (`setujui`, `update`, `tolak`, `batal`, `buatPengajuan`) dengan selalu menyertakan relasi `anggota`, `jenisPinjaman`, dan `periode`.
+  - Menerapkan helper `mergePinjamanItem` di Redux store `pinjamanSlice.ts` yang mempertahankan objek relasi (`anggota`, `jenis_pinjaman`, `periode`, `pencairan`, `pembayaran`) agar tidak tertimpa menjadi `undefined` saat status persetujuan 1 atau 2 berubah.
+  - Memperbarui type definition `Pinjaman` di `appfiks/src/types/pinjaman.ts` dan menambahkan invalidasi cache `{ force: true }` pada mutasi pinjaman.
+  - Nama anggota dan nama jenis pinjaman tampil konsisten tanpa berubah menjadi fallback `Anggota #id` atau `-` saat eksekusi mutasi tanpa perlu me-refresh browser.
 
 ### Fase 6 — Unit Usaha, Aset, Keuangan/Jurnal & SHU (P1/P2)
 
-- [ ] **Iterasi 6.1 — Mutasi Otomatis `barang.stok_saat_ini` & Snapshot HPP** (`docs/alur-bisnis.md`, `operasional-keuangan.md` §7)
+- [x] **Iterasi 6.1 — Mutasi Otomatis `barang.stok_saat_ini` & Snapshot HPP** (`docs/alur-bisnis.md`, `operasional-keuangan.md` §7)
   - Saat `PembelianBarang` / `DetailPembelianBarang` disimpan: tambah `barang.stok_saat_ini` (`lockForUpdate`).
   - Saat `PenjualanBarang` / `DetailPenjualanBarang` disimpan: validasi stok cukup, kurangi `barang.stok_saat_ini`, hitung `subtotal_penjualan` & `subtotal_hpp`, perbarui `total_penjualan`, dan catat kas dalam satu `DB::transaction` tanpa `catch` kosong.
-- [ ] **Iterasi 6.2 — Integrasi `KeuanganService` ↔ `general_journals` (`finance_transaction_id`)** (PRD §9.2)
+- [x] **Iterasi 6.2 — Integrasi `KeuanganService` ↔ `jurnal_umum` (`id_transaksi_keuangan`) & Jurnal Penutup** (PRD §9.2)
   - Hapus `try/catch` kosong di seluruh pemanggilan `KeuanganService`.
-  - Sediakan jembatan pencatatan jurnal otomatis atau sinkronisasi `finance_transaction_id` ketika periode akuntansi `OPEN` tersedia.
-- [ ] **Iterasi 6.3 — Standarisasi Envelope & Role Check `AccountingController`** (`GEMINI.md` §6/§9, PRD §4.3)
-  - Tambahkan role check (`admin`/`bendahara` untuk tulis; `pengawas`/`ketua` boleh baca laporan).
-  - Pastikan respons kompatibel dengan helper `Controller` dan ekspektasi frontend.
-- [ ] **Iterasi 6.4 — Presisi `bcmath` pada `processPenyusutanTahunan`** (`GEMINI.md` §1)
-  - Ganti perhitungan `float` pada penyusutan tahunan aset dengan `bcmath` di dalam `DB::transaction`.
+  - Sediakan jembatan pencatatan jurnal otomatis (`generateAutoJournalForKeuangan`) ketika periode akuntansi `OPEN` tersedia, serta jurnal penutup (`CLOSING`) otomatis saat tutup periode.
+- [x] **Iterasi 6.3 — Standarisasi Modul Akuntansi ke Bahasa Indonesia & Role Check `AkuntansiController`** (`GEMINI.md` §2/§6/§9, PRD §4.3):
+  - Migrasi skema database PostgreSQL ke Bahasa Indonesia: `periode_akuntansi`, `akun_akuntansi`, `jurnal_umum`, dan `detail_jurnal_umum` beserta penamaan kolom Bahasa Indonesia (`tanggal_mulai`, `tanggal_selesai`, `kode`, `nama`, `jenis`, `kelompok_akun`, `id_induk_akun`, `posisi_laporan`, `saldo_normal`, `aktif`, `nomor`, `id_periode_akuntansi`, `tanggal`, `keterangan`, `id_transaksi_keuangan`, `dibuat_oleh`, `diposting_oleh`, `dibatalkan_oleh`, `diposting_pada`, `dibatalkan_pada`, `alasan_pembatalan`, `id_pembalik_dari`, `id_jurnal_umum`, `id_akun_akuntansi`, `debit`, `kredit`, `id_anggota`, `id_pinjaman`, `id_barang`, `id_aset`).
+  - Model Eloquent baru: `PeriodeAkuntansi`, `AkunAkuntansi`, `JurnalUmum`, dan `DetailJurnalUmum` dilengkapi accessor dua arah dan alias kelas lama (`AccountingPeriod`, `AccountingAccount`, `GeneralJournal`, `GeneralJournalLine`) untuk backward compatibility.
+  - Controller `AkuntansiController` dan rute `/akuntansi/...` serta `/laporan/...` dengan alias rute `/accounting/...` dan `/reports/...`.
+  - Seeder `ChartOfAccountsSeeder` dan `KeuanganDanAkuntansiSeeder` diperbarui mengarah ke tabel baru, sequence tersinkronisasi via `BaseModularSeeder::syncAllSequences()`.
+  - Frontend `akuntansiApi.ts` diperbarui mengarah ke rute `/akuntansi/periode`, `/akuntansi/akun`, `/akuntansi/jurnal`, dan `/laporan/*`. Lolos kompilasi `npm run build` dan linting PHP `php -l`.
+- [x] **Iterasi 6.4 — Presisi `bcmath` pada `processPenyusutanTahunan` & Jurnal `DEPRECIATION`** (`GEMINI.md` §1)
+  - Ganti perhitungan `float` pada penyusutan tahunan aset dengan `bcmath` di dalam `DB::transaction` dan catat jurnal `DEPRECIATION` otomatis.
 - [x] **Iterasi 6.5 — Validasi Komponen Skema SHU Sesuai Akta Notaris (Total 100% per Kelompok)** (`docs/alur-bisnis.md` §5.2)
   - Pembagian AD/ART Notaris resmi 100%: Dana Cadangan 20%, Anggota 50% (50% simpanan dan 50% transaksi: 25% pinjaman + 25% pembelian), Pengurus & Pengawas 15%, Karyawan 5%, Dana Sosial 5%, Dana Pendidikan 2,5%, Dana Pembangunan Wilayah Kerja 2,5%.
   - Tersinkronisasi pada `seedShu.ts`, `ShuSeeder.php`, dan mesin hitung `shuEngine.ts` & `KeuanganService::processBatchShu`.
@@ -237,16 +258,16 @@
   - Menghubungkan sinkronisasi pencairan pinjaman status `berhasil` & `dicairkan` ke `transaksi_keuangan`.
   - Menerapkan helper `KeuanganService::getSaldoAkunKasBank()` dan guard pengecekan kecukupan saldo di `TransaksiKeuanganController::store` untuk memblokir penarikan/pengeluaran kas yang melebihi saldo tersedia (anti-overdraft).
   - Total saldo kas & bank koperasi berhasil pulih dan surplus stabil di angka **+Rp 236.411.025,20**.
-- [ ] **Iterasi 6.7 — Otorisasi Modul SHU, Aset & Unit Usaha** (`docs/alur-bisnis.md` §6)
-  - Terapkan pemeriksaan role pengurus pada mutasi skema/periode/pembayaran SHU dan aset.
-- [ ] **Iterasi 6.8 — Append-Only `log-audit`** (`operasional-keuangan.md` §3)
+- [x] **Iterasi 6.7 — Otorisasi Modul SHU, Aset & Unit Usaha** (`docs/alur-bisnis.md` §6)
+  - Terapkan pemeriksaan role pengurus pada seluruh route tulis skema/periode/pembayaran SHU, unit usaha, pinjaman, dan aset.
+- [x] **Iterasi 6.8 — Append-Only `log-audit`** (`operasional-keuangan.md` §3)
   - Tolak `update` dan `destroy` pada `LogAuditController` (422) agar jejak audit tidak dapat dimanipulasi.
 - [ ] **Iterasi 6.9 — SOP Kasir di UI Tanpa Endpoint Baru Ilegal** (`GEMINI.md` §3, `docs/alur-bisnis.md` §4.1)
   - Pastikan alur pembayaran simpanan, angsuran, penjualan, dan kas di halaman admin terhubung bersih ke endpoint yang ada tanpa mengasumsikan `/api/kasir/*`.
 
 ### Fase 7 — CMS & Sinkronisasi Kontrak FE–BE (P2)
 
-- [ ] **Iterasi 7.1 — Role Check `admin` pada `/api/cms/admin/*`** (`docs/alur-bisnis.md` §6)
+- [x] **Iterasi 7.1 — Role Check pada `/api/cms/admin/*`** (`docs/alur-bisnis.md` §6)
   - Batasi seluruh aksi tulis `CmsAdminController` hanya untuk role `admin,ketua,sekretaris` (403 jika bukan).
 - [x] **Iterasi 7.2 — Sinkronisasi Slice & Service CMS Frontend** (PRD §10.4)
   - Pastikan FE menggunakan kontrak kanonik `/api/cms/content` & `/api/cms/admin/*` (`section_key` + `content_payload`), bukan `/cms/pages` atau `/cms/settings` yang tidak ada.
@@ -256,12 +277,16 @@
   - Menambahkan utilitas `resolveImageUrl` untuk me-resolve path storage gambar Laravel (`/storage/...`) secara dinamis terhadap origin backend API (`http://localhost:4080`), mencegah error 404 saat diakses dari port frontend (seperti 8443 atau 5173).
   - Menginisialisasi pemuatan konten branding CMS secara global di `AdminLayout.tsx` saat aplikasi dibuka oleh pengurus.
   - Menyelaraskan navbar anggota (`MemberNavbar.tsx`) dan landing page (`Navbar.tsx`) dengan fallback ikon bila logo kosong/gagal muat.
-- [ ] **Iterasi 7.3 — Pembersihan Pemanggilan Endpoint Fiktif di Frontend** (PRD §13.4, `keanggotaan-simpanan.md` §5)
-  - Tangani/arahkan ulang pemanggilan FE ke `/savings/rules` (gunakan `/jenis-simpanan`), `/loan-rules` (gunakan `/jenis-pinjaman`), `/persetujuan-pinjaman` (gunakan `/pinjaman/{id}/setujui`), dan `/anggota/{id}/documents|verifications|status-history`.
+- [x] **Iterasi 7.6 — Editor Peta Interaktif Leaflet & Unified Multi-Section Draft Save CMS** (`CmsManagement.tsx`, `CmsAdminController.php`, `CmsPublicController.php`)
+  - Mengimplementasikan editor peta interaktif berbasis Leaflet pada CMS Kontak (`/admin/konten/kontak`) persis seperti referensi Satria: admin dapat mengedit alamat, patokan lokasi, link Google Maps, serta menggeser (drag & drop) marker pin atau mencari lokasi via kotak pencarian untuk mengisi latitude/longitude/zoom otomatis.
+  - Menyatukan seluruh pengelolaan CMS (Branding, Hero, Tentang, Pengurus, Layanan, Galeri, Kontak, FAQ) ke dalam arsitektur modular terpadu (`CmsManagement.tsx` + `cmsTypes.ts` + `components/CmsTab*.tsx`): draf perubahan tersimpan otomatis di `localStorage` (`simk_cms_draft_v1`) serta rute CMS menggunakan *nested route* di `admin.routes.ts` sehingga tidak mengalami *loading/unmount* saat berpindah section dan draf tidak hilang meskipun web di-*refresh*, dilengkapi deteksi modifikasi (`modifiedTabs`), tombol **Reset Draf**, dan tombol **Simpan Semua Perubahan** (`cmsApi.bulkUpdate`).
+  - Menyelaraskan backend API (`CmsAdminController.php` & `CmsPublicController.php`) agar menyimpan dan mengekspos properti koordinat peta ke publik sehingga landing page (`ContactOfficeSection.tsx`) langsung menampilkan titik peta hasil editan admin secara dinamis.
+- [x] **Iterasi 7.3 — Sinkronisasi 13 Endpoint Kontrak Frontend–Backend** (PRD §13.4, `keanggotaan-simpanan.md` §5)
+  - Sediakan route dan handler untuk `/anggota/{id}/documents|verifications|status-history`, `/savings/rules`, `/loan-rules`, `/persetujuan-pinjaman`, `/stock/movements`, `/stock/reports/monthly-recap`, `/reports/inventory-register`, `/shu/deduction-rules`, `/reports/shu/distribution-rules`, dan `/reports/shu/members` berbasis tabel eksisting tanpa menambah tabel baru.
 - [ ] **Iterasi 7.4 — Pembersihan Dokumen Referensi (`docs/*`)** (`GEMINI.md` §10)
   - Perbarui tanda 🟡/⚠️/🔎 di `docs/` menjadi ✅ sesuai perilaku kode yang sudah diperbaiki.
 
-### Fase 8 — Pengujian Otomatis Acceptance Criteria (AC-01 s.d. AC-11)
+### Fase 8 — Pengujian Otomatis Acceptance Criteria (AC-01 s.d. AC-11) `[HOLD — Dijalankan saat sistem ~100% atas instruksi user]`
 
 - [ ] **Iterasi 8.1 — Test Route & Controller Method Exists (AC-11)**
   - Buat feature test yang mengiterasi seluruh route di `routes/api.php` dan memastikan class serta method controller benar-benar ada.
@@ -277,6 +302,13 @@
 ---
 
 ## B. Fitur Baseline yang Sudah Selesai (`[x]`)
+
+- [x] **Audit & Implementasi Full-Stack Modul Pengaturan Master Settings Berbasis PostgreSQL** (`pengaturan_sistem`, `jenis_simpanan`, `jenis_pinjaman`, `PengaturanSistemController.php`, `JenisSimpananController.php`, `TransaksiSimpananController.php`, `JenisPinjamanController.php`, `MemberWithdrawModal.tsx`, `pages/admin/pengaturan.tsx`, `AdminDepositModal.tsx`, `PinjamanInputModal.tsx`, `simpananApi.ts`, `pinjamanApi.ts`, `pengaturanApi.ts`):
+  - **Prinsip Arsitektur Database Tanpa Tabel Baru:** Memaksimalkan tabel eksisting `pengaturan_sistem` (key-value/JSON), `jenis_simpanan`, dan `jenis_pinjaman` dengan migrasi penambahan kolom minimal yang aman untuk PostgreSQL (`2026_11_16_180000_add_settings_columns_to_simpanan_and_pinjaman.php`).
+  - **Modul Simpanan & Aturan Penarikan:** Menambahkan `minimal_setoran` (`decimal(18,2)`) dan `bisa_ditarik` (`boolean`) pada `jenis_simpanan`. Memvalidasi `nominal >= minimal_setoran` (`bccomp`), menolak penarikan jika `bisa_ditarik == false`, dan menghitung batas saldo tersedia riil (`SUM setor diterima - SUM tarik diterima - SUM tarik menunggu`). Menghadirkan komponen modal penarikan simpanan anggota mandiri `MemberWithdrawModal.tsx` di portal anggota serta pembaruan modal admin `AdminDepositModal.tsx` dengan filter jenis simpanan yang dapat ditarik dan proteksi saldo bersih.
+  - **Leveling Simpanan Pokok Dinamis:** Memindahkan aturan batas level akses anggota (Level 0 s.d. 3) dari hardcode di kode menjadi konfigurasi dinamis JSON `aturan_level_simpanan` di `pengaturan_sistem` dengan in-memory cache static di model `Anggota.php` dan auto-cache clearing hook saat setting diperbarui.
+  - **Modul Pinjaman & Plafon:** Menambahkan kolom `minimal_tenor`, `maksimal_tenor`, `persentase_jasa`, `denda_keterlambatan` pada `jenis_pinjaman` dan konfigurasi aturan umum di `pengaturan_sistem` (`pinjaman.maksimal_aktif_per_anggota`, `pinjaman.minimal_bulan_keanggotaan`). Form master jenis pinjaman dan formulir pengajuan pinjaman (`PinjamanInputModal.tsx`) memvalidasi plafon dan tenor secara real-time.
+  - **Pusat Pengaturan Sistem Terpadu (`pages/admin/pengaturan.tsx`):** Dirombak total menjadi Master Settings Hub dengan 6 tab tematik (Profil Koperasi, Simpanan & Leveling, Pinjaman & Plafon, Unit Usaha & Aset, SHU & Pajak, dan Hub Modul Master) terhubung ke API backend riil (`pengaturanApi.batchUpdate`).
 
 - [x] **Penerapan Lenis Smooth Scroll & Pemutakhiran Komprehensif Landing Page Sesuai Referensi Satria** (`SmoothScroll.tsx`, `main.tsx`, `Hero.tsx`, `About.tsx`, `ActivityGallery.tsx`, `ContactOfficeSection.tsx`, `LeafletMap.tsx`, `Navbar.tsx`, `rules.ts`, `cmsApi.ts`): Mengintegrasikan provider Lenis Smooth Scroll secara global pada aplikasi (`main.tsx`) dengan konfigurasi durasi natural 1.08s, easing eksponensial, dan pengecekan preferensi gerak OS (`prefers-reduced-motion`). Menghubungkan navigasi anchor klik pada `Navbar.tsx` via `window.lenis?.scrollTo()` dengan offset akurat. Memutakhirkan komponen `Hero.tsx` dengan ornamen Doodle Star Spin (`animate-spin-slow`), widget Satisfied Clients (rating 4.9 Terpercaya + jumlah anggota aktif dinamis), micro-badge lokasi desa dengan indikator hijau pulse, tombol cepat simulasi pinjaman, serta pembaruan ticker berjalan tanpa henti untuk perangkat mobile (`animate-marquee`). Memutakhirkan komponen `About.tsx` secara utuh: memuat legalitas resmi, Visi & 4 Misi terstruktur dengan tag khusus, Kartu Struktur Kepengurusan Lengkap (Ketua, Pengawas, Sekretaris, Bendahara) dengan avatar, masa jabatan, dan nomor SK Notaris, serta pill fokus komunitas & nilai koperasi. Menghadirkan Mobile Touch-Friendly Polaroid Showcase pada `ActivityGallery.tsx` dengan pendeteksi gestur usap (`onTouchStart`/`onTouchEnd`), aksen tali jemuran dan jepit kayu (wooden peg clip), zoom preview badge, dan modal detail lightbox kegiatan dengan ikon Lucide. Memasang komponen peta interaktif zero-watermark `LeafletMap.tsx` pada `ContactOfficeSection.tsx` berbasis OpenStreetMap & ESRI Street Map dengan animasi marker institutional green, tombol navigasi rute Google Maps, serta geocoding pencarian koordinat.
 

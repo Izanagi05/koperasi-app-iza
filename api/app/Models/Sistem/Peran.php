@@ -21,6 +21,15 @@ class Peran extends Model
         'deskripsi'
     ];
 
+    /**
+     * Cari id_peran berdasarkan nama peran secara dinamis (tanpa hard-code ID).
+     */
+    public static function idByName(string $nama, int $fallback = 2): int
+    {
+        $id = static::query()->whereRaw('LOWER(nama) = ?', [strtolower(trim($nama))])->value('id_peran');
+        return $id ? (int) $id : $fallback;
+    }
+
     // Relationships
 
     public function hakAkses(): BelongsToMany

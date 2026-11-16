@@ -80,15 +80,21 @@ export const adminRoutes: RouteObject[] = [
   { path: ROUTES.admin.shu.potongan, ...page(() => import("@/pages/admin/shu/potongan")) },
   { path: ROUTES.admin.shu.pembayaran, ...page(() => import("@/pages/admin/shu/pembayaran")) },
 
-  // ROUTES CMS ADMIN
-  { path: ROUTES.admin.konten.root, ...page(() => import("@/pages/admin/cms/branding")) },
-  { path: ROUTES.admin.konten.hero, ...page(() => import("@/pages/admin/cms/hero")) },
-  { path: ROUTES.admin.konten.about, ...page(() => import("@/pages/admin/cms/about")) },
-  { path: ROUTES.admin.konten.officers, ...page(() => import("@/pages/admin/cms/officers")) },
-  { path: ROUTES.admin.konten.services, ...page(() => import("@/pages/admin/cms/services")) },
-  { path: ROUTES.admin.konten.gallery, ...page(() => import("@/pages/admin/cms/galery")) },
-  { path: ROUTES.admin.konten.contact, ...page(() => import("@/pages/admin/cms/contact")) },
-  { path: ROUTES.admin.konten.faqs, ...page(() => import("@/pages/admin/cms/faq")) },
+  // ROUTES CMS ADMIN (NESTED SINGLE INSTANCE — NO REMOUNT & PERSISTENT DRAFT)
+  {
+    path: ROUTES.admin.konten.root,
+    ...page(() => import("@/pages/admin/cms/CmsManagement")),
+    children: [
+      { index: true, element: null },
+      { path: "hero", element: null },
+      { path: "tentang", element: null },
+      { path: "pengurus", element: null },
+      { path: "layanan", element: null },
+      { path: "galeri", element: null },
+      { path: "kontak", element: null },
+      { path: "faq", element: null },
+    ],
+  },
 
   { path: ROUTES.admin.pengguna.root, ...page(() => import("@/pages/admin/pengguna/index")) },
   { path: ROUTES.admin.pengguna.detail, ...page(() => import("@/pages/admin/pengguna/detail")) },

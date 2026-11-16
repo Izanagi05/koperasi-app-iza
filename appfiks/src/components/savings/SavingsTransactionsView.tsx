@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { fetchAnggota } from "@/store/slices/anggotaSlice";
 import {
-  createSimpananTransaksi,
   fetchSimpanan,
   fetchJenisSimpanan,
   verifySavingsDeposit,
@@ -14,6 +13,7 @@ import { hasPermission } from "@/services/rbac";
 import { COOPERATIVE_RULES } from "@/config/constants/rules";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { AdminDepositModal } from "@/components/savings/AdminDepositModal";
 import { StatCard } from "@/components/ui/StatCard";
 import { Badge } from "@/components/ui/Badge";
 import { useLoading } from "@/context/LoadingContext";
@@ -34,7 +34,7 @@ import {
   IconSimpanan,
 } from "@/components/ui/Icons";
 import PageHeader from "@/components/common/PageHeader";
-import { Field, FormError, SelectInput, TextInput } from "@/components/common/Field";
+import { Field, TextInput } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";
 import { fmtDate, rp } from "@/utils/format";
 import type { SimpananTransaksi } from "@/types";
@@ -173,14 +173,6 @@ export default function SavingsTransactionsView({
 
   // State Modal Catat Manual Pengurus (Bendahara / Ketua / Admin)
   const [openDepositModal, setOpenDepositModal] = useState(false);
-  const [transactionKind, setTransactionKind] = useState<"setor" | "tarik">("setor");
-  const [depositKind, setDepositKind] = useState<string>("WAJIB");
-  const [selectedAnggotaId, setSelectedAnggotaId] = useState("");
-  const [depositMonths, setDepositMonths] = useState(1);
-  const [customAmount, setCustomAmount] = useState<number>(50_000);
-  const [depositMethod, setDepositMethod] = useState<"TUNAI" | "TRANSFER" | "QRIS">("TUNAI");
-  const [selectedCashAccountId, setSelectedCashAccountId] = useState<string>("");
-  const [depositError, setDepositError] = useState("");
 
   // State Preview Bukti Transfer & Reject Modal
   const [previewProofModal, setPreviewProofModal] = useState<string | null>(null);
@@ -263,16 +255,16 @@ export default function SavingsTransactionsView({
         (typeCode === "POKOK"
           ? "Simpanan Pokok"
           : typeCode === "WAJIB"
-          ? "Simpanan Wajib"
-          : typeCode === "SUKARELA"
-          ? "Simpanan Sukarela"
-          : typeCode);
+            ? "Simpanan Wajib"
+            : typeCode === "SUKARELA"
+              ? "Simpanan Sukarela"
+              : typeCode);
 
       const typeId = String(
         jenisRel?.id_jenis_simpanan ||
-          simpananRel?.id_jenis_simpanan ||
-          s.id_jenis_simpanan ||
-          typeCode
+        simpananRel?.id_jenis_simpanan ||
+        s.id_jenis_simpanan ||
+        typeCode
       );
 
       // Status
@@ -290,7 +282,7 @@ export default function SavingsTransactionsView({
           const parsed = JSON.parse(s.catatan);
           if (parsed.proofImage) proofImageUrl = parsed.proofImage;
           if (parsed.notes) notes = parsed.notes;
-        } catch {}
+        } catch { }
       }
 
       const amount = Number(s.amount ?? s.nominal ?? 0);
@@ -392,162 +384,16 @@ export default function SavingsTransactionsView({
     return base;
   }, [activeDataRows, availableSavingsTypes]);
 
-  // Dynamic values jenis simpanan terpilih
-  const selectedJenisObj = useMemo(
-    () =>
-      availableSavingsTypes.find(
-        (j) =>
-          (j.code || "").toUpperCase() === depositKind.toUpperCase() ||
-          String(j.id) === depositKind
-      ),
-    [availableSavingsTypes, depositKind]
-  );
-
   const jenisWajib = availableSavingsTypes.find((j) => (j.code || "").toUpperCase() === "WAJIB");
   const monthlySavingsAmount =
     Number(jenisWajib?.standardAmount) || COOPERATIVE_RULES.MONTHLY_SAVINGS || 50_000;
-
-  const jenisPokok = availableSavingsTypes.find((j) => (j.code || "").toUpperCase() === "POKOK");
-  const targetSpAmount = Number(jenisPokok?.standardAmount) || 1_000_000;
-
-  // Anggota yang memenuhi syarat sesuai jenis simpanan & arah transaksi
-  const eligibleAnggota = useMemo(() => {
-    if (depositKind.toUpperCase() === "POKOK" && transactionKind === "setor") {
-      // Bisa calon anggota menunggu_sp (setoran awal offline) ATAU anggota aktif yang cicil SP < targetSpAmount
-      return anggotaList.filter((m) => {
-        const rawSt = String(m.status_keanggotaan || m.status || "").toLowerCase();
-        const isWaitingSp = rawSt === "menunggu_sp" || m.status === "PAYMENT_PENDING";
-        const isActive = rawSt === "aktif" || m.status === "ACTIVE";
-        if (!isWaitingSp && !isActive) return false;
-        const paidSp = Number(m.total_simpanan_pokok ?? m.basicSavingsPaid ?? 0);
-        return paidSp < targetSpAmount;
-      });
-    }
-    return anggotaList.filter((m) => {
-      const rawSt = String(m.status_keanggotaan || m.status || "").toLowerCase();
-      return rawSt === "aktif" || m.status === "ACTIVE";
-    });
-  }, [anggotaList, depositKind, transactionKind, targetSpAmount]);
-
-  // Detail anggota terpilih untuk hitung batas anti-overpay SP
-  const selectedMemberObj = useMemo(() =>
-    anggotaList.find((m) => String(m.id_anggota || m.id) === String(selectedAnggotaId)),
-    [anggotaList, selectedAnggotaId]
-  );
-
-  const spRemainingForSelected = useMemo(() => {
-    if (!selectedMemberObj) return targetSpAmount;
-    const verifiedSp = Number(
-      selectedMemberObj.total_simpanan_pokok ?? selectedMemberObj.basicSavingsPaid ?? 0
-    );
-    const pendingSp = pendingRows
-      .filter(
-        (r) =>
-          String(r.memberId) === String(selectedMemberObj.id_anggota || selectedMemberObj.id) &&
-          r.typeCode === "POKOK"
-      )
-      .reduce((sum, r) => sum + r.amount, 0);
-    return Math.max(0, targetSpAmount - (verifiedSp + pendingSp));
-  }, [selectedMemberObj, pendingRows, targetSpAmount]);
-
-  // Handler Submit Pencatatan Manual Pengurus (Otomatis Diterima)
-  const handleSaveManualDeposit = async () => {
-    if (!selectedAnggotaId) return setDepositError("Silakan pilih anggota.");
-
-    const isWajibSetor = depositKind.toUpperCase() === "WAJIB" && transactionKind === "setor";
-    const nominal = isWajibSetor
-      ? depositMonths * monthlySavingsAmount
-      : Number(customAmount || 0);
-
-    if (isWajibSetor && !(depositMonths >= 1 && depositMonths <= 24)) {
-      return setDepositError("Jumlah bulan setoran wajib antara 1-24 bulan.");
-    }
-    if (!isWajibSetor && nominal <= 0) {
-      return setDepositError("Nominal transaksi harus lebih dari Rp0.");
-    }
-    if (depositKind.toUpperCase() === "POKOK" && transactionKind === "setor") {
-      if (nominal > spRemainingForSelected) {
-        return setDepositError(
-          `Melebihi sisa kewajiban Simpanan Pokok (${rp(spRemainingForSelected)}).`
-        );
-      }
-      const rawSt = String(
-        selectedMemberObj?.status_keanggotaan || selectedMemberObj?.status || ""
-      ).toLowerCase();
-      const isWaitingSp =
-        rawSt === "menunggu_sp" || selectedMemberObj?.status === "PAYMENT_PENDING";
-      if (isWaitingSp && nominal < 100_000) {
-        return setDepositError(
-          "Setoran awal Simpanan Pokok untuk aktivasi anggota minimal Rp100.000."
-        );
-      }
-    }
-
-    try {
-      const today = new Date().toISOString().slice(0, 10);
-      await withActionLoading(
-        async () => {
-          await dispatch(
-            createSimpananTransaksi({
-              memberId: selectedAnggotaId,
-              type: depositKind,
-              id_jenis_simpanan: selectedJenisObj?.id
-                ? Number(selectedJenisObj.id)
-                : undefined,
-              jenis_transaksi: transactionKind,
-              amount: nominal,
-              transactionDate: today,
-              method: depositMethod,
-              id_akun_kas_bank: selectedCashAccountId ? Number(selectedCashAccountId) : undefined,
-              cashAccountId: selectedCashAccountId ? Number(selectedCashAccountId) : undefined,
-              status: "diterima",
-              notes: `${
-                transactionKind === "tarik" ? "Penarikan" : "Setoran"
-              } manual pengurus (${selectedJenisObj?.name || depositKind}) via ${depositMethod}`,
-            })
-          ).unwrap();
-
-          void dispatch(fetchSimpanan());
-          void dispatch(fetchAnggota());
-          void dispatch(fetchAkunKasBank());
-          void dispatch(fetchCashTransaksi());
-          void dispatch(fetchKeuanganOverview());
-          return true;
-        },
-        {
-          title: `Mencatat ${transactionKind === "tarik" ? "Penarikan" : "Setoran"} Simpanan`,
-          description: "Membukukan transaksi simpanan anggota ke kas koperasi...",
-          icon: "cash",
-          successMessage: depositKind.toUpperCase() === "POKOK" && transactionKind === "setor"
-            ? "Simpanan Pokok berhasil dibukukan & status anggota diperbarui."
-            : `${transactionKind === "tarik" ? "Penarikan" : "Setoran"} ${selectedJenisObj?.name || depositKind} berhasil dicatat.`,
-        }
-      );
-
-      notify(
-        depositKind.toUpperCase() === "POKOK" && transactionKind === "setor"
-          ? "Simpanan Pokok berhasil dibukukan (Otomatis Diterima) & status anggota diperbarui."
-          : `${
-              transactionKind === "tarik" ? "Penarikan" : "Setoran"
-            } ${selectedJenisObj?.name || depositKind} berhasil dicatat dan langsung diterima.`
-      );
-      setOpenDepositModal(false);
-      setSelectedAnggotaId("");
-      setDepositError("");
-    } catch (caught: unknown) {
-      setDepositError(
-        caught instanceof Error ? caught.message : "Transaksi simpanan gagal diproses."
-      );
-    }
-  };
 
   // Handler Verifikasi Setoran oleh Bendahara / Ketua
   const handleApproveDeposit = async (row: NormalizedSavingsRow) => {
     const nominalStr = rp(row.amount);
     if (
       !confirm(
-        `Konfirmasi penerimaan ${
-          row.transactionKind === "tarik" ? "penarikan" : "setoran"
+        `Konfirmasi penerimaan ${row.transactionKind === "tarik" ? "penarikan" : "setoran"
         } ${row.typeName} senilai ${nominalStr} dari ${row.memberName}? Dana akan dibukukan ke Kas/Bank Koperasi.`
       )
     ) {
@@ -770,9 +616,8 @@ export default function SavingsTransactionsView({
       align: "right",
       render: (row) => (
         <span
-          className={`font-bold tabular-nums whitespace-nowrap ${
-            row.transactionKind === "tarik" ? "text-rose-700" : "text-[#09A46E]"
-          }`}
+          className={`font-bold tabular-nums whitespace-nowrap ${row.transactionKind === "tarik" ? "text-rose-700" : "text-[#09A46E]"
+            }`}
         >
           {row.transactionKind === "tarik" ? "-" : "+"}
           {rp(row.amount)}
@@ -839,14 +684,11 @@ export default function SavingsTransactionsView({
           canWrite && (
             <Button
               size="sm"
-              onClick={() => {
-                setDepositError("");
-                setOpenDepositModal(true);
-              }}
+              onClick={() => setOpenDepositModal(true)}
               className="flex items-center gap-1.5"
             >
               <IconPlus size={16} />
-              Catat Setoran Manual
+              Catat Transaksi Simpanan Manual
             </Button>
           )
         }
@@ -892,11 +734,10 @@ export default function SavingsTransactionsView({
         <button
           type="button"
           onClick={() => setMainTab("VERIFIED")}
-          className={`pb-3 px-1 border-b-2 cursor-pointer transition-all flex items-center gap-2 ${
-            mainTab === "VERIFIED"
-              ? "border-[#075D20] text-[#075D20]"
-              : "border-transparent text-[#7A857F] hover:text-[#17211C]"
-          }`}
+          className={`pb-3 px-1 border-b-2 cursor-pointer transition-all flex items-center gap-2 ${mainTab === "VERIFIED"
+            ? "border-[#075D20] text-[#075D20]"
+            : "border-transparent text-[#7A857F] hover:text-[#17211C]"
+            }`}
         >
           <span>Mutasi Simpanan Sah</span>
           <span className="text-xs py-0.5 px-2 rounded-full bg-stone-100 text-[#526158]">
@@ -907,11 +748,10 @@ export default function SavingsTransactionsView({
         <button
           type="button"
           onClick={() => setMainTab("PENDING")}
-          className={`pb-3 px-1 border-b-2 cursor-pointer transition-all flex items-center gap-2 ${
-            mainTab === "PENDING"
-              ? "border-amber-600 text-amber-800"
-              : "border-transparent text-[#7A857F] hover:text-[#17211C]"
-          }`}
+          className={`pb-3 px-1 border-b-2 cursor-pointer transition-all flex items-center gap-2 ${mainTab === "PENDING"
+            ? "border-amber-600 text-amber-800"
+            : "border-transparent text-[#7A857F] hover:text-[#17211C]"
+            }`}
         >
           <span>Antrean Verifikasi Bukti Setoran</span>
           {pendingRows.length > 0 ? (
@@ -987,211 +827,18 @@ export default function SavingsTransactionsView({
         onRowClick={(row) => setDetailRow(row)}
       />
 
-      {/* Modal Catat Transaksi Simpanan Manual oleh Pengurus */}
-      <Modal
-        isOpen={openDepositModal}
-        onClose={() => setOpenDepositModal(false)}
-        title="Catat Transaksi Simpanan Manual (Offline)"
-        subtitle="Oleh pengurus koperasi. Transaksi otomatis diterima & langsung membukukan mutasi kas/bank."
-        maxWidth="sm"
-      >
-        <div className="space-y-3.5 text-xs">
-          <Field label="Arah Transaksi">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setTransactionKind("setor");
-                  setDepositError("");
-                }}
-                className={`py-2 px-3 rounded-xl font-bold border text-xs transition-all cursor-pointer ${
-                  transactionKind === "setor"
-                    ? "bg-[#075D20] text-white border-[#075D20]"
-                    : "bg-white text-[#526158] border-[#DCE3DE] hover:bg-stone-50"
-                }`}
-              >
-                + Setoran (Uang Masuk)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTransactionKind("tarik");
-                  setDepositError("");
-                }}
-                className={`py-2 px-3 rounded-xl font-bold border text-xs transition-all cursor-pointer ${
-                  transactionKind === "tarik"
-                    ? "bg-rose-700 text-white border-rose-700"
-                    : "bg-white text-[#526158] border-[#DCE3DE] hover:bg-stone-50"
-                }`}
-              >
-                - Penarikan (Uang Keluar)
-              </button>
-            </div>
-          </Field>
-
-          <Field label="Jenis Simpanan (Dinamis dari Master Jenis Simpanan)">
-            <SelectInput
-              value={depositKind}
-              onChange={(e) => {
-                const newKind = e.target.value;
-                setDepositKind(newKind);
-                setSelectedAnggotaId("");
-                const matched = availableSavingsTypes.find(
-                  (j) => (j.code || "").toUpperCase() === newKind.toUpperCase()
-                );
-                if (newKind.toUpperCase() === "POKOK") {
-                  setCustomAmount(100_000);
-                } else if (Number(matched?.standardAmount) > 0) {
-                  setCustomAmount(Number(matched?.standardAmount));
-                }
-              }}
-            >
-              {availableSavingsTypes.map((j) => {
-                const code = (j.code || "").toUpperCase();
-                return (
-                  <option key={j.id || code} value={code}>
-                    {j.name || code} ({code})
-                    {Number(j.standardAmount) > 0 ? ` — Standar ${rp(Number(j.standardAmount))}` : ""}
-                  </option>
-                );
-              })}
-            </SelectInput>
-          </Field>
-
-          <Field label="Pilih Anggota">
-            <SelectInput
-              value={selectedAnggotaId}
-              onChange={(e) => {
-                const val = e.target.value;
-                setSelectedAnggotaId(val);
-                if (depositKind.toUpperCase() === "POKOK" && transactionKind === "setor") {
-                  const m = anggotaList.find((item) => String(item.id_anggota || item.id) === val);
-                  const paid = Number(m?.total_simpanan_pokok ?? m?.basicSavingsPaid ?? 0);
-                  setCustomAmount(paid === 0 ? 100_000 : Math.min(100_000, Math.max(0, targetSpAmount - paid)));
-                }
-              }}
-            >
-              <option value="">Pilih Anggota...</option>
-              {eligibleAnggota.map((m) => {
-                const mId = String(m.id_anggota || m.id);
-                const rawSt = String(m.status_keanggotaan || m.status || "").toLowerCase();
-                const isWaitingSp = rawSt === "menunggu_sp" || m.status === "PAYMENT_PENDING";
-                return (
-                  <option key={mId} value={mId}>
-                    {m.fullName || m.nama_lengkap} (
-                    {m.memberNumber || m.nomor_anggota || `ID #${mId}`}
-                    {isWaitingSp ? " — Menunggu SP Awal" : ""})
-                  </option>
-                );
-              })}
-            </SelectInput>
-          </Field>
-
-          {depositKind.toUpperCase() === "WAJIB" && transactionKind === "setor" ? (
-            <Field
-              label="Jumlah Bulan Setoran"
-              hint={`Total ${rp(depositMonths * monthlySavingsAmount)} (@${rp(monthlySavingsAmount)}/bln)`}
-            >
-              <TextInput
-                type="number"
-                min={1}
-                max={24}
-                value={depositMonths}
-                onChange={(e) => setDepositMonths(Number(e.target.value))}
-              />
-            </Field>
-          ) : (
-            <Field
-              label={`Nominal ${
-                transactionKind === "tarik" ? "Penarikan" : "Setoran"
-              } ${selectedJenisObj?.name || depositKind} (Rp)`}
-              hint={
-                depositKind.toUpperCase() === "POKOK" && transactionKind === "setor" && selectedAnggotaId
-                  ? `Sisa plafon Simpanan Pokok: ${rp(spRemainingForSelected)} (Maks total Rp1.000.000)`
-                  : undefined
-              }
-            >
-              <TextInput
-                type="number"
-                min={10000}
-                max={
-                  depositKind.toUpperCase() === "POKOK" && transactionKind === "setor"
-                    ? spRemainingForSelected
-                    : undefined
-                }
-                step={10000}
-                value={customAmount}
-                onChange={(e) => setCustomAmount(Number(e.target.value))}
-              />
-            </Field>
-          )}
-
-          {depositKind.toUpperCase() === "POKOK" && transactionKind === "setor" && (
-            <p className="p-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE] text-[#526158]">
-              Setoran awal minimal <strong>Rp100.000</strong> (total maksimal{" "}
-              <strong>Rp1.000.000</strong>). Jika anggota berstatus <em>Menunggu SP</em>, status
-              keanggotaan otomatis menjadi <strong>Aktif</strong> dan role menjadi{" "}
-              <strong>Anggota</strong>.
-            </p>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Metode Pembayaran">
-              <SelectInput
-                value={depositMethod}
-                onChange={(e) => setDepositMethod(e.target.value as "TUNAI" | "TRANSFER" | "QRIS")}
-              >
-                <option value="TUNAI">Kas Tunai (Offline Kantor)</option>
-                <option value="TRANSFER">Transfer Bank</option>
-                <option value="QRIS">QRIS Koperasi</option>
-              </SelectInput>
-            </Field>
-
-            <Field
-              label={
-                transactionKind === "tarik"
-                  ? "Akun Kas/Bank Asal (Keluar)"
-                  : "Akun Kas/Bank Tujuan (Masuk)"
-              }
-            >
-              <SelectInput
-                value={selectedCashAccountId}
-                onChange={(e) => setSelectedCashAccountId(e.target.value)}
-              >
-                <option value="">Otomatis (Sesuai Metode)</option>
-                {activeCashAccounts.map((acc: any) => (
-                  <option key={acc.id_akun_kas_bank} value={String(acc.id_akun_kas_bank)}>
-                    {acc.nama_akun || acc.nama || acc.kode} ({acc.jenis})
-                  </option>
-                ))}
-              </SelectInput>
-            </Field>
-          </div>
-
-          {eligibleAnggota.length === 0 && (
-            <p className="text-amber-700 font-medium">
-              {depositKind.toUpperCase() === "POKOK" && transactionKind === "setor"
-                ? "Tidak ada anggota yang menunggu SP atau memiliki sisa kewajiban SP."
-                : "Belum ada anggota aktif."}
-            </p>
-          )}
-
-          <FormError message={depositError} />
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-stone-100">
-            <Button variant="secondary" size="sm" onClick={() => setOpenDepositModal(false)}>
-              Batal
-            </Button>
-            <Button
-              size="sm"
-              disabled={!selectedAnggotaId}
-              onClick={handleSaveManualDeposit}
-            >
-              Simpan & Terima Langsung
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      {/* Modal Terpadu: Catat Transaksi Simpanan Manual (Melacak Sisa & Batas Maksimal Simpanan Pokok) */}
+      {openDepositModal && (
+        <AdminDepositModal
+          isOpen={openDepositModal}
+          onClose={() => setOpenDepositModal(false)}
+          anggotaList={anggotaList as any}
+          savingsTypes={availableSavingsTypes}
+          activeCashAccounts={activeCashAccounts}
+          onSuccess={(msg) => notify(msg)}
+          onError={(err) => notify(err, "error")}
+        />
+      )}
 
       {/* Modal Preview Bukti Transfer Full Size */}
       <Modal
@@ -1306,9 +953,8 @@ const DetailRow = ({
   <div className="flex justify-between items-center border-b border-[#F0F3EF] py-1.5">
     <span className="text-[#7A857F]">{k}</span>
     <span
-      className={`font-semibold ${
-        isHighlight ? "text-[#09A46E] font-bold font-mono text-sm" : "text-[#17211C]"
-      }`}
+      className={`font-semibold ${isHighlight ? "text-[#09A46E] font-bold font-mono text-sm" : "text-[#17211C]"
+        }`}
     >
       {v}
     </span>

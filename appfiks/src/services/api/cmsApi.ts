@@ -108,6 +108,13 @@ export interface CmsContactPayload {
   email: string;
   operating_hours: string;
   google_maps_url?: string | null;
+  map_title?: string | null;
+  mapTitle?: string | null;
+  map_address?: string | null;
+  mapAddress?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  zoom?: number | null;
   is_active?: boolean;
 }
 

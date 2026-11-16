@@ -15,16 +15,16 @@ class KeuanganDanAkuntansiSeeder extends BaseModularSeeder
         $sekretarisId = $users['sekretaris@koperasi.test'] ?? 4;
 
         $categories = DB::table('kategori_transaksi_keuangan')->pluck('id_kategori_transaksi', 'kode')->all();
-        $accountsByCode = DB::table('accounting_accounts')->pluck('id', 'code')->all();
+        $accountsByCode = DB::table('akun_akuntansi')->pluck('id', 'kode')->all();
 
         // 1. Bersihkan tabel akuntansi & keuangan dengan urutan aman terhadap FK RESTRICT
-        DB::table('general_journal_lines')->delete();
-        DB::table('general_journals')->update([
-            'reversal_of_id' => null,
-            'finance_transaction_id' => null,
+        DB::table('detail_jurnal_umum')->delete();
+        DB::table('jurnal_umum')->update([
+            'id_pembalik_dari' => null,
+            'id_transaksi_keuangan' => null,
         ]);
-        DB::table('general_journals')->delete();
-        DB::table('accounting_periods')->delete();
+        DB::table('jurnal_umum')->delete();
+        DB::table('periode_akuntansi')->delete();
 
         DB::table('transaksi_simpanan')->update(['id_transaksi_keuangan' => null]);
         DB::table('pencairan_pinjaman')->update(['id_transaksi_keuangan' => null]);
@@ -358,14 +358,14 @@ class KeuanganDanAkuntansiSeeder extends BaseModularSeeder
         ];
 
         foreach ($periods as $id => [$name, $start, $end, $status, $closedBy, $closedAt]) {
-            $this->putById('accounting_periods', 'id', [
+            $this->putById('periode_akuntansi', 'id', [
                 'id' => $id,
-                'name' => $name,
-                'start_date' => $start,
-                'end_date' => $end,
+                'nama' => $name,
+                'tanggal_mulai' => $start,
+                'tanggal_selesai' => $end,
                 'status' => $status,
-                'closed_by' => $closedBy,
-                'closed_at' => $closedAt,
+                'ditutup_oleh' => $closedBy,
+                'ditutup_pada' => $closedAt,
                 'created_at' => $start . ' 08:00:00',
                 'updated_at' => $closedAt ?? ($start . ' 08:00:00'),
             ]);
@@ -739,22 +739,22 @@ class KeuanganDanAkuntansiSeeder extends BaseModularSeeder
         $lineId = 1;
         foreach ($journals as $j) {
             $isPosted = $j['status'] === 'POSTED' || !empty($j['cancelled_at']);
-            $this->putById('general_journals', 'id', [
+            $this->putById('jurnal_umum', 'id', [
                 'id' => $j['id'],
-                'number' => $j['number'],
-                'accounting_period_id' => $j['period'],
-                'date' => $j['date'],
-                'type' => $j['type'],
-                'description' => $j['description'],
-                'finance_transaction_id' => null,
+                'nomor' => $j['number'],
+                'id_periode_akuntansi' => $j['period'],
+                'tanggal' => $j['date'],
+                'jenis' => $j['type'],
+                'keterangan' => $j['description'],
+                'id_transaksi_keuangan' => null,
                 'status' => $j['status'],
-                'created_by' => $bendaharaId,
-                'posted_by' => $isPosted ? $ketuaId : null,
-                'cancelled_by' => $j['cancelled_by'] ?? null,
-                'posted_at' => $isPosted ? ($j['date'] . ' 16:00:00') : null,
-                'cancelled_at' => $j['cancelled_at'] ?? null,
-                'cancellation_reason' => $j['cancellation_reason'] ?? null,
-                'reversal_of_id' => $j['reversal_of_id'] ?? null,
+                'dibuat_oleh' => $bendaharaId,
+                'diposting_oleh' => $isPosted ? $ketuaId : null,
+                'dibatalkan_oleh' => $j['cancelled_by'] ?? null,
+                'diposting_pada' => $isPosted ? ($j['date'] . ' 16:00:00') : null,
+                'dibatalkan_pada' => $j['cancelled_at'] ?? null,
+                'alasan_pembatalan' => $j['cancellation_reason'] ?? null,
+                'id_pembalik_dari' => $j['reversal_of_id'] ?? null,
                 'created_at' => $j['date'] . ' 15:00:00',
                 'updated_at' => $j['date'] . ' 16:00:00',
             ]);
@@ -764,17 +764,17 @@ class KeuanganDanAkuntansiSeeder extends BaseModularSeeder
                 if (!$accId) {
                     continue;
                 }
-                $this->putById('general_journal_lines', 'id', [
+                $this->putById('detail_jurnal_umum', 'id', [
                     'id' => $lineId++,
-                    'general_journal_id' => $j['id'],
-                    'accounting_account_id' => $accId,
-                    'description' => $lineDesc,
+                    'id_jurnal_umum' => $j['id'],
+                    'id_akun_akuntansi' => $accId,
+                    'keterangan' => $lineDesc,
                     'debit' => number_format($debit, 2, '.', ''),
-                    'credit' => number_format($credit, 2, '.', ''),
-                    'member_id' => null,
-                    'loan_id' => null,
-                    'item_id' => null,
-                    'asset_id' => null,
+                    'kredit' => number_format($credit, 2, '.', ''),
+                    'id_anggota' => null,
+                    'id_pinjaman' => null,
+                    'id_barang' => null,
+                    'id_aset' => null,
                     'created_at' => $j['date'] . ' 15:00:00',
                     'updated_at' => $j['date'] . ' 16:00:00',
                 ]);
@@ -786,13 +786,13 @@ class KeuanganDanAkuntansiSeeder extends BaseModularSeeder
             [1, $adminId, 1, 'SEED_INIT', 'sistem', 'pengaturan_sistem', '1', 'Inisialisasi parameter koperasi & saldo awal Tahun Buku 2023', '2023-01-01 08:30:00'],
             [2, $sekretarisId, 6, 'VERIFIKASI_DOKUMEN', 'keanggotaan', 'anggota', '1', 'Verifikasi KTP & biodata anggota pendiri Budi Santoso (menunggu_verifikasi -> menunggu_sp)', '2023-01-09 10:00:00'],
             [3, $bendaharaId, 5, 'AKTIVASI_SP', 'simpanan', 'transaksi_simpanan', '1', 'Validasi setoran Simpanan Pokok Budi Santoso & aktivasi status keanggotaan menjadi aktif', '2023-01-10 09:30:00'],
-            [4, $ketuaId, 4, 'TUTUP_BUKU', 'akuntansi', 'accounting_periods', '1', 'Penutupan Periode Akuntansi Tahun Buku 2023', '2024-01-15 17:00:00'],
+            [4, $ketuaId, 4, 'TUTUP_BUKU', 'akuntansi', 'periode_akuntansi', '1', 'Penutupan Periode Akuntansi Tahun Buku 2023', '2024-01-15 17:00:00'],
             [5, $ketuaId, 4, 'SETUJUI_SHU', 'shu', 'periode_shu', '2', 'Pengesahan perhitungan & distribusi SHU Tahun Buku 2024 melalui RAT-2025-001', '2025-02-12 10:00:00'],
             [6, $sekretarisId, 6, 'NONAKTIF_ANGGOTA', 'keanggotaan', 'anggota', '15', 'Penonaktifan anggota Hendra Wijaya (status keluar karena pindah domisili)', '2025-11-30 16:00:00'],
             [7, $ketuaId, 4, 'SETUJUI_SHU', 'shu', 'periode_shu', '1', 'Pengesahan SHU Tahun Buku 2025 sesuai AD/ART Notaris (RAT-2026-001)', '2026-02-15 10:00:00'],
             [8, $sekretarisId, 6, 'VERIFIKASI_DOKUMEN', 'keanggotaan', 'anggota', '30', 'Verifikasi KTP calon anggota Nabila Putri (status menunggu_sp, menunggu setoran awal Rp100.000)', '2026-10-12 10:15:00'],
             [9, $ketuaId, 4, 'VERIFIKASI_DOKUMEN', 'keanggotaan', 'anggota', '31', 'Verifikasi KTP calon anggota Bagas Pratama oleh Ketua (status menunggu_sp)', '2026-10-14 14:20:00'],
-            [10, $bendaharaId, 5, 'REVERSAL_JURNAL', 'akuntansi', 'general_journals', '19', 'Pembatalan jurnal JRN-20260715-0005 dengan jurnal pembalik JRN-20260716-0006', '2026-07-16 09:30:00'],
+            [10, $bendaharaId, 5, 'REVERSAL_JURNAL', 'akuntansi', 'jurnal_umum', '19', 'Pembatalan jurnal JRN-20260715-0005 dengan jurnal pembalik JRN-20260716-0006', '2026-07-16 09:30:00'],
         ];
 
         foreach ($auditLogs as [$id, $userId, $roleId, $aksi, $modul, $tabel, $idData, $desc, $timestamp]) {

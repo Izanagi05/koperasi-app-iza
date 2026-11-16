@@ -47,8 +47,31 @@ class PembayaranPinjamanController extends Controller
         try {
             $user = auth('api')->user();
 
+            // Normalisasi payload camelCase dari FE ke snake_case BE
+            $mergeData = [];
+            if (!$request->filled('id_pinjaman') && $request->filled('loanId')) {
+                $mergeData['id_pinjaman'] = (int) $request->input('loanId');
+            }
+            if (!$request->filled('id_angsuran') && $request->filled('installmentId')) {
+                $mergeData['id_angsuran'] = (int) $request->input('installmentId');
+            }
+            if (!$request->filled('nominal') && $request->filled('amount')) {
+                $mergeData['nominal'] = $request->input('amount');
+            }
+            if (!$request->filled('tanggal_pembayaran') && ($request->filled('date') || $request->filled('paymentDate'))) {
+                $mergeData['tanggal_pembayaran'] = $request->input('date') ?? $request->input('paymentDate');
+            }
+            if (!$request->filled('metode_pembayaran') && ($request->filled('method') || $request->filled('paymentMethod'))) {
+                $mergeData['metode_pembayaran'] = $request->input('method') ?? $request->input('paymentMethod');
+            }
+            if (!$request->filled('catatan') && $request->filled('notes')) {
+                $mergeData['catatan'] = $request->input('notes');
+            }
             if (!$request->filled('nomor_kwitansi')) {
-                $request->merge(['nomor_kwitansi' => \App\Services\NomorUnikService::generateNomorKwitansiPembayaranPinjaman()]);
+                $mergeData['nomor_kwitansi'] = \App\Services\NomorUnikService::generateNomorKwitansiPembayaranPinjaman();
+            }
+            if (!empty($mergeData)) {
+                $request->merge($mergeData);
             }
 
             $validated = $request->validate([
@@ -159,6 +182,61 @@ class PembayaranPinjamanController extends Controller
                     }
                 }
 
+                // 3b. Buat rincian komponen detail_pembayaran_pinjaman (pokok, jasa/administrasi) secara otomatis
+                $pinjaman->loadMissing('jenisPinjaman');
+                $persenJasa = (float) ($pinjaman->jenisPinjaman->persentase_jasa ?? 0);
+                $biayaAdminMaster = (float) ($pinjaman->jenisPinjaman->biaya_administrasi ?? 0);
+                $pokokPinjaman = (float) ($pinjaman->jumlah_pokok_disetujui ?: $pinjaman->jumlah_pokok_pengajuan ?: 0);
+
+                $porsiJasa = 0.0;
+                $porsiAdmin = 0.0;
+                if ($persenJasa > 0 && $pokokPinjaman > 0) {
+                    $jasaBulanan = round($pokokPinjaman * ($persenJasa / 100.0), 2);
+                    $porsiJasa = min($jasaBulanan, round($nominalBayar * 0.25, 2));
+                }
+                if ($biayaAdminMaster > 0 && $nominalBayar > $biayaAdminMaster) {
+                    $tenor = max(1, (int) ($pinjaman->tenor_bulan_disetujui ?: $pinjaman->tenor_bulan_diajukan ?: 1));
+                    $periodeBulan = max(1, (int) ($pinjaman->jenisPinjaman->periode_biaya_bulan ?? 3));
+                    $jumlahSiklus = max(1, (int) ceil($tenor / $periodeBulan));
+                    $adminPerAngsuran = round(($biayaAdminMaster * $jumlahSiklus) / $tenor, 2);
+                    $porsiAdmin = min($adminPerAngsuran, max(0.0, $nominalBayar - $porsiJasa));
+                }
+                $porsiPokok = max(0.0, round($nominalBayar - $porsiJasa - $porsiAdmin, 2));
+
+                $komponenRows = [];
+                if ($porsiPokok > 0) {
+                    $komponenRows[] = [
+                        'id_pembayaran_pinjaman' => $pembayaran->id_pembayaran_pinjaman,
+                        'jenis_komponen' => 'pokok',
+                        'nominal' => $porsiPokok,
+                        'catatan' => 'Angsuran pokok pinjaman',
+                    ];
+                }
+                if ($porsiJasa > 0) {
+                    $komponenRows[] = [
+                        'id_pembayaran_pinjaman' => $pembayaran->id_pembayaran_pinjaman,
+                        'jenis_komponen' => 'jasa',
+                        'nominal' => $porsiJasa,
+                        'catatan' => 'Jasa pelayanan pinjaman',
+                    ];
+                }
+                if ($porsiAdmin > 0) {
+                    $komponenRows[] = [
+                        'id_pembayaran_pinjaman' => $pembayaran->id_pembayaran_pinjaman,
+                        'jenis_komponen' => 'administrasi',
+                        'nominal' => $porsiAdmin,
+                        'catatan' => 'Biaya administrasi periode pinjaman',
+                    ];
+                }
+                if (!empty($komponenRows)) {
+                    try {
+                        DB::table('detail_pembayaran_pinjaman')->insert($komponenRows);
+                    } catch (\Illuminate\Database\QueryException $e) {
+                        \App\Services\NomorUnikService::syncSequence('detail_pembayaran_pinjaman', 'id_detail_pembayaran');
+                        DB::table('detail_pembayaran_pinjaman')->insert($komponenRows);
+                    }
+                }
+
                 // 4. Catat penerimaan kas di transaksi_keuangan tanpa menelan exception (BUG-006 & BUG-017)
                 \App\Services\KeuanganService::recordPembayaranPinjaman($pembayaran, $pembayaran->dicatat_oleh);
 
@@ -208,8 +286,8 @@ class PembayaranPinjamanController extends Controller
         try {
             $user = auth('api')->user();
             $roleName = strtolower(trim($user?->peran?->nama ?? ''));
-            if (!in_array($roleName, ['admin', 'bendahara'], true)) {
-                return $this->failure('Hanya Admin atau Bendahara yang berhak memperbarui pembayaran pinjaman.', null, 403);
+            if (!in_array($roleName, ['admin', 'ketua', 'bendahara'], true)) {
+                return $this->failure('Hanya Admin, Ketua, atau Bendahara yang berhak memperbarui pembayaran pinjaman.', null, 403);
             }
 
             $item = PembayaranPinjaman::query()->find($id_pembayaran_pinjaman);

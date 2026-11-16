@@ -102,7 +102,7 @@ export const akuntansiApi = {
   periods: async (): Promise<AkuntansiPeriod[]> => {
     try {
       const response = await apiRequest<any>(
-        "/accounting/periods",
+        "/akuntansi/periode",
       );
       return ensureArray<AkuntansiPeriod>(response);
     } catch (error) {
@@ -115,7 +115,7 @@ export const akuntansiApi = {
   ): Promise<AkuntansiPeriod> => {
     try {
       const response = await apiRequest<{ data: AkuntansiPeriod }>(
-        "/accounting/periods",
+        "/akuntansi/periode",
         {
           method: "POST",
           body: data,
@@ -133,7 +133,7 @@ export const akuntansiApi = {
   ): Promise<AkuntansiPeriod> => {
     try {
       const response = await apiRequest<{ data: AkuntansiPeriod }>(
-        `/accounting/periods/${encodeURIComponent(id)}`,
+        `/akuntansi/periode/${encodeURIComponent(id)}`,
         { method: "PATCH", body: data },
       );
       return (response as any)?.data?.data ?? response.data;
@@ -145,7 +145,7 @@ export const akuntansiApi = {
   closePeriod: async (id: string, lock = false): Promise<AkuntansiPeriod> => {
     try {
       const response = await apiRequest<{ data: AkuntansiPeriod }>(
-        `/accounting/periods/${encodeURIComponent(id)}/close`,
+        `/akuntansi/periode/${encodeURIComponent(id)}/tutup`,
         { method: "POST", body: { lock } },
       );
       return (response as any)?.data?.data ?? response.data;
@@ -157,7 +157,7 @@ export const akuntansiApi = {
   reopenPeriod: async (id: string): Promise<AkuntansiPeriod> => {
     try {
       const response = await apiRequest<{ data: AkuntansiPeriod }>(
-        `/accounting/periods/${encodeURIComponent(id)}/reopen`,
+        `/akuntansi/periode/${encodeURIComponent(id)}/buka`,
         { method: "POST" },
       );
       return (response as any)?.data?.data ?? response.data;
@@ -172,7 +172,7 @@ export const akuntansiApi = {
   ): Promise<GeneralJournal> => {
     try {
       const response = await apiRequest<{ data: GeneralJournal }>(
-        `/accounting/periods/${encodeURIComponent(periodId)}/opening-balances`,
+        `/akuntansi/periode/${encodeURIComponent(periodId)}/saldo-awal`,
         { method: "PUT", body: { balances } },
       );
       return (response as any)?.data?.data ?? response.data;
@@ -196,7 +196,7 @@ export const akuntansiApi = {
       }
 
       const response = await apiRequest<any>(
-        `/accounting/accounts${params.toString() ? `?${params.toString()}` : ""}`,
+        `/akuntansi/akun${params.toString() ? `?${params.toString()}` : ""}`,
       );
       return ensureArray<AkuntansiAccount>(response);
     } catch (error) {
@@ -210,8 +210,8 @@ export const akuntansiApi = {
     try {
       const response = await apiRequest<{ data: AkuntansiAccount }>(
         data.id
-          ? `/accounting/accounts/${encodeURIComponent(data.id)}`
-          : "/accounting/accounts",
+          ? `/akuntansi/akun/${encodeURIComponent(data.id)}`
+          : "/akuntansi/akun",
         {
           method: data.id ? "PUT" : "POST",
           body: data,
@@ -236,7 +236,7 @@ export const akuntansiApi = {
       if (query?.periodId) params.set("periodId", query.periodId);
 
       const response = await apiRequest<any>(
-        `/accounting/journals${params.toString() ? `?${params.toString()}` : ""}`,
+        `/akuntansi/jurnal${params.toString() ? `?${params.toString()}` : ""}`,
       );
       return ensureArray<GeneralJournal>(response);
     } catch (error) {
@@ -247,7 +247,7 @@ export const akuntansiApi = {
   getJournal: async (id: string): Promise<GeneralJournal> => {
     try {
       const response = await apiRequest<{ data: GeneralJournal }>(
-        `/accounting/journals/${encodeURIComponent(id)}`,
+        `/akuntansi/jurnal/${encodeURIComponent(id)}`,
       );
       return (response as any)?.data?.data ?? response.data;
     } catch (error) {
@@ -260,7 +260,7 @@ export const akuntansiApi = {
   ): Promise<GeneralJournal> => {
     try {
       const response = await apiRequest<{ data: GeneralJournal }>(
-        "/accounting/journals",
+        "/akuntansi/jurnal",
         {
           method: "POST",
           body: data,
@@ -278,7 +278,7 @@ export const akuntansiApi = {
   ): Promise<GeneralJournal> => {
     try {
       const response = await apiRequest<{ data: GeneralJournal }>(
-        `/accounting/journals/${encodeURIComponent(id)}`,
+        `/akuntansi/jurnal/${encodeURIComponent(id)}`,
         {
           method: "PATCH",
           body: data,
@@ -293,7 +293,7 @@ export const akuntansiApi = {
   postJournal: async (id: string): Promise<GeneralJournal> => {
     try {
       const response = await apiRequest<{ data: GeneralJournal }>(
-        `/accounting/journals/${encodeURIComponent(id)}/post`,
+        `/akuntansi/jurnal/${encodeURIComponent(id)}/posting`,
         {
           method: "POST",
         },
@@ -310,7 +310,7 @@ export const akuntansiApi = {
   ): Promise<GeneralJournal> => {
     try {
       const response = await apiRequest<{ data: GeneralJournal }>(
-        `/accounting/journals/${encodeURIComponent(id)}/cancel`,
+        `/akuntansi/jurnal/${encodeURIComponent(id)}/batal`,
         {
           method: "POST",
           body: { reason },
@@ -326,7 +326,7 @@ export const akuntansiApi = {
   trialBalance: async (date: string): Promise<TrialBalanceReport> => {
     try {
       const response = await apiRequest<{ data: TrialBalanceReport }>(
-        `/reports/trial-balance?date=${encodeURIComponent(date)}`,
+        `/laporan/neraca-saldo?date=${encodeURIComponent(date)}`,
       );
       return (response as any)?.data?.data ?? response.data;
     } catch (error) {
@@ -338,7 +338,7 @@ export const akuntansiApi = {
   profitAndLoss: async (year: number): Promise<ProfitAndLossStatement> => {
     try {
       const response = await apiRequest<{ data: ProfitAndLossStatement }>(
-        `/reports/phu?year=${encodeURIComponent(String(year))}`,
+        `/laporan/phu?year=${encodeURIComponent(String(year))}`,
       );
       return (response as any)?.data?.data ?? response.data;
     } catch (error) {
@@ -350,7 +350,7 @@ export const akuntansiApi = {
   balanceSheet: async (date: string): Promise<BalanceSheet> => {
     try {
       const response = await apiRequest<{ data: BalanceSheet }>(
-        `/reports/neraca?date=${encodeURIComponent(date)}`,
+        `/laporan/neraca?date=${encodeURIComponent(date)}`,
       );
       return (response as any)?.data?.data ?? response.data;
     } catch (error) {
@@ -370,7 +370,7 @@ export const akuntansiApi = {
       if (query?.to) params.set("to", query.to);
 
       const response = await apiRequest<{ data: AccountLedgerReport }>(
-        `/accounting/accounts/${encodeURIComponent(accountId)}/ledger${params.toString() ? `?${params.toString()}` : ""}`,
+        `/akuntansi/akun/${encodeURIComponent(accountId)}/buku-besar${params.toString() ? `?${params.toString()}` : ""}`,
       );
       return (response as any)?.data?.data ?? response.data;
     } catch (error) {

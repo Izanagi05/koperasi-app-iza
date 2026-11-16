@@ -103,15 +103,34 @@ export function JenisSimpananTable({
       ),
     },
     {
+      key: "minimal_setoran",
+      header: "Min. Setoran",
+      render: (item) => (
+        <span className="text-xs font-medium text-[#17211C] whitespace-nowrap tabular-nums">
+          {item.minimal_setoran !== null && item.minimal_setoran !== undefined
+            ? `Rp${formatCurrency(item.minimal_setoran)}`
+            : "Rp1.000"}
+        </span>
+      ),
+    },
+    {
       key: "wajib",
       header: "Ketentuan",
       render: (item) => (
-        <Badge
-          variant={item.wajib_dibayar ? "info" : "neutral"}
-          size="sm"
-        >
-          {item.wajib_dibayar ? "Wajib Dibayar" : "Sukarela"}
-        </Badge>
+        <div className="flex flex-col gap-1 items-start">
+          <Badge
+            variant={item.wajib_dibayar ? "info" : "neutral"}
+            size="sm"
+          >
+            {item.wajib_dibayar ? "Wajib" : "Sukarela"}
+          </Badge>
+          <Badge
+            variant={item.bisa_ditarik ? "success" : "neutral"}
+            size="sm"
+          >
+            {item.bisa_ditarik ? "Boleh Ditarik" : "Terkunci"}
+          </Badge>
+        </div>
       ),
     },
     {

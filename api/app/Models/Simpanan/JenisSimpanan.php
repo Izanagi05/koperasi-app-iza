@@ -19,13 +19,17 @@ class JenisSimpanan extends Model
         'nama',
         'deskripsi',
         'nominal_standar',
+        'minimal_setoran',
         'wajib_dibayar',
+        'bisa_ditarik',
         'status_aktif'
     ];
 
     protected $casts = [
         'nominal_standar' => 'decimal:2',
+        'minimal_setoran' => 'decimal:2',
         'wajib_dibayar' => 'boolean',
+        'bisa_ditarik' => 'boolean',
         'status_aktif' => 'boolean',
     ];
 

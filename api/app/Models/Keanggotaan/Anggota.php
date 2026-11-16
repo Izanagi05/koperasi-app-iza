@@ -78,6 +78,13 @@ class Anggota extends Model
      * Cache static untuk target Simpanan Pokok agar tidak query berulang.
      */
     protected static ?float $cachedTargetSp = null;
+    protected static ?array $cachedLevelRules = null;
+
+    public static function clearLevelRulesCache(): void
+    {
+        self::$cachedTargetSp = null;
+        self::$cachedLevelRules = null;
+    }
 
     /**
      * Cache objek sementara untuk kalkulasi Simpanan Pokok (bukan kolom database).
@@ -126,7 +133,9 @@ class Anggota extends Model
     }
 
     /**
-     * Level akses dinamis berdasarkan akumulasi Simpanan Pokok & target Simpanan Pokok dari database:
+     * Level akses dinamis berdasarkan akumulasi Simpanan Pokok & aturan dinamis dari database:
+     * Membaca pengaturan dinamis dari tabel pengaturan_sistem (kunci: 'aturan_level_simpanan').
+     * Fallback default jika belum tersetting:
      * - Level 0: SP < 100.000 (Terkunci / Pending)
      * - Level 1: SP >= 100.000 & < 50% target (Aktif Dasar, Simpanan Wajib terbuka, Pinjaman terkunci)
      * - Level 2: SP >= 50% target & < 100% target (Aktif Menengah, Pinjaman terbuka)
@@ -134,7 +143,39 @@ class Anggota extends Model
      */
     public function getLevelAksesAttribute(): int
     {
-        $sp = $this->total_simpanan_pokok;
+        $sp = (float) $this->total_simpanan_pokok;
+
+        if (self::$cachedLevelRules === null) {
+            $rawJson = \Illuminate\Support\Facades\DB::table('pengaturan_sistem')
+                ->where('kunci_pengaturan', 'aturan_level_simpanan')
+                ->value('nilai_pengaturan');
+
+            if ($rawJson) {
+                $decoded = json_decode($rawJson, true);
+                if (is_array($decoded) && !empty($decoded)) {
+                    // Urutkan descending berdasarkan batas_simpanan_pokok
+                    usort($decoded, function ($a, $b) {
+                        return ((float) ($b['batas_simpanan_pokok'] ?? 0)) <=> ((float) ($a['batas_simpanan_pokok'] ?? 0));
+                    });
+                    self::$cachedLevelRules = $decoded;
+                }
+            }
+
+            if (self::$cachedLevelRules === null) {
+                self::$cachedLevelRules = [];
+            }
+        }
+
+        if (!empty(self::$cachedLevelRules)) {
+            foreach (self::$cachedLevelRules as $rule) {
+                $threshold = (float) ($rule['batas_simpanan_pokok'] ?? 0);
+                if ($sp >= $threshold) {
+                    return (int) ($rule['level'] ?? 0);
+                }
+            }
+            return 0;
+        }
+
         if (self::$cachedTargetSp === null) {
             $val = (float) (\App\Models\Simpanan\JenisSimpanan::where('kode', 'POKOK')->value('nominal_standar') ?? 1000000);
             self::$cachedTargetSp = $val > 0 ? $val : 1000000.0;

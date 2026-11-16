@@ -32,10 +32,13 @@ export default function AdminPersediaanBarangDetailPage() {
     return <EmptyState title="Barang Tidak Ditemukan" action={<Link to={ROUTES.admin.persediaan.barang.root} className="text-[#09A46E] font-semibold text-sm">← Daftar barang</Link>} />;
   }
 
-  const mv = persediaan.movements.filter((m) => m.itemId === item.id).slice().sort((a, b) => a.date.localeCompare(b.date));
+  const safeMovements = Array.isArray(persediaan.movements) ? persediaan.movements : [];
+  const safeCategories = Array.isArray(persediaan.categories) ? persediaan.categories : [];
+
+  const mv = safeMovements.filter((m) => String(m.itemId) === String(item.id)).slice().sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
   let run = 0;
-  const rows = mv.map((m) => { run += m.quantityIn - m.quantityOut; return { m, bal: run }; }).reverse();
-  const cat = persediaan.categories.find((c) => c.id === item.categoryId)?.name ?? "-";
+  const rows = mv.map((m) => { run += (m.quantityIn ?? 0) - (m.quantityOut ?? 0); return { m, bal: run }; }).reverse();
+  const cat = safeCategories.find((c) => String(c.id) === String(item.categoryId))?.name ?? "-";
 
   const columns: Column<{ m: PersediaanMovement; bal: number }>[] = [
     { key: "d", header: "Tanggal", render: ({ m }) => fmtDate(m.date) },

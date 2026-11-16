@@ -9,6 +9,7 @@ use App\Models\Simpanan\Simpanan;
 use App\Models\Simpanan\TransaksiSimpanan;
 use App\Models\Sistem\Peran;
 use App\Models\User;
+use App\Services\AuditLogService;
 use App\Services\KeuanganService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -311,6 +312,19 @@ class TransaksiSimpananController extends Controller
             $kodeJenis = strtoupper(trim($simpananAkun->jenisSimpanan->kode ?? ''));
             $nominal = (float) $validated['nominal'];
 
+            // Validasi status keanggotaan sebelum membuat transaksi simpanan (AC-06 / Iterasi 2.8)
+            if (in_array($anggota->status_keanggotaan, ['menunggu_verifikasi', 'menunggu_revisi', 'keluar'], true)) {
+                throw ValidationException::withMessages([
+                    'id_anggota' => ["Anggota dengan status '{$anggota->status_keanggotaan}' belum berhak melakukan transaksi simpanan."],
+                ]);
+            }
+
+            if ($anggota->status_keanggotaan === 'menunggu_sp' && $kodeJenis !== 'POKOK') {
+                throw ValidationException::withMessages([
+                    'id_jenis_simpanan' => ['Calon anggota yang berstatus menunggu_sp hanya dapat melakukan setoran Simpanan Pokok awal.'],
+                ]);
+            }
+
             // Pembulatan ke kelipatan 500 perak (contoh: 1.000.010 atau 1.000.000,10 dibulatkan menjadi 1.000.000)
             $nominalDibulatkan = round($nominal / 500.0) * 500.0;
             if ($nominalDibulatkan < 500.0) {
@@ -320,6 +334,20 @@ class TransaksiSimpananController extends Controller
             }
             $nominal = $nominalDibulatkan;
             $validated['nominal'] = $nominal;
+
+            // Validasi anti-duplikasi periode Simpanan Wajib (BUG-021 / Iterasi 3.7)
+            if ($kodeJenis === 'WAJIB' && $validated['jenis_transaksi'] === 'setor' && !empty($validated['periode'])) {
+                $duplicateWajib = TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
+                    ->where('jenis_transaksi', 'setor')
+                    ->where('periode', $validated['periode'])
+                    ->where('status', '!=', 'ditolak')
+                    ->exists();
+                if ($duplicateWajib) {
+                    throw ValidationException::withMessages([
+                        'periode' => ["Setoran Simpanan Wajib untuk periode {$validated['periode']} sudah tercatat atau sedang menunggu verifikasi."],
+                    ]);
+                }
+            }
 
             // Validasi aturan Simpanan Pokok (Anti-Overpay berbasis target dinamis dari database)
             if ($kodeJenis === 'POKOK' && $validated['jenis_transaksi'] === 'setor') {
@@ -364,22 +392,44 @@ class TransaksiSimpananController extends Controller
                 }
             }
 
-            // Validasi saldo mencukupi apabila jenis_transaksi === 'tarik'
+            // Validasi minimal setoran jenis simpanan (non-POKOK) menggunakan bcmath
+            $minSetoranJenis = (float) ($simpananAkun->jenisSimpanan->minimal_setoran ?? 1000.0);
+            if ($validated['jenis_transaksi'] === 'setor' && $kodeJenis !== 'POKOK' && $minSetoranJenis > 0) {
+                if (bccomp((string) $nominal, (string) $minSetoranJenis, 2) < 0) {
+                    throw ValidationException::withMessages([
+                        'nominal' => ['Nominal setoran minimal untuk ' . ($simpananAkun->jenisSimpanan->nama ?? 'simpanan ini') . ' adalah Rp' . number_format($minSetoranJenis, 0, ',', '.')],
+                    ]);
+                }
+            }
+
+            // Validasi aturan boleh ditarik dan saldo mencukupi apabila jenis_transaksi === 'tarik'
             if ($validated['jenis_transaksi'] === 'tarik') {
+                $bisaDitarik = (bool) ($simpananAkun->jenisSimpanan->bisa_ditarik ?? false);
+                if (!$bisaDitarik) {
+                    throw ValidationException::withMessages([
+                        'jenis_transaksi' => ['Jenis simpanan ' . ($simpananAkun->jenisSimpanan->nama ?? 'ini') . ' tidak dapat ditarik sesuai ketentuan AD/ART koperasi.'],
+                    ]);
+                }
+
                 $totalSetor = (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
                     ->where('jenis_transaksi', 'setor')
                     ->where('status', 'diterima')
                     ->sum('nominal');
 
-                $totalTarik = (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
+                $totalTarikDiterima = (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
                     ->where('jenis_transaksi', 'tarik')
                     ->where('status', 'diterima')
                     ->sum('nominal');
 
-                $saldoTersedia = max(0.0, $totalSetor - $totalTarik);
-                if ($nominal > $saldoTersedia) {
+                $totalTarikMenunggu = (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
+                    ->where('jenis_transaksi', 'tarik')
+                    ->where('status', 'menunggu')
+                    ->sum('nominal');
+
+                $saldoTersedia = max(0.0, $totalSetor - $totalTarikDiterima - $totalTarikMenunggu);
+                if (bccomp((string) $nominal, (string) $saldoTersedia, 2) > 0) {
                     throw ValidationException::withMessages([
-                        'nominal' => ['Saldo ' . ($simpananAkun->jenisSimpanan->nama ?? 'simpanan') . ' tidak mencukupi untuk penarikan. Saldo tersedia: Rp' . number_format($saldoTersedia, 0, ',', '.')],
+                        'nominal' => ['Saldo ' . ($simpananAkun->jenisSimpanan->nama ?? 'simpanan') . ' yang tersedia tidak mencukupi untuk penarikan. Saldo tersedia (setelah dikurangi antrean penarikan): Rp' . number_format($saldoTersedia, 0, ',', '.')],
                     ]);
                 }
             }
@@ -531,8 +581,44 @@ class TransaksiSimpananController extends Controller
             DB::transaction(function () use ($item, $validated, $currentUser, $idAkunKasBank, $request, $id_transaksi_simpanan) {
                 // Lock baris transaksi simpanan untuk idempotensi concurrency (BUG-016)
                 $lockedItem = TransaksiSimpanan::query()->lockForUpdate()->findOrFail($id_transaksi_simpanan);
+                $statusSebelumnya = $lockedItem->status;
 
                 $statusDiterima = isset($validated['status']) && strtolower($validated['status']) === 'diterima';
+                $statusDitolak = isset($validated['status']) && strtolower($validated['status']) === 'ditolak';
+
+                // Pembatalan transaksi yang sebelumnya sudah diterima (BUG-005 / AC-07 / Iterasi 3.5)
+                if ($statusSebelumnya === 'diterima' && $statusDitolak) {
+                    $alasanBatal = trim((string) ($validated['catatan'] ?? $request->input('reason') ?? ''));
+                    if ($alasanBatal === '') {
+                        throw ValidationException::withMessages([
+                            'catatan' => ['Alasan pembatalan (catatan) wajib diisi saat membatalkan transaksi simpanan yang sudah diterima.'],
+                        ]);
+                    }
+                    $validated['catatan'] = $alasanBatal;
+
+                    if ($lockedItem->id_transaksi_keuangan) {
+                        \App\Models\Keuangan\TransaksiKeuangan::where('id_transaksi_keuangan', $lockedItem->id_transaksi_keuangan)
+                            ->update([
+                                'status' => 'dibatalkan',
+                                'catatan' => trim(($lockedItem->catatan ? $lockedItem->catatan . ' | ' : '') . 'Dibatalkan: ' . $alasanBatal),
+                            ]);
+
+                        \App\Models\Akuntansi\JurnalUmum::where('id_transaksi_keuangan', $lockedItem->id_transaksi_keuangan)
+                            ->update(['status' => 'CANCELLED']);
+                    }
+
+                    AuditLogService::record(
+                        'BATALKAN_TRANSAKSI_SIMPANAN',
+                        'simpanan',
+                        'transaksi_simpanan',
+                        $lockedItem->id_transaksi_simpanan,
+                        "Membatalkan transaksi simpanan #{$lockedItem->id_transaksi_simpanan}: {$alasanBatal}",
+                        ['status' => $statusSebelumnya, 'id_transaksi_keuangan' => $lockedItem->id_transaksi_keuangan],
+                        ['status' => 'ditolak', 'catatan' => $alasanBatal],
+                        $currentUser,
+                        $request
+                    );
+                }
 
                 // Jika menyetujui transaksi TARIK, pastikan saldo simpanan anggota mencukupi (BUG-014)
                 if ($statusDiterima && $lockedItem->jenis_transaksi === 'tarik') {
@@ -606,37 +692,26 @@ class TransaksiSimpananController extends Controller
             // Ubah role user dari calon_anggota menjadi anggota
             $user = User::query()->find($anggota->id_pengguna);
             if ($user) {
-                $peranAnggota = Peran::where('nama', 'anggota')->first();
-                if ($peranAnggota) {
-                    $user->id_peran = $peranAnggota->id_peran;
-                    $user->save();
-                }
+                $user->id_peran = Peran::idByName('anggota', 3);
+                $user->save();
             }
 
-            if ($actor) {
-                try {
-                    DB::table('log_audit')->insert([
-                        'id_pengguna' => $actor->id,
-                        'id_peran' => $actor->id_peran ?? 1,
-                        'aksi' => 'AKTIVASI_ANGGOTA_SP',
-                        'modul' => 'simpanan',
-                        'nama_tabel' => 'anggota',
-                        'id_data' => (string) $anggota->id_anggota,
-                        'deskripsi' => 'Aktivasi otomatis keanggotaan & perubahan role menjadi anggota setelah Simpanan Pokok >= Rp 100.000 diterima.',
-                        'data_sebelumnya' => json_encode(['status_keanggotaan' => $statusLama]),
-                        'data_sesudahnya' => json_encode([
-                            'status_keanggotaan' => 'aktif',
-                            'nomor_anggota' => $anggota->nomor_anggota,
-                            'role' => 'anggota',
-                            'total_simpanan_pokok' => $anggota->total_simpanan_pokok,
-                        ]),
-                        'alamat_ip' => $request->ip(),
-                        'agen_pengguna' => $request->userAgent(),
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-                } catch (\Throwable $e) {}
-            }
+            AuditLogService::record(
+                'AKTIVASI_ANGGOTA_SP',
+                'simpanan',
+                'anggota',
+                $anggota->id_anggota,
+                'Aktivasi otomatis keanggotaan & perubahan role menjadi anggota setelah Simpanan Pokok >= Rp 100.000 diterima.',
+                ['status_keanggotaan' => $statusLama],
+                [
+                    'status_keanggotaan' => 'aktif',
+                    'nomor_anggota' => $anggota->nomor_anggota,
+                    'role' => 'anggota',
+                    'total_simpanan_pokok' => $anggota->total_simpanan_pokok,
+                ],
+                $actor,
+                $request
+            );
         }
     }
 

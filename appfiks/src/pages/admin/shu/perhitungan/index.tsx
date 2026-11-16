@@ -33,23 +33,26 @@ export default function AdminShuPerhitunganIndexPage() {
   const [schemeId, setSchemeId] = useState("");
   const [tax, setTax] = useState(0);
   const [bases, setBases] = useState<AnggotaBasis[]>([]);
+  const safePeriods = Array.isArray(shu.periods) ? shu.periods : [];
+  const safeSchemes = Array.isArray(shu.schemes) ? shu.schemes : [];
+  const safeCalculations = Array.isArray(shu.calculations) ? shu.calculations : [];
 
-  const openable = shu.periods.filter((p) => !["APPROVED", "CLOSED"].includes(p.status));
-  const periodOf = (id: string) => shu.periods.find((p) => p.id === id);
+  const openable = safePeriods.filter((p) => !["APPROVED", "CLOSED"].includes(p.status));
+  const periodOf = (id: string) => safePeriods.find((p) => String(p.id) === String(id));
 
   const start = async () => {
     setError("");
     const p = openable[0];
     if (!p) return;
     setPeriodId(p?.id ?? "");
-    setSchemeId(shu.schemes.find((s) => s.status === "APPROVED" && s.fiscalYear === p?.fiscalYear)?.id ?? "");
+    setSchemeId(safeSchemes.find((s) => s.status === "APPROVED" && s.fiscalYear === p?.fiscalYear)?.id ?? "");
     setTax(p ? buildProfitAndLoss(akuntansi.accounts, akuntansi.journals, p.fiscalYear, "").pajakPenghasilan : 0);
     try {
       const previous = await dispatch(fetchLatestShuAnggotaBases()).unwrap();
       const basis = previous.length
         ? previous
         : await dispatch(fetchShuAnggotaBases(p.fiscalYear)).unwrap();
-      setBases(basis);
+      setBases(Array.isArray(basis) ? basis : []);
       setOpen(true);
     } catch (error) {
       setError(typeof error === "string" ? error : "Gagal memuat basis anggota.");
@@ -61,7 +64,7 @@ export default function AdminShuPerhitunganIndexPage() {
     setPeriodId(id);
     const p = periodOf(id);
     if (!p) return;
-    setSchemeId(shu.schemes.find((s) => s.status === "APPROVED" && s.fiscalYear === p.fiscalYear)?.id ?? "");
+    setSchemeId(safeSchemes.find((s) => s.status === "APPROVED" && s.fiscalYear === p.fiscalYear)?.id ?? "");
     setTax(buildProfitAndLoss(akuntansi.accounts, akuntansi.journals, p.fiscalYear, "").pajakPenghasilan);
   };
   const setBase = (i: number, patch: Partial<AnggotaBasis>) => setBases((b) => b.map((x, idx) => (idx === i ? { ...x, ...patch } : x)));
@@ -96,12 +99,12 @@ export default function AdminShuPerhitunganIndexPage() {
       {notice}
       <Card>
         <DataTable
-          rows={shu.calculations.slice().sort((a, b) => b.version - a.version)}
+          rows={safeCalculations.slice().sort((a, b) => b.version - a.version)}
           columns={columns}
           rowKey={(c) => c.id}
           onRowClick={(c) => navigate(ROUTES.admin.shu.perhitungan.detail.replace(":id", c.id))}
           onRefresh={async () => {
-            const targetPeriod = openable[0] || shu.periods[0];
+            const targetPeriod = openable[0] || safePeriods[0];
             if (targetPeriod?.id) {
               await dispatch(fetchShuCalculations(targetPeriod.id));
             }
@@ -115,7 +118,7 @@ export default function AdminShuPerhitunganIndexPage() {
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Field label="Periode SHU"><SelectInput value={periodId} onChange={(e) => changePeriod(e.target.value)}>{openable.map((p) => <option key={p.id} value={p.id}>SHU {p.fiscalYear}</option>)}</SelectInput></Field>
-            <Field label="Skema (disetujui)"><SelectInput value={schemeId} onChange={(e) => setSchemeId(e.target.value)}><option value="">Pilih...</option>{shu.schemes.filter((s) => s.status === "APPROVED").map((s) => <option key={s.id} value={s.id}>{s.code} ({s.fiscalYear})</option>)}</SelectInput></Field>
+            <Field label="Skema (disetujui)"><SelectInput value={schemeId} onChange={(e) => setSchemeId(e.target.value)}><option value="">Pilih...</option>{safeSchemes.filter((s) => s.status === "APPROVED").map((s) => <option key={s.id} value={s.id}>{s.code} ({s.fiscalYear})</option>)}</SelectInput></Field>
             <Field label="Pajak / Penyesuaian" hint="Awal: pajak yang sudah dijurnal pada PHU."><MoneyInput value={tax} onChange={setTax} /></Field>
           </div>
           {pnl && <div className="p-3 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE] font-semibold">SHU sebelum pajak (PHU): {rp(pnl.shuSebelumPajak)} − pajak {rp(tax)} = dasar pembagian <span className="text-[#09A46E]">{rp(pnl.shuSebelumPajak - tax)}</span></div>}

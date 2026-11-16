@@ -33,10 +33,13 @@ export default function AdminShuSkemaDetailPage() {
     }
   }, [dispatch, id, shu.schemeComponentsSchemeId]);
 
-  const scheme = shu.schemes.find((s) => s.id === id);
+  const safeSchemes = Array.isArray(shu.schemes) ? shu.schemes : [];
+  const safeComponents = Array.isArray(shu.schemeComponents) ? shu.schemeComponents : [];
+
+  const scheme = safeSchemes.find((s) => String(s.id) === String(id));
   if (!scheme) return <EmptyState title="Skema Tidak Ditemukan" action={<Link to={ROUTES.admin.shu.skema.root} className="text-[#09A46E] font-semibold text-sm">← Daftar skema</Link>} />;
 
-  const comps = shu.schemeComponents.filter((c) => c.schemeId === scheme.id).sort((a, b) => a.displayOrder - b.displayOrder);
+  const comps = safeComponents.filter((c) => String(c.schemeId) === String(scheme.id)).sort((a, b) => a.displayOrder - b.displayOrder);
   const v = validateScheme(comps);
   const editable = canEdit && scheme.status !== "APPROVED";
   const depth = (c: ShuSchemeComponent): number => (c.parentComponentId ? 1 + depth(comps.find((x) => x.id === c.parentComponentId) ?? { ...c, parentComponentId: undefined }) : 0);

@@ -3,6 +3,8 @@ import { useAppSelector } from "@/store/hooks";
 import { useAppDispatch } from "@/store/hooks";
 import {
   fetchShuAllocations,
+  fetchShuDeductions,
+  fetchShuPayments,
   fetchShuRecipients,
   fetchShuSchemeComponents,
 } from "@/store/slices/shuSlice";
@@ -30,12 +32,20 @@ export function useShuCalc(initialId?: string) {
     if (shu.schemeComponentsSchemeId !== calc.schemeId) {
       void dispatch(fetchShuSchemeComponents(calc.schemeId));
     }
+    if (shu.paymentsRecipientId !== calc.id) {
+      void dispatch(fetchShuPayments(calc.id));
+    }
+    if (shu.deductionsRecipientId !== calc.id) {
+      void dispatch(fetchShuDeductions(calc.id));
+    }
   }, [
     calc,
     dispatch,
     shu.allocationsCalculationId,
     shu.recipientsCalculationId,
     shu.schemeComponentsSchemeId,
+    shu.paymentsRecipientId,
+    shu.deductionsRecipientId,
   ]);
 
   return { shu, calc, period, scheme, recipients, setId, calculations: shu.calculations };

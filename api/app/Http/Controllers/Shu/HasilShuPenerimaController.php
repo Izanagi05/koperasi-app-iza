@@ -15,8 +15,29 @@ class HasilShuPenerimaController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
-            $items = HasilShuPenerima::query()->orderBy('id_hasil_shu', 'desc')->paginate($perPage);
+            $query = HasilShuPenerima::query()
+                ->with(['detail.komponen', 'anggota'])
+                ->orderBy('id_hasil_shu', 'asc');
+
+            if ($request->filled('id_periode_shu')) {
+                $query->where('id_periode_shu', $request->query('id_periode_shu'));
+            }
+            if ($request->filled('id_hasil_alokasi')) {
+                $val = $request->query('id_hasil_alokasi');
+                $query->where('id_periode_shu', $val);
+            }
+            if ($request->filled('id_anggota')) {
+                $query->where('id_anggota', $request->query('id_anggota'));
+            }
+
+            // Jika dipanggil khusus untuk periode tertentu atau minta semua, kembalikan koleksi utuh
+            if ($request->filled('id_periode_shu') || $request->filled('id_hasil_alokasi') || $request->boolean('all')) {
+                $items = $query->get();
+                return $this->success('Data hasil shu penerima berhasil diambil.', $items);
+            }
+
+            $perPage = min(max((int) $request->query('per_page', 50), 1), 200);
+            $items = $query->paginate($perPage);
             return $this->success('Data hasil shu penerima berhasil diambil.', $items);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
@@ -110,6 +131,46 @@ class HasilShuPenerimaController extends Controller
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {
             return $this->exceptionResponse('Gagal menghapus data hasil shu penerima.', $e);
+        }
+    }
+
+    /**
+     * GET /api/reports/shu/members?year=YYYY
+     */
+    public function memberDistributionReport(Request $request): JsonResponse
+    {
+        try {
+            $year = (int) ($request->query('year') ?: date('Y'));
+            $periode = \App\Models\Shu\PeriodeShu::where('tahun_buku', $year)->first();
+            if (!$periode) {
+                return $this->success('Laporan SHU anggota berhasil diambil.', []);
+            }
+
+            $items = HasilShuPenerima::query()
+                ->with(['detail.komponen', 'anggota'])
+                ->where('id_periode_shu', $periode->id_periode_shu)
+                ->where('jenis_penerima', 'anggota')
+                ->orderBy('id_hasil_shu')
+                ->get()
+                ->map(fn (HasilShuPenerima $r) => [
+                    'memberId' => (string) $r->id_anggota,
+                    'memberNumber' => (string) ($r->anggota?->nomor_anggota ?? ''),
+                    'memberName' => $r->nama_penerima_snapshot,
+                    'totalSavings' => $r->total_savings_snapshot,
+                    'loanService' => $r->loan_service_snapshot,
+                    'purchases' => $r->purchases_snapshot,
+                    'grossShu' => (float) $r->nominal_shu_bruto,
+                    'taxDeduction' => (float) $r->potongan_pajak,
+                    'otherDeduction' => (float) $r->potongan_lain,
+                    'netShu' => (float) $r->nominal_shu_bersih,
+                    'paidAmount' => (float) $r->total_dibayar,
+                    'paymentStatus' => $r->payment_status,
+                ])
+                ->values();
+
+            return $this->success('Laporan SHU anggota berhasil diambil.', $items);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal mengambil laporan SHU anggota.', $e);
         }
     }
 

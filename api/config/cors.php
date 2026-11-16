@@ -22,6 +22,7 @@ $defaultOrigins = [
     'http://127.0.0.1:5173',
     'http://127.0.0.1:8443',
     'http://127.0.0.1:3000',
+    'https://noncrenated-addisyn-leptophyllous.ngrok-free.dev'
 ];
 
 $allowedOrigins = array_values(array_unique(array_filter(

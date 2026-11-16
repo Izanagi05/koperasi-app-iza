@@ -34,6 +34,51 @@ class DetailPenjualanBarang extends Model
         'subtotal_hpp' => 'decimal:2',
     ];
 
+    protected $appends = [
+        'id',
+        'itemId',
+        'quantity',
+        'unitPrice',
+        'subtotal',
+        'costOfGoodsUnit',
+        'subtotalCostOfGoods',
+    ];
+
+    public function getIdAttribute(): string
+    {
+        return (string) $this->id_detail_penjualan;
+    }
+
+    public function getItemIdAttribute(): string
+    {
+        return (string) $this->id_barang;
+    }
+
+    public function getQuantityAttribute(): float
+    {
+        return (float) $this->kuantitas;
+    }
+
+    public function getUnitPriceAttribute(): float
+    {
+        return (float) $this->harga_jual_satuan;
+    }
+
+    public function getSubtotalAttribute(): float
+    {
+        return (float) $this->subtotal_penjualan;
+    }
+
+    public function getCostOfGoodsUnitAttribute(): float
+    {
+        return (float) $this->biaya_perolehan_satuan;
+    }
+
+    public function getSubtotalCostOfGoodsAttribute(): float
+    {
+        return (float) $this->subtotal_hpp;
+    }
+
     // Relationships
 
     public function penjualan(): BelongsTo

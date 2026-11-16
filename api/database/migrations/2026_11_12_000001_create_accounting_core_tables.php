@@ -8,76 +8,76 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('accounting_periods', function (Blueprint $table) {
+        Schema::create('periode_akuntansi', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
-            $table->date('start_date');
-            $table->date('end_date');
+            $table->string('nama');
+            $table->date('tanggal_mulai');
+            $table->date('tanggal_selesai');
             $table->string('status', 20)->default('OPEN');
-            $table->foreignId('closed_by')->nullable()->constrained('users')->restrictOnDelete();
-            $table->timestamp('closed_at')->nullable();
+            $table->foreignId('ditutup_oleh')->nullable()->constrained('users')->restrictOnDelete();
+            $table->timestamp('ditutup_pada')->nullable();
             $table->timestamps();
-            $table->index(['start_date', 'end_date']);
+            $table->index(['tanggal_mulai', 'tanggal_selesai']);
             $table->index('status');
         });
 
-        Schema::create('accounting_accounts', function (Blueprint $table) {
+        Schema::create('akun_akuntansi', function (Blueprint $table) {
             $table->id();
-            $table->string('code', 40)->unique();
-            $table->string('name');
-            $table->string('type', 20);
-            $table->string('account_group')->default('Umum');
-            $table->foreignId('parent_account_id')->nullable()->constrained('accounting_accounts')->restrictOnDelete();
-            $table->string('report_position', 30)->default('RELATED');
-            $table->string('normal_balance', 10);
-            $table->boolean('is_active')->default(true);
+            $table->string('kode', 40)->unique();
+            $table->string('nama');
+            $table->string('jenis', 20);
+            $table->string('kelompok_akun')->default('Umum');
+            $table->foreignId('id_induk_akun')->nullable()->constrained('akun_akuntansi')->restrictOnDelete();
+            $table->string('posisi_laporan', 30)->default('RELATED');
+            $table->string('saldo_normal', 10);
+            $table->boolean('aktif')->default(true);
             $table->timestamps();
-            $table->index(['type', 'is_active']);
-            $table->index('report_position');
+            $table->index(['jenis', 'aktif']);
+            $table->index('posisi_laporan');
         });
 
-        Schema::create('general_journals', function (Blueprint $table) {
+        Schema::create('jurnal_umum', function (Blueprint $table) {
             $table->id();
-            $table->string('number', 60)->unique();
-            $table->foreignId('accounting_period_id')->constrained('accounting_periods')->restrictOnDelete();
-            $table->date('date');
-            $table->string('type', 30)->default('TRANSACTION');
-            $table->text('description');
-            $table->foreignId('finance_transaction_id')->nullable()->unique()->constrained('transaksi_keuangan', 'id_transaksi_keuangan')->restrictOnDelete();
+            $table->string('nomor', 60)->unique();
+            $table->foreignId('id_periode_akuntansi')->constrained('periode_akuntansi')->restrictOnDelete();
+            $table->date('tanggal');
+            $table->string('jenis', 30)->default('TRANSACTION');
+            $table->text('keterangan');
+            $table->foreignId('id_transaksi_keuangan')->nullable()->unique()->constrained('transaksi_keuangan', 'id_transaksi_keuangan')->restrictOnDelete();
             $table->string('status', 20)->default('DRAFT');
-            $table->foreignId('created_by')->constrained('users')->restrictOnDelete();
-            $table->foreignId('posted_by')->nullable()->constrained('users')->restrictOnDelete();
-            $table->foreignId('cancelled_by')->nullable()->constrained('users')->restrictOnDelete();
-            $table->timestamp('posted_at')->nullable();
-            $table->timestamp('cancelled_at')->nullable();
-            $table->text('cancellation_reason')->nullable();
-            $table->foreignId('reversal_of_id')->nullable()->unique()->constrained('general_journals')->restrictOnDelete();
+            $table->foreignId('dibuat_oleh')->constrained('users')->restrictOnDelete();
+            $table->foreignId('diposting_oleh')->nullable()->constrained('users')->restrictOnDelete();
+            $table->foreignId('dibatalkan_oleh')->nullable()->constrained('users')->restrictOnDelete();
+            $table->timestamp('diposting_pada')->nullable();
+            $table->timestamp('dibatalkan_pada')->nullable();
+            $table->text('alasan_pembatalan')->nullable();
+            $table->foreignId('id_pembalik_dari')->nullable()->unique()->constrained('jurnal_umum')->restrictOnDelete();
             $table->timestamps();
-            $table->index(['date', 'status']);
-            $table->index(['accounting_period_id', 'status']);
+            $table->index(['tanggal', 'status']);
+            $table->index(['id_periode_akuntansi', 'status']);
         });
 
-        Schema::create('general_journal_lines', function (Blueprint $table) {
+        Schema::create('detail_jurnal_umum', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('general_journal_id')->constrained('general_journals')->restrictOnDelete();
-            $table->foreignId('accounting_account_id')->constrained('accounting_accounts')->restrictOnDelete();
-            $table->text('description')->nullable();
+            $table->foreignId('id_jurnal_umum')->constrained('jurnal_umum')->restrictOnDelete();
+            $table->foreignId('id_akun_akuntansi')->constrained('akun_akuntansi')->restrictOnDelete();
+            $table->text('keterangan')->nullable();
             $table->decimal('debit', 18, 2)->default(0);
-            $table->decimal('credit', 18, 2)->default(0);
-            $table->unsignedBigInteger('member_id')->nullable()->index();
-            $table->unsignedBigInteger('loan_id')->nullable()->index();
-            $table->unsignedBigInteger('item_id')->nullable()->index();
-            $table->unsignedBigInteger('asset_id')->nullable()->index();
+            $table->decimal('kredit', 18, 2)->default(0);
+            $table->unsignedBigInteger('id_anggota')->nullable()->index();
+            $table->unsignedBigInteger('id_pinjaman')->nullable()->index();
+            $table->unsignedBigInteger('id_barang')->nullable()->index();
+            $table->unsignedBigInteger('id_aset')->nullable()->index();
             $table->timestamps();
-            $table->index(['accounting_account_id', 'general_journal_id']);
+            $table->index(['id_akun_akuntansi', 'id_jurnal_umum']);
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('general_journal_lines');
-        Schema::dropIfExists('general_journals');
-        Schema::dropIfExists('accounting_accounts');
-        Schema::dropIfExists('accounting_periods');
+        Schema::dropIfExists('detail_jurnal_umum');
+        Schema::dropIfExists('jurnal_umum');
+        Schema::dropIfExists('akun_akuntansi');
+        Schema::dropIfExists('periode_akuntansi');
     }
 };

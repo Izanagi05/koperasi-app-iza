@@ -50,10 +50,10 @@
 | `detail_hasil_shu` | `id_detail_hasil` | ❌ | |
 | `pembayaran_shu` | `id_pembayaran_shu` | ✅ | |
 | `c_m_s_contents` | `id` | ✅ | 🔎 kelas `CMSContent` → set `$table='c_m_s_contents'` |
-| `accounting_periods` | `id` | ✅ | |
-| `accounting_accounts` | `id` | ✅ | |
-| `general_journals` | `id` | ✅ | |
-| `general_journal_lines` | `id` | ✅ | |
+| `periode_akuntansi` | `id` | ✅ | (sebelumnya `accounting_periods`) |
+| `akun_akuntansi` | `id` | ✅ | (sebelumnya `accounting_accounts`) |
+| `jurnal_umum` | `id` | ✅ | (sebelumnya `general_journals`) |
+| `detail_jurnal_umum` | `id` | ✅ | (sebelumnya `general_journal_lines`) |
 | `password_reset_tokens` | `email` | hanya `created_at` | bawaan Laravel |
 | `failed_jobs` | `id` | `failed_at` | bawaan Laravel |
 | `personal_access_tokens` | `id` | ✅ | Sanctum, tidak dipakai guard utama |
@@ -77,7 +77,7 @@
 | `hak_akses` | `id_hak_akses` BIGINT PK; `kode` varchar UQ; `nama` varchar; `modul` varchar; `aksi` varchar; timestamps. |
 | `peran_hak_akses` | `id_peran` FK → `peran.id_peran` (cascade); `id_hak_akses` FK → `hak_akses.id_hak_akses` (cascade); PK (`id_peran`,`id_hak_akses`); tanpa timestamps. |
 | `log_audit` | `id_log_audit` BIGINT PK; `id_pengguna` FK → `users.id`; `id_peran` FK → `peran.id_peran`; `aksi`, `modul`, `nama_tabel` varchar; `id_data` varchar(100) nullable; `deskripsi` text nullable; `data_sebelumnya`, `data_sesudahnya` JSON nullable; `alamat_ip` varchar(45) nullable; `agen_pengguna` text nullable; timestamps. |
-| `pengaturan_sistem` | `id_pengaturan` BIGINT PK; `kunci_pengaturan` varchar UQ; `nilai_pengaturan` text nullable; `tipe_nilai` varchar default `teks`; `deskripsi` text nullable; `diperbarui_oleh` FK → `users.id` nullable, nullOnDelete; timestamps. |
+| `pengaturan_sistem` | `id_pengaturan` BIGINT PK; `kunci_pengaturan` varchar UQ; `nilai_pengaturan` text nullable; `tipe_nilai` varchar default `teks` (`teks`\|`angka`\|`boolean`\|`json`); `deskripsi` text nullable; `diperbarui_oleh` FK → `users.id` nullable, nullOnDelete; timestamps. Konfigurasi default mencakup: `aturan_level_simpanan` (JSON leveling simpanan pokok), `pinjaman.maksimal_aktif_per_anggota`, `pinjaman.minimal_bulan_keanggotaan`, `unit_usaha.metode_hpp` (`FIFO`\|`AVERAGE`), `aset.tanggal_cutoff_penyusutan`, dan `shu.persentase_pajak_anggota`. |
 
 **Seed `peran`** (bukan constraint): `1=admin`, `2=calon_anggota`, `3=anggota`, `4=ketua`, `5=bendahara`, `6=sekretaris`, `7=pengawas`.
 
@@ -99,7 +99,7 @@
 
 | Tabel | Kolom dan constraint aktual |
 |---|---|
-| `jenis_simpanan` | `id_jenis_simpanan` BIGINT PK; `kode` varchar UQ (`POKOK`,`WAJIB`,`SUKARELA`); `nama` varchar; `deskripsi` text nullable; `nominal_standar` decimal(18,2) nullable; `wajib_dibayar` boolean default false; `status_aktif` boolean default true; timestamps. |
+| `jenis_simpanan` | `id_jenis_simpanan` BIGINT PK; `kode` varchar UQ (`POKOK`,`WAJIB`,`SUKARELA`); `nama` varchar; `deskripsi` text nullable; `nominal_standar` decimal(18,2) nullable; `minimal_setoran` decimal(18,2) default 1000.00; `bisa_ditarik` boolean default false; `wajib_dibayar` boolean default false; `status_aktif` boolean default true; timestamps. |
 | `simpanan` | `id_simpanan` BIGINT PK; `id_anggota` FK → `anggota.id_anggota`; `id_jenis_simpanan` FK → `jenis_simpanan.id_jenis_simpanan`; `nomor_rekening_simpanan` varchar UQ; `target_simpanan` decimal(18,2) nullable; `tanggal_dibuka` date nullable; `status` varchar default `aktif`; timestamps. |
 | `transaksi_simpanan` | `id_transaksi_simpanan` BIGINT PK; `id_simpanan` FK → `simpanan.id_simpanan`; `id_anggota` FK → `anggota.id_anggota`; `nominal` decimal(18,2); `tanggal_pembayaran` date; `metode_pembayaran` varchar; `bukti_pembayaran` varchar nullable; `periode` varchar(7) nullable; `jenis_transaksi` enum `setor\|tarik` default `setor`; `status` enum `menunggu\|diterima\|ditolak` default `menunggu`; `id_transaksi_keuangan` FK nullable → `transaksi_keuangan.id_transaksi_keuangan`, nullOnDelete; `dicatat_oleh` FK nullable → `users.id`; `catatan` text nullable; timestamps. |
 
@@ -107,7 +107,7 @@
 
 | Tabel | Kolom dan constraint aktual |
 |---|---|
-| `jenis_pinjaman` | `id_jenis_pinjaman` BIGINT PK; `nama` varchar; `minimal_pinjaman`, `maksimal_pinjaman`, `biaya_administrasi` decimal(18,2), biaya default 0; `periode_biaya_bulan` unsignedSmallInteger default 1; `status` varchar default `aktif`; tanpa timestamps. |
+| `jenis_pinjaman` | `id_jenis_pinjaman` BIGINT PK; `nama` varchar; `minimal_pinjaman`, `maksimal_pinjaman`, `biaya_administrasi` decimal(18,2), biaya default 0; `minimal_tenor` unsignedSmallInteger default 1; `maksimal_tenor` unsignedSmallInteger default 12; `persentase_jasa` decimal(5,2) default 0.00; `denda_keterlambatan` decimal(18,2) default 0.00; `periode_biaya_bulan` unsignedSmallInteger default 1; `status` varchar default `aktif`; tanpa timestamps. |
 | `pinjaman` | `id_pinjaman` BIGINT PK; `id_anggota` FK → `anggota.id_anggota`; `id_penyetuju_satu`, `id_penyetuju_dua` FK nullable → `users.id`, nullOnDelete; `id_jenis_pinjaman` FK → `jenis_pinjaman.id_jenis_pinjaman`; `nomor_pengajuan` varchar UQ; `jumlah_pokok_pengajuan` decimal(18,2); `jumlah_pokok_disetujui` decimal(18,2) nullable; `tenor_bulan_diajukan` unsignedSmallInteger; `tenor_bulan_disetujui` unsignedSmallInteger nullable; `tujuan` text nullable; `status` enum `diajukan\|disetujui\|ditolak\|dibatalkan\|aktif\|lunas\|macet` default `diajukan`; `skema_pembayaran` enum `tetap\|bebas` default `bebas`; `total_kewajiban`, `sisa_pinjaman` decimal(18,2) default 0; `diubah_oleh` FK nullable → `users.id`, nullOnDelete; `tanggal_pengajuan` date; `waktu_penyetujuan_satu`, `waktu_penyetujuan_dua`, `diajukan_pada`, `disetujui_pada`, `dicairkan_pada`, `dilunasi_pada` timestamp nullable; timestamps. |
 | `pencairan_pinjaman` | `id_pencairan` BIGINT PK; `id_pinjaman` FK → `pinjaman.id_pinjaman`; `nominal` decimal(18,2); `tanggal_pencairan` date; `metode_pembayaran` enum `tunai\|transfer\|pemindahbukuan` default `tunai`; `nomor_referensi` varchar nullable; `status` varchar default `menunggu`; `id_transaksi_keuangan` FK nullable + UQ → `transaksi_keuangan.id_transaksi_keuangan`, nullOnDelete; `diproses_oleh` FK → `users.id`; `catatan` text nullable; timestamps. |
 | `periode_pinjaman` | `id_periode_pinjaman` BIGINT PK; `id_pinjaman` FK → `pinjaman.id_pinjaman`; `nomor_periode` unsignedSmallInteger; `tanggal_mulai`, `tanggal_selesai` date; `saldo_awal` decimal(18,2); `biaya_administrasi` decimal(18,2) default 0; `status_biaya` varchar default `belum_ditagih`; `saldo_akhir` decimal(18,2) nullable; `status` varchar default `berjalan`; timestamps; UQ (`id_pinjaman`,`nomor_periode`). |
@@ -153,14 +153,14 @@
 
 Tidak ada tabel `cms_pages`, `cms_media`, `cms_blocks`, FAQ, misi, layanan, galeri, atau pengurus; semuanya ada di dalam `content_payload` per `section_key`. Daftar `section_key` & skema payload: 🔎 ekstrak dari `CmsAdminController` (route section: branding, hero, about, contact, missions, services, gallery, faqs, officers).
 
-### 3.11 Accounting Core (nama tabel Bahasa Inggris)
+### 3.11 Akuntansi (Bahasa Indonesia)
 
 | Tabel | Kolom dan constraint aktual |
 |---|---|
-| `accounting_periods` | `id` BIGINT PK; `name` varchar; `start_date`, `end_date` date; `status` varchar(20) default `OPEN`; `closed_by` FK nullable → `users.id`, restrictOnDelete; `closed_at` timestamp nullable; timestamps; IDX (`start_date`,`end_date`), `status`. |
-| `accounting_accounts` | `id` BIGINT PK; `code` varchar(40) UQ; `name` varchar; `type` varchar(20); `account_group` varchar default `Umum`; `parent_account_id` self-FK nullable → `accounting_accounts.id`, restrictOnDelete; `report_position` varchar(30) default `RELATED`; `normal_balance` varchar(10); `is_active` boolean default true; timestamps; IDX (`type`,`is_active`), `report_position`. |
-| `general_journals` | `id` BIGINT PK; `number` varchar(60) UQ; `accounting_period_id` FK → `accounting_periods.id`, restrictOnDelete; `date` date; `type` varchar(30) default `TRANSACTION`; `description` text; `finance_transaction_id` FK nullable + UQ → `transaksi_keuangan.id_transaksi_keuangan`, restrictOnDelete; `status` varchar(20) default `DRAFT`; `created_by` FK → `users.id`, restrictOnDelete; `posted_by`, `cancelled_by` FK nullable → `users.id`, restrictOnDelete; `posted_at`, `cancelled_at` timestamp nullable; `cancellation_reason` text nullable; `reversal_of_id` self-FK nullable + UQ → `general_journals.id`, restrictOnDelete; timestamps; IDX (`date`,`status`), (`accounting_period_id`,`status`). |
-| `general_journal_lines` | `id` BIGINT PK; `general_journal_id` FK → `general_journals.id`, restrictOnDelete; `accounting_account_id` FK → `accounting_accounts.id`, restrictOnDelete; `description` text nullable; `debit`, `credit` decimal(18,2) default 0; `member_id`, `loan_id`, `item_id`, `asset_id` unsignedBigInteger nullable + IDX (**tanpa FK**); timestamps; IDX (`accounting_account_id`,`general_journal_id`). |
+| `periode_akuntansi` | `id` BIGINT PK; `nama` varchar; `tanggal_mulai`, `tanggal_selesai` date; `status` varchar(20) default `OPEN`; `ditutup_oleh` FK nullable → `users.id`, restrictOnDelete; `ditutup_pada` timestamp nullable; timestamps; IDX (`tanggal_mulai`,`tanggal_selesai`), `status`. |
+| `akun_akuntansi` | `id` BIGINT PK; `kode` varchar(40) UQ; `nama` varchar; `jenis` varchar(20); `kelompok_akun` varchar default `Umum`; `id_induk_akun` self-FK nullable → `akun_akuntansi.id`, restrictOnDelete; `posisi_laporan` varchar(30) default `RELATED`; `saldo_normal` varchar(10); `aktif` boolean default true; timestamps; IDX (`jenis`,`aktif`), `posisi_laporan`. |
+| `jurnal_umum` | `id` BIGINT PK; `nomor` varchar(60) UQ; `id_periode_akuntansi` FK → `periode_akuntansi.id`, restrictOnDelete; `tanggal` date; `jenis` varchar(30) default `TRANSACTION`; `keterangan` text; `id_transaksi_keuangan` FK nullable + UQ → `transaksi_keuangan.id_transaksi_keuangan`, restrictOnDelete; `status` varchar(20) default `DRAFT`; `dibuat_oleh` FK → `users.id`, restrictOnDelete; `diposting_oleh`, `dibatalkan_oleh` FK nullable → `users.id`, restrictOnDelete; `diposting_pada`, `dibatalkan_pada` timestamp nullable; `alasan_pembatalan` text nullable; `id_pembalik_dari` self-FK nullable + UQ → `jurnal_umum.id`, restrictOnDelete; timestamps; IDX (`tanggal`,`status`), (`id_periode_akuntansi`,`status`). |
+| `detail_jurnal_umum` | `id` BIGINT PK; `id_jurnal_umum` FK → `jurnal_umum.id`, restrictOnDelete; `id_akun_akuntansi` FK → `akun_akuntansi.id`, restrictOnDelete; `keterangan` text nullable; `debit`, `kredit` decimal(18,2) default 0; `id_anggota`, `id_pinjaman`, `id_barang`, `id_aset` unsignedBigInteger nullable + IDX (**tanpa FK**); timestamps; IDX (`id_akun_akuntansi`,`id_jurnal_umum`). |
 
 ## 4. Enum & nilai status
 
@@ -192,9 +192,9 @@ Tidak ada tabel `cms_pages`, `cms_media`, `cms_blocks`, FAQ, misi, layanan, gale
 | `skema_shu.status` / `periode_shu.status` | `draft` / `persiapan` |
 | `hasil_shu_penerima.status_pembayaran` | `belum` |
 | `pembayaran_shu.status` | `menunggu` |
-| `accounting_periods.status` | `OPEN` |
-| `general_journals.status` / `.type` | `DRAFT` / `TRANSACTION` |
-| `accounting_accounts.report_position` / `.account_group` | `RELATED` / `Umum` |
+| `periode_akuntansi.status` | `OPEN` |
+| `jurnal_umum.status` / `.jenis` | `DRAFT` / `TRANSACTION` |
+| `akun_akuntansi.posisi_laporan` / `.kelompok_akun` | `RELATED` / `Umum` |
 | `pengaturan_sistem.tipe_nilai` | `teks` |
 
 ## 5. Relasi FK yang benar-benar ada
@@ -208,9 +208,9 @@ Tidak ada tabel `cms_pages`, `cms_media`, `cms_blocks`, FAQ, misi, layanan, gale
 - `kategori_barang 1—N barang`; `pembelian_barang 1—N detail_pembelian_barang`; `penjualan_barang 1—N detail_penjualan_barang`; `barang 1—N` kedua detail.
 - `inventaris_aset 1—N penyusutan_aset`.
 - `skema_shu 1—N komponen_skema_shu` dan `periode_shu`; `komponen_skema_shu` self-parent; `periode_shu 1—N hasil_alokasi_shu`, `hasil_shu_penerima`; `hasil_shu_penerima 1—N detail_hasil_shu`, `pembayaran_shu`.
-- `accounting_periods 1—N general_journals`; `accounting_accounts` self-parent; `general_journals 1—N general_journal_lines`; `transaksi_keuangan 0/1—1 general_journals` via `finance_transaction_id` (unique); `general_journals.reversal_of_id` self-FK.
+- `periode_akuntansi 1—N jurnal_umum`; `akun_akuntansi` self-parent; `jurnal_umum 1—N detail_jurnal_umum`; `transaksi_keuangan 0/1—1 jurnal_umum` via `id_transaksi_keuangan` (unique); `jurnal_umum.id_pembalik_dari` self-FK.
 
-**Bukan FK (jangan digambarkan sebagai relasi terjamin):** `transaksi_keuangan.referensi_id`; `general_journal_lines.member_id/loan_id/item_id/asset_id`.
+**Bukan FK (jangan digambarkan sebagai relasi terjamin):** `transaksi_keuangan.referensi_id`; `detail_jurnal_umum.id_anggota/id_pinjaman/id_barang/id_aset`.
 
 **Tidak ada tabel** untuk: dokumen anggota, riwayat/verifikasi status anggota, approval-step pinjaman (pakai `pinjaman.id_penyetuju_satu/dua`), aturan/rule dinamis.
 

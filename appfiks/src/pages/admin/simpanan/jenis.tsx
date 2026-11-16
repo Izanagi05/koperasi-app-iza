@@ -40,7 +40,9 @@ const initialForm: JenisSimpananFormValues = {
   nama: "",
   deskripsi: "",
   nominal_standar: "",
+  minimal_setoran: "5000",
   wajib_dibayar: false,
+  bisa_ditarik: false,
   status_aktif: true,
 };
 
@@ -157,7 +159,12 @@ export default function AdminSimpananJenisPage() {
         item.nominal_standar === null
           ? ""
           : String(item.nominal_standar),
+      minimal_setoran:
+        item.minimal_setoran === null || item.minimal_setoran === undefined
+          ? "1000"
+          : String(item.minimal_setoran),
       wajib_dibayar: item.wajib_dibayar,
+      bisa_ditarik: Boolean(item.bisa_ditarik),
       status_aktif: item.status_aktif,
     });
 
@@ -226,12 +233,26 @@ export default function AdminSimpananJenisPage() {
       }
     }
 
+    const minSetorInput = form.minimal_setoran.trim();
+    let minimalSetoran = minSetorInput === "" ? null : Number(minSetorInput);
+    if (minimalSetoran !== null) {
+      if (!Number.isFinite(minimalSetoran) || minimalSetoran < 0) {
+        setFormError("Minimal setoran harus berupa angka non-negatif.");
+        return;
+      }
+      if (minimalSetoran > 0) {
+        minimalSetoran = Math.round(minimalSetoran / 500) * 500;
+      }
+    }
+
     const payload: SaveJenisSimpananDto = {
       kode,
       nama,
       deskripsi: deskripsi || null,
       nominal_standar: nominal,
+      minimal_setoran: minimalSetoran,
       wajib_dibayar: form.wajib_dibayar,
+      bisa_ditarik: form.bisa_ditarik,
       status_aktif: form.status_aktif,
     };
 

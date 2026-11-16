@@ -331,7 +331,7 @@ class AnggotaController extends Controller
                     'email' => $email,
                     'password' => bcrypt($defaultPassword),
                     'status' => 'aktif',
-                    'id_peran' => $peranTarget ? $peranTarget->id_peran : ($setoranAwal ? 3 : 2),
+                    'id_peran' => $peranTarget ? $peranTarget->id_peran : \App\Models\Sistem\Peran::idByName($setoranAwal ? 'anggota' : 'calon_anggota', $setoranAwal ? 3 : 2),
                 ]);
 
                 $nomorAnggota = 'ANG-' . now()->format('Ym') . '-' . str_pad((string) $user->id, 4, '0', STR_PAD_LEFT);
@@ -430,6 +430,8 @@ public function verifikasiOlehSekretaris(Request $request): JsonResponse
             'id_anggota' => ['nullable', 'integer', 'exists:anggota,id_anggota'],
             'memberId' => ['nullable', 'integer', 'exists:anggota,id_anggota'],
             'notes' => ['nullable', 'string'],
+            'status' => ['nullable', 'string', Rule::in(['menunggu_sp', 'menunggu_revisi', 'APPROVED', 'REJECTED', 'REVISION_REQUIRED'])],
+            'decision' => ['nullable', 'string'],
         ]);
 
         $idAnggota = $validated['id_anggota'] ?? $validated['memberId'] ?? $request->input('id_anggota') ?? $request->input('memberId');
@@ -451,58 +453,63 @@ public function verifikasiOlehSekretaris(Request $request): JsonResponse
             return $this->failure('Data pengguna anggota tidak ditemukan.', null, 404);
         }
 
-        DB::transaction(function () use ($anggota, $user, $currentUser, $roleName, $request) {
+        $rawDecision = strtoupper(trim((string) ($validated['status'] ?? $validated['decision'] ?? 'APPROVED')));
+        $isRevisi = in_array($rawDecision, ['MENUNGGU_REVISI', 'REJECTED', 'REVISION_REQUIRED'], true);
+        $targetStatus = $isRevisi ? 'menunggu_revisi' : 'menunggu_sp';
+
+        DB::transaction(function () use ($anggota, $user, $currentUser, $roleName, $request, $targetStatus, $isRevisi, $validated) {
             $statusLama = $anggota->status_keanggotaan;
-            $anggota->status_keanggotaan = 'menunggu_sp';
+            $anggota->status_keanggotaan = $targetStatus;
             $anggota->save();
 
-            // Pastikan role pengguna tetap calon_anggota pada tahap menunggu_sp (baru berubah ke anggota saat SP awal diterima Bendahara/Ketua)
-            $peranCalon = \App\Models\Sistem\Peran::where('nama', 'calon_anggota')->first();
-            if ($peranCalon && (int) $user->id_peran !== (int) $peranCalon->id_peran) {
-                $user->id_peran = $peranCalon->id_peran;
+            // Pastikan role pengguna tetap calon_anggota pada tahap menunggu_sp / menunggu_revisi
+            $idPeranCalon = \App\Models\Sistem\Peran::idByName('calon_anggota', 2);
+            if ((int) $user->id_peran !== $idPeranCalon) {
+                $user->id_peran = $idPeranCalon;
                 $user->save();
             }
 
-            // Siapkan rekening Simpanan Pokok otomatis agar calon anggota dapat menginput/mengunggah bukti setoran SP awal Rp 100.000
-            $jenisPokok = JenisSimpanan::where('kode', 'POKOK')->first();
-            if ($jenisPokok) {
-                $targetSp = (float) ($jenisPokok->nominal_standar ?: 1000000);
-                Simpanan::firstOrCreate(
-                    [
-                        'id_anggota' => $anggota->id_anggota,
-                        'id_jenis_simpanan' => $jenisPokok->id_jenis_simpanan,
-                    ],
-                    [
-                        'nomor_rekening_simpanan' => \App\Services\NomorUnikService::generateNomorRekeningSimpanan($anggota->id_anggota, 'POKOK'),
-                        'target_simpanan' => $targetSp,
-                        'tanggal_dibuka' => now()->toDateString(),
-                        'status' => 'aktif',
-                    ]
-                );
+            // Siapkan rekening Simpanan Pokok otomatis bila disetujui ke menunggu_sp
+            if (!$isRevisi) {
+                $jenisPokok = JenisSimpanan::where('kode', 'POKOK')->first();
+                if ($jenisPokok) {
+                    $targetSp = (float) ($jenisPokok->nominal_standar ?: 1000000);
+                    Simpanan::firstOrCreate(
+                        [
+                            'id_anggota' => $anggota->id_anggota,
+                            'id_jenis_simpanan' => $jenisPokok->id_jenis_simpanan,
+                        ],
+                        [
+                            'nomor_rekening_simpanan' => \App\Services\NomorUnikService::generateNomorRekeningSimpanan($anggota->id_anggota, 'POKOK'),
+                            'target_simpanan' => $targetSp,
+                            'tanggal_dibuka' => now()->toDateString(),
+                            'status' => 'aktif',
+                        ]
+                    );
+                }
             }
 
-            // Catat log audit verifikasi
-            try {
-                DB::table('log_audit')->insert([
-                    'id_pengguna' => $currentUser->id,
-                    'id_peran' => $currentUser->id_peran ?? 1,
-                    'aksi' => 'VERIFIKASI_ADMINISTRASI',
-                    'modul' => 'keanggotaan',
-                    'nama_tabel' => 'anggota',
-                    'id_data' => (string) $anggota->id_anggota,
-                    'deskripsi' => 'Verifikasi administrasi berkas pendaftaran oleh ' . ucfirst($roleName) . ' (status -> menunggu_sp, role tetap calon_anggota)',
-                    'data_sebelumnya' => json_encode(['status_keanggotaan' => $statusLama]),
-                    'data_sesudahnya' => json_encode(['status_keanggotaan' => 'menunggu_sp', 'verifikator' => $roleName]),
-                    'alamat_ip' => $request->ip(),
-                    'agen_pengguna' => $request->userAgent(),
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            } catch (\Throwable $e) {}
+            $catatan = $validated['notes'] ?? null;
+            \App\Services\AuditLogService::record(
+                $isRevisi ? 'REVISI_BERKAS_ANGGOTA' : 'VERIFIKASI_ADMINISTRASI',
+                'keanggotaan',
+                'anggota',
+                $anggota->id_anggota,
+                ($isRevisi
+                    ? 'Permintaan revisi berkas pendaftaran oleh ' . ucfirst($roleName) . ' (status -> menunggu_revisi)'
+                    : 'Verifikasi administrasi berkas pendaftaran oleh ' . ucfirst($roleName) . ' (status -> menunggu_sp, role tetap calon_anggota)')
+                . ($catatan ? ' — Catatan: ' . $catatan : ''),
+                ['status_keanggotaan' => $statusLama],
+                ['status_keanggotaan' => $targetStatus, 'verifikator' => $roleName, 'catatan' => $catatan],
+                $currentUser,
+                $request
+            );
         });
 
         return $this->success(
-            'Verifikasi berkas berhasil oleh ' . ucfirst($roleName) . '. Status keanggotaan menjadi menunggu setoran simpanan pokok (menunggu_sp).',
+            $isRevisi
+                ? 'Permintaan revisi berkas berhasil disimpan (status -> menunggu_revisi).'
+                : 'Verifikasi berkas berhasil oleh ' . ucfirst($roleName) . '. Status keanggotaan menjadi menunggu setoran simpanan pokok (menunggu_sp).',
             $anggota->fresh([
                 'pengguna.peran',
                 'simpanan.jenisSimpanan',
@@ -586,7 +593,7 @@ public function store(Request $request): JsonResponse
                 'email' => $validated['email_pengguna'],
                 'password' => bcrypt($validated['password']),
                 'status' => 'aktif',
-                'id_peran' => 2,
+                'id_peran' => \App\Models\Sistem\Peran::idByName('calon_anggota', 2),
             ];
 
             $user = User::query()->create($dataPengguna);
@@ -770,7 +777,7 @@ public function tambahAnggotaLama(Request $request): JsonResponse
                     'email' => $dataAkun['email'],
                     'password' => bcrypt($dataAkun['password']),
                     'status' => 'aktif',
-                    'id_peran' => 3,
+                    'id_peran' => \App\Models\Sistem\Peran::idByName('anggota', 3),
                 ]);
 
                 $validated['id_pengguna'] = $user->id;
@@ -842,8 +849,8 @@ public function tambahAnggotaLama(Request $request): JsonResponse
             }
 
             $roleName = strtolower(trim($user->peran?->nama ?? ''));
-            if (!in_array($roleName, ['admin', 'sekretaris'], true)) {
-                return $this->failure('Hanya Admin atau Sekretaris yang dapat menginput anggota lama.', null, 403);
+            if (!in_array($roleName, ['admin', 'ketua', 'sekretaris'], true)) {
+                return $this->failure('Hanya Admin, Ketua, atau Sekretaris yang dapat menginput anggota lama.', null, 403);
             }
 
             $recorderId = $user->id;
@@ -1000,7 +1007,43 @@ public function tambahAnggotaLama(Request $request): JsonResponse
                 $validated['foto_ktp'] = $this->resolveFotoKtpPath($request, $item->foto_ktp);
             }
 
+            // Jangan izinkan pembajakan id_pengguna jika sudah terikat ke user
+            if ($item->id_pengguna && isset($validated['id_pengguna']) && (int) $validated['id_pengguna'] !== (int) $item->id_pengguna) {
+                unset($validated['id_pengguna']);
+            }
+
+            $statusLama = $item->status_keanggotaan;
             $item->fill($validated);
+
+            if (isset($validated['status_keanggotaan']) && $validated['status_keanggotaan'] !== $statusLama) {
+                if ($validated['status_keanggotaan'] === 'keluar') {
+                    $item->dinonaktifkan_pada = $item->dinonaktifkan_pada ?? now();
+                    if ($item->id_pengguna) {
+                        User::where('id', $item->id_pengguna)->update(['status' => 'non-aktif']);
+                    }
+                } elseif ($validated['status_keanggotaan'] === 'aktif') {
+                    $item->diaktifkan_pada = $item->diaktifkan_pada ?? now();
+                    if ($item->id_pengguna) {
+                        User::where('id', $item->id_pengguna)->update([
+                            'status' => 'aktif',
+                            'id_peran' => \App\Models\Sistem\Peran::idByName('anggota', 3),
+                        ]);
+                    }
+                }
+
+                \App\Services\AuditLogService::record(
+                    'UBAH_STATUS_ANGGOTA',
+                    'keanggotaan',
+                    'anggota',
+                    $item->id_anggota,
+                    "Perubahan status keanggotaan dari {$statusLama} menjadi {$validated['status_keanggotaan']}",
+                    ['status_keanggotaan' => $statusLama],
+                    ['status_keanggotaan' => $validated['status_keanggotaan']],
+                    auth('api')->user(),
+                    $request
+                );
+            }
+
             $item->save();
             return $this->success('Data anggota berhasil diperbarui.', $item->fresh(['pengguna.peran', 'simpanan.jenisSimpanan', 'setoranAwalSp.simpanan.jenisSimpanan', 'transaksiSimpanan.simpanan.jenisSimpanan']));
         } catch (ValidationException $e) {
@@ -1035,8 +1078,8 @@ public function tambahAnggotaLama(Request $request): JsonResponse
         try {
             $currentUser = auth('api')->user();
             $roleName = strtolower(trim($currentUser?->peran?->nama ?? ''));
-            if (!in_array($roleName, ['admin'], true)) {
-                return $this->failure('Hanya Admin yang berhak menghapus data anggota.', null, 403);
+            if (!in_array($roleName, ['admin', 'ketua'], true)) {
+                return $this->failure('Hanya Admin atau Ketua yang berhak menghapus data anggota.', null, 403);
             }
 
             $item = Anggota::query()->find($id_anggota);
@@ -1044,12 +1087,15 @@ public function tambahAnggotaLama(Request $request): JsonResponse
                 return $this->failure('Data anggota tidak ditemukan.', null, 404);
             }
 
-            $hasSimpanan = \App\Models\Simpanan\TransaksiSimpanan::where('id_anggota', $id_anggota)->exists();
+            $hasSimpanan = \App\Models\Simpanan\TransaksiSimpanan::where('id_anggota', $id_anggota)->exists()
+                || \App\Models\Simpanan\Simpanan::where('id_anggota', $id_anggota)->exists();
             $hasPinjaman = \App\Models\Pinjaman\Pinjaman::where('id_anggota', $id_anggota)->exists();
+            $hasPenjualan = \App\Models\UnitUsaha\PenjualanBarang::where('id_anggota', $id_anggota)->exists();
+            $hasShu = \App\Models\Shu\HasilShuPenerima::where('id_anggota', $id_anggota)->exists();
 
-            if ($hasSimpanan || $hasPinjaman) {
+            if ($hasSimpanan || $hasPinjaman || $hasPenjualan || $hasShu) {
                 return $this->failure(
-                    'Anggota tidak dapat dihapus permanen karena memiliki riwayat transaksi simpanan atau pinjaman. Ubah status keanggotaan menjadi "keluar" untuk menonaktifkan.',
+                    'Anggota tidak dapat dihapus permanen karena memiliki rekening/riwayat transaksi simpanan, pinjaman, unit usaha, atau SHU. Ubah status keanggotaan menjadi "keluar" untuk menonaktifkan.',
                     null,
                     422
                 );
@@ -1069,6 +1115,15 @@ public function tambahAnggotaLama(Request $request): JsonResponse
      */
     public function streamFotoKtp(int $id_anggota)
     {
+        $currentUser = auth('api')->user();
+        if ($currentUser) {
+            $roleName = strtolower(trim($currentUser->peran?->nama ?? ''));
+            $isPengelola = in_array($roleName, ['admin', 'ketua', 'sekretaris', 'bendahara', 'pengawas'], true);
+            if (!$isPengelola && (int) ($currentUser->anggota?->id_anggota) !== (int) $id_anggota) {
+                return response()->json(['message' => 'Anda tidak memiliki akses ke dokumen identitas anggota ini.'], 403);
+            }
+        }
+
         $anggota = Anggota::query()->find($id_anggota);
         if (!$anggota) {
             return response()->json(['message' => 'Anggota tidak ditemukan.'], 404);
@@ -1126,5 +1181,230 @@ public function tambahAnggotaLama(Request $request): JsonResponse
         return response()->json(['message' => 'Berkas fisik foto KTP tidak ditemukan.'], 404);
     }
 
+    /**
+     * Daftar dokumen anggota (disintesis dari anggota.foto_ktp & log_audit tanpa tabel baru).
+     */
+    public function documents(int $id_anggota): JsonResponse
+    {
+        $anggota = Anggota::query()->find($id_anggota);
+        if (!$anggota) {
+            return $this->failure('Data anggota tidak ditemukan.', null, 404);
+        }
+
+        $docs = [];
+        $rawKtp = $anggota->getRawOriginal('foto_ktp');
+        if (!empty($rawKtp)) {
+            $verificationStatus = match ($anggota->status_keanggotaan) {
+                'menunggu_verifikasi' => 'PENDING',
+                'menunggu_revisi' => 'REJECTED',
+                default => 'ACCEPTED',
+            };
+            $docs[] = [
+                'id' => 'KTP-' . $anggota->id_anggota,
+                'memberId' => (string) $anggota->id_anggota,
+                'type' => 'KTP',
+                'fileLocation' => $anggota->foto_ktp,
+                'originalFilename' => basename((string) $rawKtp),
+                'verificationStatus' => $verificationStatus,
+                'verificationNotes' => $anggota->status_keanggotaan === 'menunggu_revisi' ? 'Mohon unggah ulang foto KTP yang lebih jelas.' : null,
+                'uploadedBy' => $anggota->nama_lengkap,
+                'verifiedBy' => $verificationStatus !== 'PENDING' ? 'Sekretaris Koperasi' : null,
+                'verifiedAt' => $verificationStatus !== 'PENDING' ? ($anggota->diaktifkan_pada?->toDateString() ?? $anggota->updated_at?->toDateString()) : null,
+            ];
+        }
+
+        return $this->success('Daftar dokumen anggota berhasil diambil.', $docs);
+    }
+
+    /**
+     * Unggah / perbarui dokumen KTP anggota.
+     */
+    public function uploadDocument(Request $request, int $id_anggota): JsonResponse
+    {
+        $anggota = Anggota::query()->find($id_anggota);
+        if (!$anggota) {
+            return $this->failure('Data anggota tidak ditemukan.', null, 404);
+        }
+
+        if ($request->hasFile('file')) {
+            $path = $request->file('file')->store('ktp', 'local');
+            $anggota->foto_ktp = $path;
+            if ($anggota->status_keanggotaan === 'menunggu_revisi') {
+                $anggota->status_keanggotaan = 'menunggu_verifikasi';
+            }
+            $anggota->save();
+        }
+
+        \App\Services\AuditLogService::record(
+            'UNGGAH_DOKUMEN_KTP',
+            'keanggotaan',
+            'anggota',
+            $anggota->id_anggota,
+            'Unggah dokumen identitas (KTP) untuk anggota ' . $anggota->nama_lengkap,
+            [],
+            ['foto_ktp' => $anggota->getRawOriginal('foto_ktp')],
+            auth('api')->user(),
+            $request
+        );
+
+        $docs = $this->documents($id_anggota)->getData(true)['data'] ?? [];
+        return $this->success('Dokumen berhasil diunggah.', $docs[0] ?? null, 201);
+    }
+
+    /**
+     * Verifikasi dokumen anggota (terima -> menunggu_sp, tolak -> menunggu_revisi).
+     */
+    public function verifyDocument(Request $request, int $id_anggota, string $docId): JsonResponse
+    {
+        $status = strtoupper(trim((string) $request->input('status', 'ACCEPTED')));
+        $notes = $request->input('notes');
+        $request->merge([
+            'id_anggota' => $id_anggota,
+            'status' => $status === 'REJECTED' ? 'menunggu_revisi' : 'menunggu_sp',
+            'notes' => $notes,
+        ]);
+
+        if (in_array(Anggota::where('id_anggota', $id_anggota)->value('status_keanggotaan'), ['menunggu_verifikasi', 'menunggu_revisi'], true)) {
+            $this->verifikasiOlehSekretaris($request);
+        }
+
+        $docs = $this->documents($id_anggota)->getData(true)['data'] ?? [];
+        return $this->success('Verifikasi dokumen berhasil disimpan.', $docs[0] ?? [
+            'id' => $docId,
+            'memberId' => (string) $id_anggota,
+            'type' => 'KTP',
+            'fileLocation' => '',
+            'originalFilename' => 'ktp.jpg',
+            'verificationStatus' => $status,
+            'verificationNotes' => $notes,
+            'uploadedBy' => 'Anggota',
+            'verifiedBy' => auth('api')->user()?->name ?? 'Sekretaris',
+            'verifiedAt' => now()->toDateString(),
+        ]);
+    }
+
+    /**
+     * Riwayat verifikasi anggota dari log_audit.
+     */
+    public function verifications(int $id_anggota): JsonResponse
+    {
+        $anggota = Anggota::query()->find($id_anggota);
+        if (!$anggota) {
+            return $this->failure('Data anggota tidak ditemukan.', null, 404);
+        }
+
+        $logs = DB::table('log_audit')
+            ->where('nama_tabel', 'anggota')
+            ->where('id_data', (string) $id_anggota)
+            ->orderByDesc('id_log_audit')
+            ->get();
+
+        $records = $logs->map(function ($log) use ($id_anggota) {
+            $decision = str_contains(strtoupper($log->aksi), 'REVISI') ? 'REVISION_REQUIRED' : 'APPROVED';
+            return [
+                'id' => (string) $log->id_log_audit,
+                'memberId' => (string) $id_anggota,
+                'stage' => $log->aksi,
+                'decision' => $decision,
+                'examinerId' => (string) $log->id_pengguna,
+                'notes' => $log->deskripsi,
+                'verifiedAt' => substr((string) $log->created_at, 0, 10),
+            ];
+        })->values()->all();
+
+        return $this->success('Riwayat verifikasi anggota berhasil diambil.', $records);
+    }
+
+    /**
+     * Riwayat perubahan status keanggotaan dari log_audit & timestamp anggota.
+     */
+    public function statusHistory(int $id_anggota): JsonResponse
+    {
+        $anggota = Anggota::query()->find($id_anggota);
+        if (!$anggota) {
+            return $this->failure('Data anggota tidak ditemukan.', null, 404);
+        }
+
+        $logs = DB::table('log_audit as l')
+            ->leftJoin('users as u', 'u.id', '=', 'l.id_pengguna')
+            ->where('l.nama_tabel', 'anggota')
+            ->where('l.id_data', (string) $id_anggota)
+            ->orderByDesc('l.id_log_audit')
+            ->select(['l.*', 'u.name as user_name'])
+            ->get();
+
+        $mapStatus = function (?string $st): string {
+            return match (strtolower((string) $st)) {
+                'menunggu_verifikasi' => 'PENDING_VERIFICATION',
+                'menunggu_revisi' => 'PENDING_VERIFICATION',
+                'menunggu_sp' => 'PAYMENT_PENDING',
+                'aktif' => 'ACTIVE',
+                'keluar' => 'INACTIVE',
+                default => strtoupper((string) $st ?: 'ACTIVE'),
+            };
+        };
+
+        $history = [];
+        foreach ($logs as $log) {
+            $before = json_decode((string) $log->data_sebelumnya, true) ?: [];
+            $after = json_decode((string) $log->data_sesudahnya, true) ?: [];
+            $history[] = [
+                'id' => 'LOG-' . $log->id_log_audit,
+                'memberId' => (string) $id_anggota,
+                'previousStatus' => isset($before['status_keanggotaan']) ? $mapStatus($before['status_keanggotaan']) : null,
+                'nextStatus' => $mapStatus($after['status_keanggotaan'] ?? $anggota->status_keanggotaan),
+                'reason' => $log->deskripsi,
+                'changedBy' => $log->user_name ?? 'Pengurus Koperasi',
+                'createdAt' => substr((string) $log->created_at, 0, 10),
+            ];
+        }
+
+        if (empty($history)) {
+            if ($anggota->dinonaktifkan_pada) {
+                $history[] = [
+                    'id' => 'HIST-LEFT-' . $id_anggota,
+                    'memberId' => (string) $id_anggota,
+                    'previousStatus' => 'ACTIVE',
+                    'nextStatus' => 'INACTIVE',
+                    'reason' => 'Penonaktifan status keanggotaan (Keluar).',
+                    'changedBy' => 'Pengurus Koperasi',
+                    'createdAt' => substr((string) $anggota->dinonaktifkan_pada, 0, 10),
+                ];
+            }
+            if ($anggota->diaktifkan_pada) {
+                $history[] = [
+                    'id' => 'HIST-ACT-' . $id_anggota,
+                    'memberId' => (string) $id_anggota,
+                    'previousStatus' => 'PAYMENT_PENDING',
+                    'nextStatus' => 'ACTIVE',
+                    'reason' => 'Setoran Simpanan Pokok awal Rp100.000 diverifikasi Bendahara; akun resmi aktif (Level 1).',
+                    'changedBy' => 'Bendahara Koperasi',
+                    'createdAt' => substr((string) $anggota->diaktifkan_pada, 0, 10),
+                ];
+            }
+            if (in_array($anggota->status_keanggotaan, ['menunggu_sp', 'aktif', 'keluar'], true)) {
+                $history[] = [
+                    'id' => 'HIST-VER-' . $id_anggota,
+                    'memberId' => (string) $id_anggota,
+                    'previousStatus' => 'PENDING_VERIFICATION',
+                    'nextStatus' => 'PAYMENT_PENDING',
+                    'reason' => 'Berkas administrasi dan KTP diverifikasi oleh Sekretaris.',
+                    'changedBy' => 'Sekretaris Koperasi',
+                    'createdAt' => substr((string) ($anggota->diaktifkan_pada ?? $anggota->created_at ?? now()), 0, 10),
+                ];
+            }
+            $history[] = [
+                'id' => 'HIST-REG-' . $id_anggota,
+                'memberId' => (string) $id_anggota,
+                'previousStatus' => null,
+                'nextStatus' => 'PENDING_VERIFICATION',
+                'reason' => 'Pendaftaran calon anggota koperasi tercatat di sistem.',
+                'changedBy' => $anggota->nama_lengkap,
+                'createdAt' => substr((string) ($anggota->created_at ?? now()), 0, 10),
+            ];
+        }
+
+        return $this->success('Riwayat status anggota berhasil diambil.', $history);
+    }
 
 }

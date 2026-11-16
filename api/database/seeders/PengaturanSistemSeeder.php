@@ -51,6 +51,33 @@ class PengaturanSistemSeeder extends BaseModularSeeder
         }
 
         // 2. Pengaturan Sistem
+        $defaultLeveling = json_encode([
+            [
+                'level' => 0,
+                'batas_simpanan_pokok' => 0,
+                'label' => 'Calon Anggota',
+                'deskripsi' => 'Akses dasar portal, belum memenuhi syarat keanggotaan penuh.'
+            ],
+            [
+                'level' => 1,
+                'batas_simpanan_pokok' => 100000,
+                'label' => 'Anggota Tingkat 1',
+                'deskripsi' => 'Hak suara awal, akses transaksi simpanan pokok dan wajib.'
+            ],
+            [
+                'level' => 2,
+                'batas_simpanan_pokok' => 500000,
+                'label' => 'Anggota Tingkat 2',
+                'deskripsi' => 'Hak pengajuan pinjaman reguler dan program simpanan sukarela.'
+            ],
+            [
+                'level' => 3,
+                'batas_simpanan_pokok' => 1000000,
+                'label' => 'Anggota Penuh (Level 3)',
+                'deskripsi' => 'Hak penuh koperasi, prioritas pinjaman, dan pembagian SHU maksimal.'
+            ]
+        ], JSON_UNESCAPED_UNICODE);
+
         $settings = [
             [1, 'nama_koperasi', 'Koperasi Sejahtera Bersama', 'teks', 'Nama resmi koperasi yang tampil pada aplikasi.'],
             [2, 'alamat_koperasi', 'Kabupaten Indramayu, Jawa Barat', 'teks', 'Alamat kantor koperasi.'],
@@ -60,6 +87,12 @@ class PengaturanSistemSeeder extends BaseModularSeeder
             [6, 'batas_pengajuan_pinjaman', '20000000', 'angka', 'Batas umum pengajuan pinjaman dalam rupiah.'],
             [7, 'verifikasi_transaksi_keuangan', 'true', 'boolean', 'Transaksi tertentu perlu verifikasi sebelum dibukukan.'],
             [8, 'mode_demo', 'true', 'boolean', 'Penanda data demo untuk lingkungan pengembangan.'],
+            [9, 'aturan_level_simpanan', $defaultLeveling, 'json', 'Konfigurasi ambang batas nominal Simpanan Pokok untuk Level Akses Keanggotaan 0, 1, 2, dan 3.'],
+            [10, 'pinjaman.maksimal_aktif_per_anggota', '1', 'angka', 'Batas maksimal pinjaman dengan status aktif yang dapat dimiliki oleh satu anggota sekaligus.'],
+            [11, 'pinjaman.minimal_bulan_keanggotaan', '0', 'angka', 'Masa keanggotaan minimal (dalam bulan) sebelum anggota berhak mengajukan pinjaman baru.'],
+            [12, 'unit_usaha.metode_hpp', 'AVERAGE', 'teks', 'Metode kalkulasi HPP dan penilaian stok unit usaha (FIFO atau AVERAGE).'],
+            [13, 'aset.tanggal_cutoff_penyusutan', '12-31', 'teks', 'Tanggal cut-off tutup buku untuk perhitungan beban penyusutan inventaris aset tahunan (format MM-DD).'],
+            [14, 'shu.persentase_pajak_anggota', '0.00', 'angka', 'Persentase potongan pajak PPh pasal 4 ayat 2 atas penerimaan SHU anggota (%).'],
         ];
 
         foreach ($settings as [$id, $key, $value, $type, $description]) {

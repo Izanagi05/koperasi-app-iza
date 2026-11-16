@@ -26,6 +26,45 @@ class DetailPembayaranPinjaman extends Model
         'nominal' => 'decimal:2',
     ];
 
+    protected $appends = [
+        'id',
+        'paymentId',
+        'componentType',
+        'amount',
+        'notes',
+    ];
+
+    public function getIdAttribute(): string
+    {
+        return (string) $this->id_detail_pembayaran;
+    }
+
+    public function getPaymentIdAttribute(): string
+    {
+        return (string) $this->id_pembayaran_pinjaman;
+    }
+
+    public function getComponentTypeAttribute(): string
+    {
+        return match (strtolower((string) $this->jenis_komponen)) {
+            'pokok', 'principal' => 'PRINCIPAL',
+            'jasa', 'service' => 'SERVICE',
+            'administrasi', 'admin' => 'ADMIN',
+            'denda', 'fee' => 'FEE',
+            default => 'OTHER',
+        };
+    }
+
+    public function getAmountAttribute(): float
+    {
+        return (float) $this->nominal;
+    }
+
+    public function getNotesAttribute(): ?string
+    {
+        return $this->catatan;
+    }
+
     // Relationships
 
     public function pembayaran(): BelongsTo

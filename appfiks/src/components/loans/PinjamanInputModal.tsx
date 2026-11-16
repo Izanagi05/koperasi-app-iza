@@ -28,6 +28,10 @@ export interface PinjamanJenisPinjamanOption {
   maksimal: number;
   biayaAdministrasi: number;
   periodeBiaya: number;
+  minimalTenor?: number;
+  maksimalTenor?: number;
+  persentaseJasa?: number;
+  dendaKeterlambatan?: number;
   status?: string;
 }
 
@@ -398,12 +402,19 @@ export function PinjamanInputModal({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label
-                htmlFor="jumlah_pokok_pengajuan"
-                className="mb-2 block text-xs font-bold text-[#35443B]"
-              >
-                Jumlah Pokok Pengajuan (Rp)
-              </label>
+              <div className="flex items-center justify-between mb-2">
+                <label
+                  htmlFor="jumlah_pokok_pengajuan"
+                  className="block text-xs font-bold text-[#35443B]"
+                >
+                  Jumlah Pokok Pengajuan (Rp)
+                </label>
+                {selectedJenisPinjaman && (
+                  <span className="text-[11px] text-[#09A46E] font-medium">
+                    Plafon: Rp{selectedJenisPinjaman.minimal.toLocaleString("id-ID")} – Rp{selectedJenisPinjaman.maksimal.toLocaleString("id-ID")}
+                  </span>
+                )}
+              </div>
 
               <input
                 id="jumlah_pokok_pengajuan"
@@ -425,18 +436,25 @@ export function PinjamanInputModal({
             </div>
 
             <div>
-              <label
-                htmlFor="tenor_bulan_diajukan"
-                className="mb-2 block text-xs font-bold text-[#35443B]"
-              >
-                Tenor Pengajuan (Bulan)
-              </label>
+              <div className="flex items-center justify-between mb-2">
+                <label
+                  htmlFor="tenor_bulan_diajukan"
+                  className="block text-xs font-bold text-[#35443B]"
+                >
+                  Tenor Pengajuan (Bulan)
+                </label>
+                {selectedJenisPinjaman && (
+                  <span className="text-[11px] text-[#09A46E] font-medium">
+                    Tenor: {selectedJenisPinjaman.minimalTenor ?? 1}–{selectedJenisPinjaman.maksimalTenor ?? 12} Bln
+                  </span>
+                )}
+              </div>
 
               <input
                 id="tenor_bulan_diajukan"
                 type="number"
-                min="1"
-                max="65535"
+                min={selectedJenisPinjaman?.minimalTenor ?? 1}
+                max={selectedJenisPinjaman?.maksimalTenor ?? 65535}
                 step="1"
                 required
                 value={form.tenor_bulan_diajukan}

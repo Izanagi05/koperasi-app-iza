@@ -24,7 +24,9 @@ export default function AdminShuPeriodePage() {
   const [close, setClose] = useState<ShuPeriod | null>(null);
   const [meet, setMeet] = useState({ number: "", date: todayStr() });
   const [meetError, setMeetError] = useState("");
-  const available = akuntansi.periods.filter((p) => !shu.periods.some((s) => s.accountingPeriodId === p.id));
+  const safePeriods = Array.isArray(shu.periods) ? shu.periods : [];
+  const safeAkuntansiPeriods = Array.isArray(akuntansi.periods) ? akuntansi.periods : [];
+  const available = safeAkuntansiPeriods.filter((p) => !safePeriods.some((s) => String(s.accountingPeriodId) === String(p.id)));
 
   const columns: Column<ShuPeriod>[] = [
     { key: "y", header: "Tahun Buku", render: (p) => <span className="font-semibold text-[#17211C]">SHU {p.fiscalYear}</span> },
@@ -61,7 +63,7 @@ export default function AdminShuPeriodePage() {
     <div className="space-y-6">
       <PageHeader title="Periode SHU" description="Satu periode SHU per tahun buku. Status berjalan otomatis: Terbuka → Dihitung → Menunggu Persetujuan → Disetujui → Ditutup." actions={canEdit && <Button size="sm" onClick={() => { setError(""); setApId(available[0]?.id ?? ""); setOpen(true); }} className="flex items-center gap-1.5"><IconPlus size={16} />Buka Periode SHU</Button>} />
       {notice}
-      <Card><DataTable rows={shu.periods.slice().sort((a, b) => b.fiscalYear - a.fiscalYear)} columns={columns} rowKey={(p) => p.id} /></Card>
+      <Card><DataTable rows={safePeriods.slice().sort((a, b) => b.fiscalYear - a.fiscalYear)} columns={columns} rowKey={(p) => p.id} /></Card>
       <Modal isOpen={open} onClose={() => setOpen(false)} title="Buka Periode SHU" maxWidth="sm">
         <div className="space-y-3 text-xs">
           <Field label="Periode Akuntansi"><SelectInput value={apId} onChange={(e) => setApId(e.target.value)}><option value="">Pilih...</option>{available.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</SelectInput></Field>

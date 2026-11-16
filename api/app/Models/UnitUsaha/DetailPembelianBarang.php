@@ -30,6 +30,33 @@ class DetailPembelianBarang extends Model
         'subtotal' => 'decimal:2',
     ];
 
+    protected $appends = [
+        'id',
+        'itemId',
+        'quantity',
+        'unitPrice',
+    ];
+
+    public function getIdAttribute(): string
+    {
+        return (string) $this->id_detail_pembelian;
+    }
+
+    public function getItemIdAttribute(): string
+    {
+        return (string) $this->id_barang;
+    }
+
+    public function getQuantityAttribute(): float
+    {
+        return (float) $this->kuantitas;
+    }
+
+    public function getUnitPriceAttribute(): float
+    {
+        return (float) $this->harga_satuan;
+    }
+
     // Relationships
 
     public function pembelian(): BelongsTo

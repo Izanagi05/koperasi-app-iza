@@ -146,6 +146,7 @@ export const submitSavingsDeposit = createAsyncThunk<
     notes?: string;
     isPending?: boolean;
     recordedBy?: string;
+    jenis_transaksi?: "setor" | "tarik";
   },
   SimpananThunkConfig
 >(

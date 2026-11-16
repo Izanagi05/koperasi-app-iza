@@ -861,6 +861,13 @@ class CmsAdminController extends Controller
             'email' => 'required|email|max:100',
             'operating_hours' => 'required|string|max:255',
             'google_maps_url' => 'nullable|string',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+            'zoom' => 'nullable|integer',
+            'map_title' => 'nullable|string|max:255',
+            'mapTitle' => 'nullable|string|max:255',
+            'map_address' => 'nullable|string|max:500',
+            'mapAddress' => 'nullable|string|max:500',
             'is_active' => 'sometimes|boolean',
         ]);
 
@@ -868,6 +875,13 @@ class CmsAdminController extends Controller
             $this->getSectionPayload('contact'),
             $validated
         );
+
+        if (isset($validated['mapTitle']) && !isset($validated['map_title'])) {
+            $payload['map_title'] = $validated['mapTitle'];
+        }
+        if (isset($validated['mapAddress']) && !isset($validated['map_address'])) {
+            $payload['map_address'] = $validated['mapAddress'];
+        }
 
         $payload['is_active'] = $validated['is_active']
             ?? ($payload['is_active'] ?? true);

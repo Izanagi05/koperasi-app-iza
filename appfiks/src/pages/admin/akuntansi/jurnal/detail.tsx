@@ -21,12 +21,16 @@ export default function AdminAkuntansiJurnalDetailPage() {
   const [edit, setEdit] = useState(false);
   const [dialog, setDialog] = useState<"post" | "cancel" | null>(null);
 
-  const j = akuntansi.journals.find((x) => x.id === id);
+  const safeJournals = Array.isArray(akuntansi.journals) ? akuntansi.journals : [];
+  const safePeriods = Array.isArray(akuntansi.periods) ? akuntansi.periods : [];
+  const safeAccounts = Array.isArray(akuntansi.accounts) ? akuntansi.accounts : [];
+
+  const j = safeJournals.find((x) => String(x.id) === String(id));
   if (!j) return <EmptyState title="Jurnal Tidak Ditemukan" description="Jurnal mungkin sudah dihapus atau ID salah." action={<Link to={ROUTES.admin.akuntansi.jurnal.root} className="text-[#09A46E] font-semibold text-sm">← Kembali ke daftar jurnal</Link>} />;
 
   const canEdit = can("accounting.manage");
-  const period = akuntansi.periods.find((p) => p.id === j.accountingPeriodId);
-  const nameOf = (aid: string) => akuntansi.accounts.find((a) => a.id === aid);
+  const period = safePeriods.find((p) => String(p.id) === String(j.accountingPeriodId));
+  const nameOf = (aid: string) => safeAccounts.find((a) => String(a.id) === String(aid));
 
   return (
     <div className="space-y-6">

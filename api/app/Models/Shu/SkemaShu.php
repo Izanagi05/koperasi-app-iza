@@ -32,6 +32,48 @@ class SkemaShu extends Model
         'disetujui_pada' => 'datetime',
     ];
 
+    protected $appends = [
+        'id',
+        'code',
+        'name',
+        'fiscalYear',
+        'allocationBasis',
+        'status',
+    ];
+
+    public function getIdAttribute(): string
+    {
+        return (string) ($this->attributes['id_skema_shu'] ?? '');
+    }
+
+    public function getCodeAttribute(): string
+    {
+        return 'SHU-' . ($this->attributes['tahun_buku'] ?? date('Y')) . '-V' . ($this->attributes['versi'] ?? 1);
+    }
+
+    public function getNameAttribute(): string
+    {
+        return (string) ($this->attributes['nama_skema'] ?? '');
+    }
+
+    public function getFiscalYearAttribute(): int
+    {
+        return (int) ($this->attributes['tahun_buku'] ?? date('Y'));
+    }
+
+    public function getAllocationBasisAttribute(): string
+    {
+        return 'SHU setelah pajak';
+    }
+
+    public function getStatusAttribute(): string
+    {
+        $raw = strtolower($this->attributes['status'] ?? 'draf');
+        if ($raw === 'disetujui' || $raw === 'approved') return 'APPROVED';
+        if ($raw === 'non-aktif' || $raw === 'inactive') return 'INACTIVE';
+        return 'DRAFT';
+    }
+
     // Relationships
 
     public function pembuat(): BelongsTo

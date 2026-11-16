@@ -28,10 +28,18 @@ class KategoriBarangController extends Controller
     public function store(Request $request): JsonResponse
     {
         try {
+            if (!$request->filled('nama') && $request->filled('name')) {
+                $request->merge(['nama' => $request->input('name')]);
+            }
             $validated = $request->validate([
                 'nama' => ['required', 'string', Rule::unique('kategori_barang', 'nama')],
             ]);
-            $item = KategoriBarang::query()->create($validated);
+            try {
+                $item = KategoriBarang::query()->create($validated);
+            } catch (\Illuminate\Database\QueryException $e) {
+                \App\Services\NomorUnikService::syncSequence('kategori_barang', 'id_kategori_barang');
+                $item = KategoriBarang::query()->create($validated);
+            }
             return $this->success('Data kategori barang berhasil ditambahkan.', $item, 201);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
@@ -62,6 +70,9 @@ class KategoriBarangController extends Controller
             if (!$item) {
                 return $this->failure('Data kategori barang tidak ditemukan.', null, 404);
             }
+            if (!$request->filled('nama') && $request->filled('name')) {
+                $request->merge(['nama' => $request->input('name')]);
+            }
             $validated = $request->validate([
                 'nama' => ['sometimes', 'string', Rule::unique('kategori_barang', 'nama')->ignore($id_kategori_barang, 'id_kategori_barang')],
             ]);
@@ -81,6 +92,9 @@ class KategoriBarangController extends Controller
             $item = KategoriBarang::query()->find($id_kategori_barang);
             if (!$item) {
                 return $this->failure('Data kategori barang tidak ditemukan.', null, 404);
+            }
+            if ($item->barang()->exists()) {
+                return $this->failure('Kategori barang ini tidak dapat dihapus karena masih memiliki barang terkait.', ['id_kategori_barang' => $id_kategori_barang], 422);
             }
             $item->delete();
             return $this->success('Data kategori barang berhasil dihapus.', ['id_kategori_barang' => $id_kategori_barang]);

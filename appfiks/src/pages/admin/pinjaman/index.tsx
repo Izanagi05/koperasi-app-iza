@@ -210,6 +210,10 @@ export default function AdminPinjamanIndexPage() {
                   item.feePeriodMonths ??
                   1,
               ),
+              minimalTenor: Number(item.minimal_tenor ?? 1),
+              maksimalTenor: Number(item.maksimal_tenor ?? 12),
+              persentaseJasa: Number(item.persentase_jasa ?? 0),
+              dendaKeterlambatan: Number(item.denda_keterlambatan ?? 0),
               status: String(item.status ?? ""),
             };
           })
@@ -282,26 +286,40 @@ export default function AdminPinjamanIndexPage() {
       return;
     }
 
-    if (
-      !form.jumlah_pokok_pengajuan ||
-      Number(form.jumlah_pokok_pengajuan) <= 0
-    ) {
-      setFormError(
-        "Jumlah pokok pengajuan harus lebih dari nol.",
-      );
+    const matchedType = jenisPinjamanOptions.find(
+      (opt) => String(opt.id) === String(form.id_jenis_pinjaman)
+    );
+
+    const nominalPengajuan = Number(form.jumlah_pokok_pengajuan);
+    if (!form.jumlah_pokok_pengajuan || !Number.isFinite(nominalPengajuan) || nominalPengajuan <= 0) {
+      setFormError("Jumlah pokok pengajuan harus lebih dari nol.");
       return;
     }
 
-    if (
-      !form.tenor_bulan_diajukan ||
-      !Number.isInteger(Number(form.tenor_bulan_diajukan)) ||
-      Number(form.tenor_bulan_diajukan) < 1 ||
-      Number(form.tenor_bulan_diajukan) > 65535
-    ) {
-      setFormError(
-        "Tenor pengajuan harus antara 1–65535 bulan.",
-      );
+    if (matchedType) {
+      if (nominalPengajuan < matchedType.minimal) {
+        setFormError(`Jumlah pokok pengajuan minimal Rp${matchedType.minimal.toLocaleString("id-ID")}.`);
+        return;
+      }
+      if (nominalPengajuan > matchedType.maksimal) {
+        setFormError(`Jumlah pokok pengajuan melebihi plafon maksimal Rp${matchedType.maksimal.toLocaleString("id-ID")}.`);
+        return;
+      }
+    }
+
+    const tenorPengajuan = Number(form.tenor_bulan_diajukan);
+    if (!form.tenor_bulan_diajukan || !Number.isInteger(tenorPengajuan) || tenorPengajuan < 1) {
+      setFormError("Tenor pengajuan harus berupa bilangan bulat positif.");
       return;
+    }
+
+    if (matchedType) {
+      const minTenor = matchedType.minimalTenor ?? 1;
+      const maxTenor = matchedType.maksimalTenor ?? 60;
+      if (tenorPengajuan < minTenor || tenorPengajuan > maxTenor) {
+        setFormError(`Tenor pengajuan untuk ${matchedType.nama} harus antara ${minTenor} hingga ${maxTenor} bulan.`);
+        return;
+      }
     }
 
     try {
@@ -323,6 +341,8 @@ export default function AdminPinjamanIndexPage() {
               tujuan: form.tujuan.trim() || null,
             }),
           ).unwrap();
+
+          await dispatch(fetchPinjaman({ force: true })).unwrap();
 
           resetForm();
           return true;
@@ -470,15 +490,16 @@ export default function AdminPinjamanIndexPage() {
     try {
       const result = await action(pinjamanId);
 
-      setSelectedPinjaman((current) =>
-        current &&
-        String(current.id_pinjaman) === pinjamanId
-          ? {
-              ...current,
-              ...(result as unknown as Partial<PinjamanTableRow>),
-            }
-          : current,
-      );
+      setSelectedPinjaman((current) => {
+        if (!current || String(current.id_pinjaman) !== pinjamanId) return current;
+        const res = result as unknown as Partial<PinjamanTableRow>;
+        return {
+          ...current,
+          ...res,
+          anggota: res.anggota ?? current.anggota,
+          jenis_pinjaman: res.jenis_pinjaman ?? current.jenis_pinjaman,
+        };
+      });
 
       notify(successMessage);
     } catch (error: unknown) {

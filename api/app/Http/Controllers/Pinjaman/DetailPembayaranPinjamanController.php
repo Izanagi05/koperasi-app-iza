@@ -15,8 +15,12 @@ class DetailPembayaranPinjamanController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
-            $items = DetailPembayaranPinjaman::query()->orderBy('id_detail_pembayaran', 'desc')->paginate($perPage);
+            $perPage = min(max((int) $request->query('per_page', 50), 1), 200);
+            $query = DetailPembayaranPinjaman::query();
+            if ($request->filled('id_pembayaran_pinjaman')) {
+                $query->where('id_pembayaran_pinjaman', (int) $request->query('id_pembayaran_pinjaman'));
+            }
+            $items = $query->orderBy('id_detail_pembayaran', 'desc')->paginate($perPage);
             return $this->success('Data detail pembayaran pinjaman berhasil diambil.', $items);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
@@ -88,8 +92,7 @@ class DetailPembayaranPinjamanController extends Controller
             if (!$item) {
                 return $this->failure('Data detail pembayaran pinjaman tidak ditemukan.', null, 404);
             }
-            $item->delete();
-            return $this->success('Data detail pembayaran pinjaman berhasil dihapus.', ['id_detail_pembayaran' => $id_detail_pembayaran]);
+            return $this->failure('Detail pembayaran pinjaman adalah catatan historis keuangan dan tidak boleh dihapus.', ['id_detail_pembayaran' => $id_detail_pembayaran], 422);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {

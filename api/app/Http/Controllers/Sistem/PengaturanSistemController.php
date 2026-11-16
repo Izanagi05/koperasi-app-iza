@@ -68,18 +68,108 @@ class PengaturanSistemController extends Controller
             }
             $validated = $request->validate([
                 'kunci_pengaturan' => ['sometimes', 'string', Rule::unique('pengaturan_sistem', 'kunci_pengaturan')->ignore($id_pengaturan, 'id_pengaturan')],
-                'nilai_pengaturan' => ['nullable', 'string'],
+                'nilai_pengaturan' => ['nullable'],
                 'tipe_nilai' => ['sometimes', 'string'],
                 'deskripsi' => ['nullable', 'string'],
                 'diperbarui_oleh' => ['nullable', 'integer', 'exists:users,id'],
             ]);
+
+            $currentUser = $request->user('api');
+            if ($currentUser && empty($validated['diperbarui_oleh'])) {
+                $validated['diperbarui_oleh'] = $currentUser->id;
+            }
+
+            if (isset($validated['nilai_pengaturan']) && is_array($validated['nilai_pengaturan'])) {
+                $validated['nilai_pengaturan'] = json_encode($validated['nilai_pengaturan'], JSON_UNESCAPED_UNICODE);
+            } elseif (isset($validated['nilai_pengaturan']) && is_bool($validated['nilai_pengaturan'])) {
+                $validated['nilai_pengaturan'] = $validated['nilai_pengaturan'] ? 'true' : 'false';
+            }
+
             $item->fill($validated);
             $item->save();
+
+            // Clear cache leveling jika aturan_level_simpanan berubah
+            if ($item->kunci_pengaturan === 'aturan_level_simpanan') {
+                \App\Models\Keanggotaan\Anggota::clearLevelRulesCache();
+            }
+
             return $this->success('Data pengaturan sistem berhasil diperbarui.', $item->fresh());
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {
             return $this->exceptionResponse('Gagal memperbarui data pengaturan sistem.', $e);
+        }
+    }
+
+    /**
+     * Batch update beberapa pengaturan sekaligus
+     */
+    public function batchUpdate(Request $request): JsonResponse
+    {
+        try {
+            $validated = $request->validate([
+                'settings' => ['required', 'array'],
+                'settings.*.kunci_pengaturan' => ['required', 'string'],
+                'settings.*.nilai_pengaturan' => ['nullable'],
+                'settings.*.tipe_nilai' => ['nullable', 'string'],
+                'settings.*.deskripsi' => ['nullable', 'string'],
+            ]);
+
+            $currentUser = $request->user('api');
+            $userId = $currentUser ? $currentUser->id : 1;
+
+            $updatedItems = [];
+
+            \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $userId, &$updatedItems) {
+                foreach ($validated['settings'] as $entry) {
+                    $key = $entry['kunci_pengaturan'];
+                    $rawVal = $entry['nilai_pengaturan'] ?? null;
+                    if (is_array($rawVal)) {
+                        $valStr = json_encode($rawVal, JSON_UNESCAPED_UNICODE);
+                    } elseif (is_bool($rawVal)) {
+                        $valStr = $rawVal ? 'true' : 'false';
+                    } else {
+                        $valStr = $rawVal !== null ? (string) $rawVal : null;
+                    }
+
+                    $setting = PengaturanSistem::firstOrNew(['kunci_pengaturan' => $key]);
+                    $setting->nilai_pengaturan = $valStr;
+                    if (!empty($entry['tipe_nilai'])) {
+                        $setting->tipe_nilai = $entry['tipe_nilai'];
+                    }
+                    if (!empty($entry['deskripsi'])) {
+                        $setting->deskripsi = $entry['deskripsi'];
+                    }
+                    $setting->diperbarui_oleh = $userId;
+                    $setting->save();
+
+                    $updatedItems[] = $setting;
+                }
+            });
+
+            \App\Models\Keanggotaan\Anggota::clearLevelRulesCache();
+
+            return $this->success('Seluruh pengaturan sistem berhasil disimpan.', $updatedItems);
+        } catch (ValidationException $e) {
+            return $this->failure('Validasi gagal.', $e->errors(), 422);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal memperbarui pengaturan sistem secara massal.', $e);
+        }
+    }
+
+    /**
+     * Ambil pengaturan berdasarkan kunci
+     */
+    public function getByKey(string $key): JsonResponse
+    {
+        try {
+            $item = PengaturanSistem::query()->where('kunci_pengaturan', $key)->first();
+            if (!$item) {
+                return $this->failure("Pengaturan {$key} tidak ditemukan.", null, 404);
+            }
+            return $this->success("Data pengaturan {$key} berhasil diambil.", $item);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse("Gagal mengambil pengaturan {$key}.", $e);
         }
     }
 

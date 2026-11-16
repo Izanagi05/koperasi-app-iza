@@ -31,9 +31,9 @@ export default function AdminInventarisKantorRincianPage() {
   const { id } = useParams();
   const { aset, akuntansi } = useModules();
 
-  const daftarInventaris = aset.semuaAset.map(normalisasiDataInventaris);
-  const daftarPenyusutan = aset.daftarPenyusutan.map(normalisasiDataPenyusutan);
-  const daftarPeriode = akuntansi.periods.map(normalisasiPeriodeAkuntansi);
+  const daftarInventaris = (Array.isArray(aset.semuaAset) ? aset.semuaAset : []).map(normalisasiDataInventaris);
+  const daftarPenyusutan = (Array.isArray(aset.daftarPenyusutan) ? aset.daftarPenyusutan : []).map(normalisasiDataPenyusutan);
+  const daftarPeriode = (Array.isArray(akuntansi.periods) ? akuntansi.periods : []).map(normalisasiPeriodeAkuntansi);
   const inventaris = daftarInventaris.find((baris) => baris.id === id);
 
   if (!inventaris) {

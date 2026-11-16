@@ -28,15 +28,15 @@ export default function AdminInventarisKantorPenyusutanPage() {
   const dapatMengubah = can("accounting.manage");
   const [notice, notify] = useNotice();
   const daftarInventaris = useMemo(
-    () => aset.semuaAset.map(normalisasiDataInventaris),
+    () => (Array.isArray(aset.semuaAset) ? aset.semuaAset : []).map(normalisasiDataInventaris),
     [aset.semuaAset],
   );
   const daftarPenyusutan = useMemo(
-    () => aset.daftarPenyusutan.map(normalisasiDataPenyusutan),
+    () => (Array.isArray(aset.daftarPenyusutan) ? aset.daftarPenyusutan : []).map(normalisasiDataPenyusutan),
     [aset.daftarPenyusutan],
   );
   const daftarPeriode = useMemo(
-    () => akuntansi.periods.map(normalisasiPeriodeAkuntansi),
+    () => (Array.isArray(akuntansi.periods) ? akuntansi.periods : []).map(normalisasiPeriodeAkuntansi),
     [akuntansi.periods],
   );
   const [idPeriodeAkuntansi, aturIdPeriodeAkuntansi] = useState(

@@ -12,15 +12,23 @@ export default function AnggotaShuRiwayatPage() {
   const { me } = useMe();
   const shu = useAppSelector((s) => s.shu);
   if (!me) return <NoAnggotaProfile />;
-  const rows = shu.recipients.filter((r) => r.memberId === me.id && shu.calculations.find((c) => c.id === r.calculationId)?.status !== "CANCELLED");
-  const calcOf = (r: ShuRecipient) => shu.calculations.find((c) => c.id === r.calculationId);
+
+  const safeRecipients = Array.isArray(shu.recipients) ? shu.recipients : [];
+  const safeCalculations = Array.isArray(shu.calculations) ? shu.calculations : [];
+  const safePeriods = Array.isArray(shu.periods) ? shu.periods : [];
+  const safePayments = Array.isArray(shu.payments) ? shu.payments : [];
+
+  const rows = safeRecipients.filter(
+    (r) => String(r.memberId) === String(me.id) && safeCalculations.find((c) => String(c.id) === String(r.calculationId))?.status !== "CANCELLED"
+  );
+  const calcOf = (r: ShuRecipient) => safeCalculations.find((c) => String(c.id) === String(r.calculationId));
 
   const columns: Column<ShuRecipient>[] = [
-    { key: "y", header: "Tahun", render: (r) => <span className="font-semibold">SHU {shu.periods.find((p) => p.id === calcOf(r)?.shuPeriodId)?.fiscalYear} (v{calcOf(r)?.version})</span> },
-    { key: "g", header: "Bruto", align: "right", render: (r) => rp(r.grossShu) },
-    { key: "d", header: "Potongan", align: "right", render: (r) => rp(r.totalDeductions) },
-    { key: "n", header: "Bersih", align: "right", render: (r) => <span className="font-bold tabular-nums">{rp(r.netShu)}</span> },
-    { key: "p", header: "Dibayar", align: "right", render: (r) => rp(paidAmount(shu.payments, r.id)) },
+    { key: "y", header: "Tahun", render: (r) => <span className="font-semibold">SHU {safePeriods.find((p) => String(p.id) === String(calcOf(r)?.shuPeriodId))?.fiscalYear} (v{calcOf(r)?.version})</span> },
+    { key: "g", header: "Bruto", align: "right", render: (r) => rp(r.grossShu ?? 0) },
+    { key: "d", header: "Potongan", align: "right", render: (r) => rp(r.totalDeductions ?? 0) },
+    { key: "n", header: "Bersih", align: "right", render: (r) => <span className="font-bold tabular-nums">{rp(r.netShu ?? 0)}</span> },
+    { key: "p", header: "Dibayar", align: "right", render: (r) => rp(paidAmount(safePayments, r.id)) },
     { key: "s", header: "Status", render: (r) => <StatusBadge status={calcOf(r)?.status === "APPROVED" ? r.paymentStatus : (calcOf(r)?.status ?? "DRAFT")} /> },
   ];
   return (

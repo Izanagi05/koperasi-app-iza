@@ -664,9 +664,9 @@ $durasiPeriode = $tenorDisetujui;
 
             $role = $this->getRole($user);
 
-            if ($role !== 'admin') {
+            if (!in_array($role, ['admin', 'ketua'], true)) {
                 return $this->failure(
-                    'Hanya Admin yang dapat mengakses proses pengelolaan data ini.',
+                    'Hanya Admin atau Ketua yang dapat mengakses proses pengelolaan data ini.',
                     null,
                     403
                 );

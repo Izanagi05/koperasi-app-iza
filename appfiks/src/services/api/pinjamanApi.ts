@@ -29,6 +29,10 @@ export interface JenisPinjaman {
   maksimal_pinjaman: string | number;
   biaya_administrasi: string | number;
   periode_biaya_bulan: number;
+  minimal_tenor?: number;
+  maksimal_tenor?: number;
+  persentase_jasa?: string | number;
+  denda_keterlambatan?: string | number;
   status: string;
 }
 
@@ -38,6 +42,10 @@ export interface SaveJenisPinjamanDto {
   maksimal_pinjaman: number;
   biaya_administrasi: number;
   periode_biaya_bulan: number;
+  minimal_tenor?: number;
+  maksimal_tenor?: number;
+  persentase_jasa?: number;
+  denda_keterlambatan?: number;
   status: string;
 }
 

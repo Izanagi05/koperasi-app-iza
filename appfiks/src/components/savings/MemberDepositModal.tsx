@@ -179,6 +179,14 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
       }
     }
 
+    if (upper !== 'POKOK' && upper !== 'WAJIB') {
+      const minSetor = Number(selectedJenis?.minimal_setoran ?? 1000)
+      if (minSetor > 0 && nominal < minSetor) {
+        alert(`Minimal setoran untuk ${selectedJenis?.nama || depositType} adalah Rp${minSetor.toLocaleString('id-ID')}.`)
+        return
+      }
+    }
+
     // Pembulatan ke kelipatan Rp 500 perak jika ada pecahan
     const roundedNominal = Math.round(nominal / 500) * 500
 
@@ -287,21 +295,31 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
 
         {depositType.toUpperCase() !== 'WAJIB' && depositType.toUpperCase() !== 'POKOK' && (
           <div>
-            <label className="block text-xs font-semibold text-[#17211C] mb-1">
-              Nominal {selectedJenis?.nama || depositType} (Rupiah):
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-semibold text-[#17211C]">
+                Nominal {selectedJenis?.nama || depositType} (Rupiah):
+              </label>
+              {Number(selectedJenis?.minimal_setoran ?? 0) > 0 && (
+                <span className="text-[11px] text-[#09A46E] font-medium">
+                  Min: Rp{Number(selectedJenis?.minimal_setoran).toLocaleString('id-ID')}
+                </span>
+              )}
+            </div>
             <div className="relative">
               <span className="absolute left-3 top-2.5 text-sm font-bold text-[#7A857F]">Rp</span>
               <input
                 type="number"
-                min={10_000}
-                step={10_000}
+                min={Number(selectedJenis?.minimal_setoran ?? 1000) > 0 ? Number(selectedJenis?.minimal_setoran) : 500}
+                step={500}
                 value={customAmount}
                 onChange={(e) => setCustomAmount(Number(e.target.value))}
                 className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-[#DCE3DE] focus:border-[#075D20] focus:outline-none font-bold font-mono"
                 required
               />
             </div>
+            <p className="text-[11px] text-[#7A857F] mt-1">
+              Setoran minimum Rp{Number(selectedJenis?.minimal_setoran ?? 1000).toLocaleString('id-ID')} (kelipatan Rp500).
+            </p>
           </div>
         )}
 

@@ -30,8 +30,11 @@ export default function AdminAkuntansiAkunPage() {
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
-  const totals = totalsByAccount(akuntansi.journals);
-  const rows = akuntansi.accounts.filter((a) => filter === "ALL" || a.type === filter).sort((a, b) => a.code.localeCompare(b.code));
+  const safeJournals = Array.isArray(akuntansi.journals) ? akuntansi.journals : [];
+  const safeAccounts = Array.isArray(akuntansi.accounts) ? akuntansi.accounts : [];
+
+  const totals = totalsByAccount(safeJournals);
+  const rows = safeAccounts.filter((a) => filter === "ALL" || a.type === filter).sort((a, b) => a.code.localeCompare(b.code));
 
   const columns: Column<AkuntansiAccount>[] = [
     { key: "code", header: "Kode", render: (a) => <span className="font-mono font-semibold text-[#09A46E]">{a.code}</span> },

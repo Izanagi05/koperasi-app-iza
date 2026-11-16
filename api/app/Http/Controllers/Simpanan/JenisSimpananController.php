@@ -35,7 +35,9 @@ class JenisSimpananController extends Controller
                 'nama' => ['required', 'string'],
                 'deskripsi' => ['nullable', 'string'],
                 'nominal_standar' => ['nullable', 'numeric'],
+                'minimal_setoran' => ['sometimes', 'numeric', 'min:0'],
                 'wajib_dibayar' => ['sometimes', 'boolean'],
+                'bisa_ditarik' => ['sometimes', 'boolean'],
                 'status_aktif' => ['sometimes', 'boolean'],
             ]);
 
@@ -108,7 +110,9 @@ class JenisSimpananController extends Controller
                 'nama' => ['sometimes', 'string'],
                 'deskripsi' => ['nullable', 'string'],
                 'nominal_standar' => ['nullable', 'numeric'],
+                'minimal_setoran' => ['sometimes', 'numeric', 'min:0'],
                 'wajib_dibayar' => ['sometimes', 'boolean'],
+                'bisa_ditarik' => ['sometimes', 'boolean'],
                 'status_aktif' => ['sometimes', 'boolean'],
             ]);
 
@@ -123,7 +127,7 @@ class JenisSimpananController extends Controller
                 }
             }
 
-            $errorResponse = $this->validateAndRoundNominal($validated, $item->kode);
+            $errorResponse = $this->validateAndRoundNominal($validated, $validated['kode'] ?? $item->kode);
             if ($errorResponse) {
                 return $errorResponse;
             }
@@ -230,6 +234,88 @@ class JenisSimpananController extends Controller
     }
 
     /**
+     * GET /api/savings/rules
+     */
+    public function rules(Request $request): JsonResponse
+    {
+        try {
+            $query = JenisSimpanan::query();
+            if ($request->filled('savingsTypeId')) {
+                $sid = $request->query('savingsTypeId');
+                $query->where('id_jenis_simpanan', is_numeric($sid) ? (int) $sid : -1)
+                      ->orWhereRaw('UPPER(kode) = ?', [strtoupper((string) $sid)]);
+            }
+            if ($request->has('activeOnly') && filter_var($request->query('activeOnly'), FILTER_VALIDATE_BOOLEAN)) {
+                $query->where('status_aktif', true);
+            }
+
+            $rules = $query->orderBy('id_jenis_simpanan')->get()->map(fn (JenisSimpanan $js) => $this->mapToSimpananRule($js))->values();
+
+            return $this->success('Data aturan simpanan berhasil diambil.', $rules);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal mengambil aturan simpanan.', $e);
+        }
+    }
+
+    /**
+     * POST /api/savings/rules & PUT /api/savings/rules/{id}
+     */
+    public function saveRule(Request $request, $id = null): JsonResponse
+    {
+        try {
+            $targetId = $id ?? $request->input('id') ?? $request->input('savingsTypeId');
+            $item = $targetId ? JenisSimpanan::find((int) $targetId) : null;
+            if (!$item && $request->filled('savingsTypeId')) {
+                $item = JenisSimpanan::whereRaw('UPPER(kode) = ?', [strtoupper((string) $request->input('savingsTypeId'))])->first();
+            }
+
+            $nominal = $request->input('defaultAmount') ?? $request->input('targetAmount') ?? $request->input('nominal_standar');
+            $isActive = $request->has('isActive') ? (bool) $request->boolean('isActive') : true;
+
+            if ($item) {
+                if ($nominal !== null) {
+                    $item->nominal_standar = (float) $nominal;
+                }
+                $item->status_aktif = $isActive;
+                $item->save();
+            } else {
+                $kode = strtoupper((string) ($request->input('savingsTypeId') ?: 'CUSTOM_' . time()));
+                $item = JenisSimpanan::create([
+                    'kode' => $kode,
+                    'nama' => $request->input('nama', $kode),
+                    'nominal_standar' => $nominal !== null ? (float) $nominal : 0,
+                    'minimal_setoran' => 1000,
+                    'wajib_dibayar' => ($request->input('paymentPeriod') === 'MONTHLY'),
+                    'bisa_ditarik' => ($request->input('paymentPeriod') === 'OTHER'),
+                    'status_aktif' => $isActive,
+                ]);
+            }
+
+            return $this->success('Aturan simpanan berhasil disimpan.', $this->mapToSimpananRule($item->fresh()));
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal menyimpan aturan simpanan.', $e);
+        }
+    }
+
+    private function mapToSimpananRule(JenisSimpanan $js): array
+    {
+        $kode = strtoupper(trim($js->kode ?? ''));
+        $period = $kode === 'POKOK' ? 'ONCE' : ($js->wajib_dibayar ? 'MONTHLY' : 'OTHER');
+
+        return [
+            'id' => (string) $js->id_jenis_simpanan,
+            'savingsTypeId' => (string) $js->id_jenis_simpanan,
+            'targetAmount' => $kode === 'POKOK' ? (float) ($js->nominal_standar ?? 1000000) : null,
+            'defaultAmount' => (float) ($js->nominal_standar ?? 0),
+            'paymentPeriod' => $period,
+            'effectiveFrom' => $js->created_at ? $js->created_at->toDateString() : '2024-01-01',
+            'effectiveUntil' => null,
+            'isActive' => (bool) $js->status_aktif,
+            'changedBy' => '1',
+        ];
+    }
+
+    /**
      * Validasi nominal standar:
      * - Minimal pembulatan kelipatan 500 perak.
      * - Tidak boleh iseng mengisi nominal kecil di bawah batas (misal Rp 10).
@@ -239,36 +325,48 @@ class JenisSimpananController extends Controller
      */
     private function validateAndRoundNominal(array &$validated, ?string $kode = null): ?JsonResponse
     {
+        $kodeUpper = strtoupper(trim($kode ?? $validated['kode'] ?? ''));
+
         if (array_key_exists('nominal_standar', $validated) && $validated['nominal_standar'] !== null && $validated['nominal_standar'] !== '') {
             $raw = (float) $validated['nominal_standar'];
             if ($raw <= 0) {
                 $validated['nominal_standar'] = 0;
-                return null;
+            } else {
+                // Khusus Simpanan Pokok: minimal Rp 5.000 (menolak input iseng misal Rp 10)
+                if ($kodeUpper === 'POKOK' && $raw < 5000.0) {
+                    return $this->failure('Nominal Simpanan Pokok minimal adalah Rp 5.000 dan harus dalam kelipatan Rp 500.', [
+                        'nominal_standar' => ['Nominal Simpanan Pokok tidak boleh kurang dari Rp 5.000. Input Rp 10 atau receh tidak diizinkan.']
+                    ], 422);
+                }
+
+                // Untuk jenis simpanan lainnya: minimal Rp 500
+                if ($raw < 500.0) {
+                    return $this->failure('Nominal standar minimal adalah Rp 500 dengan pembulatan kelipatan Rp 500.', [
+                        'nominal_standar' => ['Nominal standar tidak boleh kurang dari Rp 500. Pembulatan minimal adalah 500 perak.']
+                    ], 422);
+                }
+
+                // Pembulatan ke kelipatan 500 perak
+                $rounded = round($raw / 500.0) * 500.0;
+                if ($rounded < 500.0) {
+                    $rounded = 500.0;
+                }
+
+                $validated['nominal_standar'] = $rounded;
             }
+        }
 
-            $kodeUpper = strtoupper(trim($kode ?? $validated['kode'] ?? ''));
-
-            // Khusus Simpanan Pokok: minimal Rp 5.000 (menolak input iseng misal Rp 10)
-            if ($kodeUpper === 'POKOK' && $raw < 5000.0) {
-                return $this->failure('Nominal Simpanan Pokok minimal adalah Rp 5.000 dan harus dalam kelipatan Rp 500.', [
-                    'nominal_standar' => ['Nominal Simpanan Pokok tidak boleh kurang dari Rp 5.000. Input Rp 10 atau receh tidak diizinkan.']
-                ], 422);
+        if (array_key_exists('minimal_setoran', $validated) && $validated['minimal_setoran'] !== null && $validated['minimal_setoran'] !== '') {
+            $rawMin = (float) $validated['minimal_setoran'];
+            if ($rawMin <= 0) {
+                $validated['minimal_setoran'] = 0;
+            } else {
+                $roundedMin = round($rawMin / 500.0) * 500.0;
+                if ($roundedMin < 500.0) {
+                    $roundedMin = 500.0;
+                }
+                $validated['minimal_setoran'] = $roundedMin;
             }
-
-            // Untuk jenis simpanan lainnya: minimal Rp 500
-            if ($raw < 500.0) {
-                return $this->failure('Nominal standar minimal adalah Rp 500 dengan pembulatan kelipatan Rp 500.', [
-                    'nominal_standar' => ['Nominal standar tidak boleh kurang dari Rp 500. Pembulatan minimal adalah 500 perak.']
-                ], 422);
-            }
-
-            // Pembulatan ke kelipatan 500 perak (contoh: 1.000.010 atau 1.000.000,10 dibulatkan menjadi 1.000.000)
-            $rounded = round($raw / 500.0) * 500.0;
-            if ($rounded < 500.0) {
-                $rounded = 500.0;
-            }
-
-            $validated['nominal_standar'] = $rounded;
         }
 
         return null;

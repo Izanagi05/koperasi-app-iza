@@ -36,6 +36,100 @@ class KomponenSkemaShu extends Model
         'urutan' => 'integer',
     ];
 
+    protected $appends = [
+        'id',
+        'schemeId',
+        'parentComponentId',
+        'code',
+        'name',
+        'percentage',
+        'displayOrder',
+        'isActive',
+        'recipientType',
+        'percentageBasis',
+        'distributionMethod',
+        'calculationBasisCode',
+        'hierarchyLevel',
+    ];
+
+    public function getIdAttribute(): string
+    {
+        return (string) ($this->attributes['id_komponen'] ?? '');
+    }
+
+    public function getSchemeIdAttribute(): string
+    {
+        return (string) ($this->attributes['id_skema_shu'] ?? '');
+    }
+
+    public function getParentComponentIdAttribute(): ?string
+    {
+        return !empty($this->attributes['id_komponen_induk']) ? (string) $this->attributes['id_komponen_induk'] : null;
+    }
+
+    public function getCodeAttribute(): string
+    {
+        return (string) ($this->attributes['kode_komponen'] ?? '');
+    }
+
+    public function getNameAttribute(): string
+    {
+        return (string) ($this->attributes['nama_komponen'] ?? '');
+    }
+
+    public function getPercentageAttribute(): float
+    {
+        return (float) ($this->attributes['persentase'] ?? 0);
+    }
+
+    public function getDisplayOrderAttribute(): int
+    {
+        return (int) ($this->attributes['urutan'] ?? 1);
+    }
+
+    public function getIsActiveAttribute(): bool
+    {
+        return true;
+    }
+
+    public function getRecipientTypeAttribute(): string
+    {
+        $val = strtolower($this->attributes['jenis_penerima'] ?? '');
+        $map = [
+            'anggota' => 'MEMBER',
+            'pengurus' => 'MANAGEMENT',
+            'pengawas' => 'SUPERVISOR',
+            'karyawan' => 'EMPLOYEE',
+            'dana' => 'FUND',
+            'pengurus_pengawas' => 'GROUP',
+        ];
+        return $map[$val] ?? strtoupper($val);
+    }
+
+    public function getPercentageBasisAttribute(): string
+    {
+        return !empty($this->attributes['id_komponen_induk']) ? 'PARENT_ALLOCATION' : 'TOTAL_SHU';
+    }
+
+    public function getDistributionMethodAttribute(): string
+    {
+        $dasar = strtoupper($this->attributes['dasar_perhitungan'] ?? '');
+        if (str_contains($dasar, 'SIMPANAN')) return 'SAVINGS';
+        if (str_contains($dasar, 'PINJAMAN') || str_contains($dasar, 'JASA')) return 'LOAN_SERVICE';
+        if (str_contains($dasar, 'PEMBELIAN') || str_contains($dasar, 'BELI')) return 'PURCHASES';
+        return 'FIXED';
+    }
+
+    public function getCalculationBasisCodeAttribute(): string
+    {
+        return (string) ($this->attributes['dasar_perhitungan'] ?? 'TOTAL_SHU');
+    }
+
+    public function getHierarchyLevelAttribute(): int
+    {
+        return !empty($this->attributes['id_komponen_induk']) ? 2 : 1;
+    }
+
     // Relationships
 
     public function skema(): BelongsTo

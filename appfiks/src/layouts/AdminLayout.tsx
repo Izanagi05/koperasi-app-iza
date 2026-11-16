@@ -289,9 +289,10 @@ export default function AdminLayout() {
     }
 
     else if (group === "shu") {
-      void dispatch(fetchShuSchemes(year));
+      void dispatch(fetchAkuntansiPeriods());
+      void dispatch(fetchShuSchemes());
 
-      void dispatch(fetchShuPeriods(year)).then((result) => {
+      void dispatch(fetchShuPeriods()).then((result) => {
         if (fetchShuPeriods.fulfilled.match(result)) {
           result.payload.forEach((period) => {
             void dispatch(fetchShuCalculations(period.id));

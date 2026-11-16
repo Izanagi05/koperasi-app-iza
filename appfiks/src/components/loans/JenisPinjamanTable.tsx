@@ -127,6 +127,20 @@ export function JenisPinjamanTable({
       ),
     },
     {
+      key: "tenor",
+      header: "Tenor & Jasa",
+      render: (item) => (
+        <div>
+          <div className="text-xs font-semibold text-[#17211C] whitespace-nowrap tabular-nums">
+            {item.minimal_tenor ?? 1}–{item.maksimal_tenor ?? 12} Bulan
+          </div>
+          <div className="text-[11px] text-[#09A46E] font-medium">
+            Jasa: {Number(item.persentase_jasa ?? 0).toFixed(2)}% / bln
+          </div>
+        </div>
+      ),
+    },
+    {
       key: "status",
       header: "Status",
       render: (item) => (

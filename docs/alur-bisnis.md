@@ -212,16 +212,18 @@ Status lanjutan periode (`dihitung → diperiksa → disetujui → selesai`) ber
 
 ## 6. Matriks kewenangan per aksi (Target vs Aktual)
 
+> **Prinsip Kesetaraan Admin & Ketua:** Peran `admin` dan `ketua` berkedudukan setara (*peer executive administrator*) di sistem, memiliki hak akses yang identik dalam administrasi, operasional, persetujuan, manajemen master data, pengaturan sistem, dan pembukuan.
+
 | Aksi | Target role | Enforcement server |
 |---|---|---|
-| Verifikasi KTP/data | `sekretaris`, `admin` | ❌ |
-| Validasi SP / transaksi simpanan | `bendahara`, `admin` | ❌ |
-| Aktivasi langsung | `admin`, `bendahara` | ❌ |
-| Ajukan pinjaman | `anggota` (Level ≥ 2), pengurus | ❌ (tanpa level) |
-| Setujui pinjaman | `bendahara` & `ketua` (bebas urutan) / `admin` | ✅ |
-| Pencairan, pembayaran, verifikasi bayar | `bendahara`, `admin` | ❌ 🔎 |
-| Jurnal & periode akuntansi | `admin`, `bendahara` | ❌ 🔎 |
-| Pengaturan, RBAC, CMS | `admin` | ❌ (hanya `api-auth`) |
+| Verifikasi KTP/data | `admin`, `ketua`, `sekretaris` | ✅ (`role:admin,ketua,sekretaris`) |
+| Validasi SP / transaksi simpanan | `admin`, `ketua`, `bendahara` | ✅ (`role:admin,bendahara,ketua`) |
+| Aktivasi langsung | `admin`, `ketua`, `bendahara` | ✅ (`role:admin,bendahara,ketua`) |
+| Ajukan pinjaman | `anggota` (Level ≥ 2), pengurus (`admin`, `ketua`) | ✅ (Server & UI) |
+| Setujui pinjaman | `bendahara` & `ketua` (bebas urutan) / `admin` | ✅ (2 pihak independen) |
+| Pencairan, pembayaran, verifikasi bayar | `admin`, `ketua`, `bendahara` | ✅ (`role:admin,ketua,bendahara`) |
+| Jurnal & periode akuntansi | `admin`, `ketua`, `bendahara` | ✅ (`role:admin,ketua,bendahara`) |
+| Pengaturan, RBAC, CMS | `admin`, `ketua` (CMS: + `sekretaris`) | ✅ (`role:admin,ketua`) |
 
 ## 7. Ringkasan celah (rujukan P0/P1)
 

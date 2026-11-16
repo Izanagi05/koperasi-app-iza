@@ -18,21 +18,23 @@ class SimpananSeeder extends BaseModularSeeder
 
         // 1. Master Jenis Simpanan (Termasuk Jenis Simpanan Tambahan Dinamis: THR & QURBAN)
         $types = [
-            [1, 'POKOK', 'Simpanan Pokok', 'Setoran modal dasar keanggotaan (Rp100.000 awal s.d. Rp1.000.000 penuh).', '1000000.00', true, true],
-            [2, 'WAJIB', 'Simpanan Wajib', 'Setoran wajib rutin bulanan anggota aktif.', '50000.00', true, true],
-            [3, 'SUKARELA', 'Simpanan Sukarela', 'Tabungan sukarela anggota yang dapat disetor dan ditarik sewaktu-waktu.', null, false, true],
-            [4, 'THR', 'Simpanan Hari Raya (THR)', 'Simpanan terencana untuk kebutuhan menjelang Hari Raya.', '100000.00', false, true],
-            [5, 'QURBAN', 'Simpanan Berjangka Qurban', 'Simpanan program ibadah Qurban tahunan anggota.', '200000.00', false, true],
+            [1, 'POKOK', 'Simpanan Pokok', 'Setoran modal dasar keanggotaan (Rp100.000 awal s.d. Rp1.000.000 penuh).', '1000000.00', '5000.00', true, false, true],
+            [2, 'WAJIB', 'Simpanan Wajib', 'Setoran wajib rutin bulanan anggota aktif.', '50000.00', '10000.00', true, false, true],
+            [3, 'SUKARELA', 'Simpanan Sukarela', 'Tabungan sukarela anggota yang dapat disetor dan ditarik sewaktu-waktu.', null, '5000.00', false, true, true],
+            [4, 'THR', 'Simpanan Hari Raya (THR)', 'Simpanan terencana untuk kebutuhan menjelang Hari Raya.', '100000.00', '10000.00', false, true, true],
+            [5, 'QURBAN', 'Simpanan Berjangka Qurban', 'Simpanan program ibadah Qurban tahunan anggota.', '200000.00', '10000.00', false, true, true],
         ];
 
-        foreach ($types as [$id, $kode, $nama, $deskripsi, $nominal, $wajib, $aktif]) {
+        foreach ($types as [$id, $kode, $nama, $deskripsi, $nominal, $minSetor, $wajib, $bisaDitarik, $aktif]) {
             $this->putById('jenis_simpanan', 'id_jenis_simpanan', [
                 'id_jenis_simpanan' => $id,
                 'kode' => $kode,
                 'nama' => $nama,
                 'deskripsi' => $deskripsi,
                 'nominal_standar' => $nominal,
+                'minimal_setoran' => $minSetor,
                 'wajib_dibayar' => $wajib,
+                'bisa_ditarik' => $bisaDitarik,
                 'status_aktif' => $aktif,
                 'created_at' => '2023-01-01 08:00:00',
                 'updated_at' => self::UPDATED_AT,

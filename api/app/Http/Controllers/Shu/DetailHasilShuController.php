@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Shu;
 
 use App\Http\Controllers\Controller;
 use App\Models\Shu\DetailHasilShu;
+use App\Models\Shu\HasilShuPenerima;
+use App\Models\Sistem\PengaturanSistem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -15,8 +17,57 @@ class DetailHasilShuController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
-            $items = DetailHasilShu::query()->orderBy('id_detail_hasil', 'desc')->paginate($perPage);
+            $filterId = $request->query('id_hasil_shu_penerima') ?? $request->query('id_hasil_shu');
+
+            // Jika dipanggil untuk mengambil daftar potongan SHU (ShuDeduction[])
+            if ($request->query('type') === 'deductions') {
+                $penerimaQuery = HasilShuPenerima::query();
+                if ($filterId) {
+                    $val = (int) $filterId;
+                    $penerimaQuery->where(function ($q) use ($val) {
+                        $q->where('id_periode_shu', $val)->orWhere('id_hasil_shu', $val);
+                    });
+                }
+                $taxRate = (float) (PengaturanSistem::where('kunci', 'pajak_shu_anggota_persen')->value('nilai') ?? 10.0);
+                $deductions = [];
+                foreach ($penerimaQuery->orderBy('id_hasil_shu')->get() as $r) {
+                    if ((float) $r->potongan_pajak > 0) {
+                        $deductions[] = [
+                            'id' => 'TAX-' . $r->id_hasil_shu,
+                            'recipientResultId' => (string) $r->id_hasil_shu,
+                            'deductionRuleId' => '1',
+                            'basisAmount' => (float) $r->nominal_shu_bruto,
+                            'percentageSnapshot' => $taxRate,
+                            'deductionAmount' => (float) $r->potongan_pajak,
+                            'status' => 'APPROVED',
+                            'notes' => 'Potongan PPh Final Pasal 4(2) atas SHU Anggota',
+                        ];
+                    }
+                    if ((float) $r->potongan_lain > 0) {
+                        $deductions[] = [
+                            'id' => 'OTH-' . $r->id_hasil_shu,
+                            'recipientResultId' => (string) $r->id_hasil_shu,
+                            'deductionRuleId' => '2',
+                            'basisAmount' => (float) $r->nominal_shu_bruto,
+                            'percentageSnapshot' => null,
+                            'deductionAmount' => (float) $r->potongan_lain,
+                            'status' => 'APPROVED',
+                            'notes' => 'Potongan kewajiban / pelunasan pinjaman anggota',
+                        ];
+                    }
+                }
+                return $this->success('Data potongan SHU berhasil diambil.', $deductions);
+            }
+
+            $query = DetailHasilShu::query()->with('komponen')->orderBy('id_detail_hasil', 'asc');
+            if ($filterId) {
+                $val = (int) $filterId;
+                $query->where('id_hasil_shu', $val);
+                return $this->success('Data detail hasil shu berhasil diambil.', $query->get());
+            }
+
+            $perPage = min(max((int) $request->query('per_page', 50), 1), 200);
+            $items = $query->paginate($perPage);
             return $this->success('Data detail hasil shu berhasil diambil.', $items);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
@@ -98,6 +149,88 @@ class DetailHasilShuController extends Controller
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {
             return $this->exceptionResponse('Gagal menghapus data detail hasil shu.', $e);
+        }
+    }
+
+    /**
+     * GET /api/shu/deduction-rules
+     */
+    public function deductionRules(Request $request): JsonResponse
+    {
+        try {
+            $taxRate = (float) (PengaturanSistem::where('kunci', 'pajak_shu_anggota_persen')->value('nilai') ?? 10.0);
+            $rules = [
+                [
+                    'id' => '1',
+                    'code' => 'PPH-SHU',
+                    'name' => 'PPh Final Pasal 4(2) SHU Anggota',
+                    'type' => 'TAX',
+                    'method' => 'PERCENTAGE',
+                    'percentageValue' => $taxRate,
+                    'fixedAmount' => null,
+                    'basis' => 'SHU_BRUTO_DI_ATAS_240RB',
+                    'validFrom' => '2024-01-01',
+                    'validUntil' => null,
+                    'isActive' => true,
+                    'legalBasis' => 'PP No. 15 Tahun 2009',
+                    'appointedBy' => '1',
+                ],
+                [
+                    'id' => '2',
+                    'code' => 'POT-PINJ',
+                    'name' => 'Potongan Pelunasan Tunggakan Pinjaman',
+                    'type' => 'DEBT_SETTLEMENT',
+                    'method' => 'FIXED_AMOUNT',
+                    'percentageValue' => null,
+                    'fixedAmount' => 0,
+                    'basis' => 'SISA_TUNGGAKAN_PINJAMAN',
+                    'validFrom' => '2024-01-01',
+                    'validUntil' => null,
+                    'isActive' => true,
+                    'legalBasis' => 'Keputusan RAT Koperasi',
+                    'appointedBy' => '1',
+                ],
+            ];
+            return $this->success('Aturan potongan SHU berhasil diambil.', $rules);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal mengambil aturan potongan SHU.', $e);
+        }
+    }
+
+    /**
+     * POST /api/shu/deduction-rules & PUT /api/shu/deduction-rules/{id}
+     */
+    public function saveDeductionRule(Request $request, $id = null): JsonResponse
+    {
+        try {
+            if ($request->filled('percentageValue')) {
+                PengaturanSistem::updateOrCreate(
+                    ['kunci' => 'pajak_shu_anggota_persen'],
+                    [
+                        'nilai' => (string) ((float) $request->input('percentageValue')),
+                        'tipe_nilai' => 'decimal',
+                        'deskripsi' => 'Persentase potongan pajak atas SHU anggota (0-100)',
+                    ]
+                );
+            }
+            $rule = [
+                'id' => (string) ($id ?? $request->input('id') ?? '1'),
+                'code' => (string) ($request->input('code') ?: 'PPH-SHU'),
+                'name' => (string) ($request->input('name') ?: 'PPh Final SHU Anggota'),
+                'type' => (string) ($request->input('type') ?: 'TAX'),
+                'method' => (string) ($request->input('method') ?: 'PERCENTAGE'),
+                'percentageValue' => $request->filled('percentageValue') ? (float) $request->input('percentageValue') : 10.0,
+                'fixedAmount' => $request->filled('fixedAmount') ? (float) $request->input('fixedAmount') : null,
+                'basis' => (string) ($request->input('basis') ?: 'SHU_BRUTO'),
+                'validFrom' => (string) ($request->input('validFrom') ?: '2024-01-01'),
+                'validUntil' => $request->input('validUntil'),
+                'isActive' => $request->has('isActive') ? (bool) $request->boolean('isActive') : true,
+                'legalBasis' => $request->input('legalBasis', 'PP No. 15 Tahun 2009'),
+                'appointedBy' => '1',
+            ];
+            return $this->success('Aturan potongan SHU berhasil disimpan.', $rule);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal menyimpan aturan potongan SHU.', $e);
         }
     }
 

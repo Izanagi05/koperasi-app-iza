@@ -22,7 +22,8 @@ export default function AdminPersediaanPembelianDetailPage() {
     void dispatch(fetchPersediaanPurchases());
   }, [dispatch]);
 
-  const p = persediaan.purchases.find((x) => x.id === id);
+  const safePurchases = Array.isArray(persediaan.purchases) ? persediaan.purchases : [];
+  const p = safePurchases.find((x) => String(x.id) === String(id));
   if (!p) {
     if (persediaan.loadingPurchases || (!persediaan.purchasesLoaded && !persediaan.error)) {
       return <div className="py-10 text-center text-sm text-gray-500">Memuat data pembelian...</div>;

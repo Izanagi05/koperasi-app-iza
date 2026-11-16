@@ -14,6 +14,10 @@ export interface JenisPinjamanFormValues {
   maksimal_pinjaman: string;
   biaya_administrasi: string;
   periode_biaya_bulan: string;
+  minimal_tenor: string;
+  maksimal_tenor: string;
+  persentase_jasa: string;
+  denda_keterlambatan: string;
   status: string;
 }
 
@@ -132,6 +136,81 @@ export function JenisPinjamanFormModal({
                   )
                 }
                 placeholder="1"
+                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Minimal Tenor (Bulan)">
+              <input
+                type="number"
+                min="1"
+                max="360"
+                step="1"
+                value={form.minimal_tenor}
+                onChange={(event) =>
+                  onChange(
+                    "minimal_tenor",
+                    event.target.value,
+                  )
+                }
+                placeholder="1"
+                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+              />
+            </Field>
+
+            <Field label="Maksimal Tenor (Bulan)">
+              <input
+                type="number"
+                min="1"
+                max="360"
+                step="1"
+                value={form.maksimal_tenor}
+                onChange={(event) =>
+                  onChange(
+                    "maksimal_tenor",
+                    event.target.value,
+                  )
+                }
+                placeholder="12"
+                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Jasa Pinjaman (% per Bulan)">
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.05"
+                value={form.persentase_jasa}
+                onChange={(event) =>
+                  onChange(
+                    "persentase_jasa",
+                    event.target.value,
+                  )
+                }
+                placeholder="1.00"
+                className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+              />
+            </Field>
+
+            <Field label="Denda Keterlambatan (Rp)">
+              <input
+                type="number"
+                min="0"
+                step="500"
+                value={form.denda_keterlambatan}
+                onChange={(event) =>
+                  onChange(
+                    "denda_keterlambatan",
+                    event.target.value,
+                  )
+                }
+                placeholder="0"
                 className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C] focus:outline-none focus:border-[#09A46E]"
               />
             </Field>

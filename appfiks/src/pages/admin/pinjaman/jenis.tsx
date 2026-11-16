@@ -37,6 +37,10 @@ const initialForm: JenisPinjamanFormValues = {
   maksimal_pinjaman: "",
   biaya_administrasi: "0",
   periode_biaya_bulan: "1",
+  minimal_tenor: "1",
+  maksimal_tenor: "12",
+  persentase_jasa: "1.00",
+  denda_keterlambatan: "0",
   status: "aktif",
 };
 
@@ -135,6 +139,10 @@ export default function AdminPinjamanJenisPage() {
       periode_biaya_bulan: String(
         item.periode_biaya_bulan,
       ),
+      minimal_tenor: String(item.minimal_tenor ?? 1),
+      maksimal_tenor: String(item.maksimal_tenor ?? 12),
+      persentase_jasa: String(item.persentase_jasa ?? 0),
+      denda_keterlambatan: String(item.denda_keterlambatan ?? 0),
       status: item.status,
     });
 
@@ -220,12 +228,26 @@ export default function AdminPinjamanJenisPage() {
       return;
     }
 
+    const minTenor = Number(form.minimal_tenor) || 1;
+    const maxTenor = Number(form.maksimal_tenor) || 12;
+    if (minTenor > maxTenor) {
+      setFormError("Minimal tenor tidak boleh lebih besar dari maksimal tenor.");
+      return;
+    }
+
+    const jasa = Number(form.persentase_jasa) || 0;
+    const denda = Number(form.denda_keterlambatan) || 0;
+
     const payload: SaveJenisPinjamanDto = {
       nama,
       minimal_pinjaman: minimal,
       maksimal_pinjaman: maksimal,
       biaya_administrasi: administrasi,
       periode_biaya_bulan: periode,
+      minimal_tenor: minTenor,
+      maksimal_tenor: maxTenor,
+      persentase_jasa: jasa,
+      denda_keterlambatan: denda,
       status: form.status,
     };
 

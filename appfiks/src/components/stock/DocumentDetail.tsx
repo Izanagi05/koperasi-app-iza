@@ -25,9 +25,10 @@ export default function DocumentDetail({
   const [postOpen, setPostOpen] = useState(false);
   const [acc, setAcc] = useState("");
   const [error, setError] = useState("");
+  const safeLines = Array.isArray(lines) ? lines : [];
   const itemOf = (id: string) => persediaan.items.find((i) => i.id === id);
   const journals = keuanganTransaksiId ? akuntansi.journals.filter((j) => j.financeTransactionId === keuanganTransaksiId) : [];
-  const cogs = lines.reduce((s, l) => s + (l.subtotalCostOfGoods ?? 0), 0);
+  const cogs = safeLines.reduce((s, l) => s + (l.subtotalCostOfGoods ?? 0), 0);
 
   return (
     <div className="space-y-6">
@@ -47,7 +48,7 @@ export default function DocumentDetail({
           <table className="w-full text-xs">
             <thead><tr className="border-b border-[#DCE3DE] text-[10px] uppercase tracking-wider text-[#7A857F]"><th className="py-2 text-left font-medium">Barang</th><th className="text-right font-medium">Jumlah</th><th className="text-right font-medium">Harga</th><th className="text-right font-medium">Subtotal</th>{showCost && <th className="text-right font-medium">HPP</th>}</tr></thead>
             <tbody className="divide-y divide-[#F0F3EF]">
-              {lines.map((l) => { const it = itemOf(l.itemId); return (<tr key={l.id}><td className="py-2.5"><span className="font-mono text-[#09A46E] font-semibold">{it?.code}</span> {it?.name}</td><td className="text-right tabular-nums">{l.quantity} {it?.unit}</td><td className="text-right tabular-nums">{rp(l.unitPrice)}</td><td className="text-right tabular-nums font-semibold">{rp(l.subtotal)}</td>{showCost && <td className="text-right tabular-nums text-[#526158]">{l.subtotalCostOfGoods !== undefined ? rp(l.subtotalCostOfGoods) : "-"}</td>}</tr>); })}
+              {safeLines.map((l) => { const it = itemOf(l.itemId); return (<tr key={l.id}><td className="py-2.5"><span className="font-mono text-[#09A46E] font-semibold">{it?.code}</span> {it?.name}</td><td className="text-right tabular-nums">{l.quantity} {it?.unit}</td><td className="text-right tabular-nums">{rp(l.unitPrice)}</td><td className="text-right tabular-nums font-semibold">{rp(l.subtotal)}</td>{showCost && <td className="text-right tabular-nums text-[#526158]">{l.subtotalCostOfGoods !== undefined ? rp(l.subtotalCostOfGoods) : "-"}</td>}</tr>); })}
             </tbody>
             <tfoot><tr className="font-bold border-t border-[#DCE3DE]"><td colSpan={3} className="pt-3">Total</td><td className="pt-3 text-right tabular-nums">{rp(total)}</td>{showCost && <td className="pt-3 text-right tabular-nums">{rp(cogs)}</td>}</tr></tfoot>
           </table>

@@ -892,7 +892,7 @@ public function registerAnggota(Request $request): JsonResponse
 
         $data = DB::transaction(function () use ($validated, $ktpPath) {
             $user = new User();
-            $user->id_peran = 2;
+            $user->id_peran = \App\Models\Sistem\Peran::idByName('calon_anggota', 2);
             $user->name = $validated['nama_lengkap'];
             $user->email = $validated['email'];
             $user->password = Hash::make($validated['password']);

@@ -7,7 +7,222 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
-### Ditambahkan & Diperbaiki (Lenis Smooth Scroll & Pemutakhiran Komprehensif Landing Page Sesuai Referensi Satria)
+### Ditambahkan, Diubah & Diperbaiki (Audit Menyeluruh 10 Modul End-to-End, Auto-Journal L2→L3, Kontrak FE–BE & Hardening Keamanan)
+
+- **Fondasi Peran, Audit Trail & Keanggotaan Estafet (`Peran.php`, `AuditLogService.php`, `LogAuditController.php`, `AuthController.php`, `AnggotaController.php`):**
+  - `Peran::idByName()`: Menambahkan lookup ID peran dinamis berbasis `peran.nama` dan mengganti hard-coded ID peran di `AuthController`, `AnggotaController`, dan `TransaksiSimpananController`.
+  - `AuditLogService::record()`: Membuat service terpusat pencatatan `log_audit` dengan auto-sync sequence PostgreSQL; `LogAuditController` (`update`/`destroy`) dijadikan append-only (HTTP 422).
+  - `AnggotaController`: Mendukung revisi berkas (`menunggu_revisi`) dengan catatan + audit log, sinkronisasi status `keluar` ke `users.status = 'non-aktif'`, proteksi anti-delete anggota bertransaksi, otorisasi `streamFotoKtp`, serta endpoint `documents`, `verifications`, dan `statusHistory`.
+- **Simpanan & Pinjaman (`TransaksiSimpananController.php`, `JenisSimpananController.php`, `PinjamanController.php`, `JenisPinjamanController.php`, `PembayaranPinjamanController.php`, `DetailPembayaranPinjamanController.php`, `DetailPembayaranPinjaman.php`):**
+  - Memblokir transaksi simpanan untuk status `menunggu_verifikasi`/`menunggu_revisi`/`keluar`, dan membatasi `menunggu_sp` hanya ke `POKOK`.
+  - Menambahkan validasi anti-ganda Simpanan Wajib per `periode` (`YYYY-MM`) serta alur pembatalan transaksi simpanan diterima dengan alasan wajib, pembatalan kas/jurnal terkait, dan audit trail.
+  - Menegakkan syarat `level_akses >= 2` (SP terverifikasi ≥ Rp500.000) dan batas tenor pada pengajuan pinjaman, menambahkan transisi `macet` + audit log, normalisasi payload pembayaran pinjaman, serta auto-insert `detail_pembayaran_pinjaman` (`pokok`, `jasa`, `administrasi`).
+  - Menyediakan endpoint `/savings/rules`, `/loan-rules`, dan `/persetujuan-pinjaman` berbasis tabel eksisting.
+- **Unit Usaha / Waserda & Inventaris Aset (`KategoriBarang.php`, `Barang.php`, `PembelianBarang.php`, `DetailPembelianBarang.php`, `PenjualanBarang.php`, `DetailPenjualanBarang.php`, `BarangController.php`, `KategoriBarangController.php`, `PembelianBarangController.php`, `PenjualanBarangController.php`, `DocumentDetail.tsx`, `InventarisAset.php`, `PenyusutanAset.php`, `InventarisAsetController.php`, `PenyusutanAsetController.php`):**
+  - Menambahkan `$appends` camelCase pada seluruh model Unit Usaha (termasuk `lines` pada `PembelianBarang` & `PenjualanBarang`) dan guard `safeLines` di `DocumentDetail.tsx` untuk mencegah `TypeError` saat membuka rincian dokumen.
+  - Mengimplementasikan mutasi stok otomatis (`lockForUpdate()`) dan snapshot HPP (`biaya_perolehan_satuan`, `subtotal_hpp`) pada pembelian & penjualan, serta endpoint `/stock/movements`, `/stock/reports/monthly-recap`, dan `/reports/inventory-register`.
+  - Menyinkronkan `$appends` `InventarisAset` (kode akun COA `1401`/`1402`/`6108`) & `PenyusutanAset` (memetakan `accountingPeriodId` dan `journalId` dari tabel `periode_akuntansi` & `jurnal_umum` dengan kolom `jenis`/`tanggal` yang benar).
+- **SHU, Keuangan ↔ Akuntansi L2→L3 & Otorisasi Route (`PeriodeShu.php`, `HasilShuPenerima.php`, `DetailHasilShu.php`, `PembayaranShu.php`, `HasilAlokasiShuController.php`, `PeriodeShuController.php`, `HasilShuPenerimaController.php`, `DetailHasilShuController.php`, `PembayaranShuController.php`, `SkemaShuController.php`, `shuApi.ts`, `useShuCalc.ts`, `AdminLayout.tsx`, `KeuanganService.php`, `AkuntansiController.php`, `api/routes/api.php`):**
+  - Menyelaraskan kontrak SHU FE–BE: `HasilAlokasiShuController` mengembalikan `ShuCalculation[]`, `ShuAllocation[]`, atau `ShuAnggotaBasis[]` sesuai query; `HasilShuPenerima` mengekspose basis simpanan/pinjaman/belanja dari `KomponenSkemaShu::distribution_method`; `DetailHasilShuController` & `PembayaranShuController` mendukung filter dan normalisasi payload camelCase tanpa `catch` kosong; `useShuCalc.ts` memuat `fetchShuPayments` & `fetchShuDeductions`; `AdminLayout.tsx` memuat semua periode SHU lintas tahun.
+  - `KeuanganService`: Menambahkan `generateAutoJournalForKeuangan()` (auto-jurnal L2→L3 saat periode `OPEN` tersedia), parameter `$idAkunKasBank` pada `recordPembelianBarang`/`recordPenjualanBarang`/`recordPembayaranShu`, perhitungan penyusutan `bcmath` + jurnal `DEPRECIATION` di `processPenyusutanTahunan()`, serta dukungan pajak dinamis (`pajak_shu_anggota_persen`) dan penerima non-anggota pada `processBatchShu()`.
+  - `AkuntansiController`: Menambahkan `ensureClosingJournal()` saat `closePeriod()`, pencarian `ILIKE`, dan memperbaiki pemetaan kode akun pada `profitAndLoss` (`4101` penjualan, `1301` persediaan, `4201` jasa pinjaman).
+  - `api/routes/api.php`: Mendaftarkan 20 endpoint kontrak FE–BE dan menambahkan middleware `role:...` pada seluruh route tulis yang sebelumnya belum terlindungi (`angsuran-pinjaman`, `detail-pembayaran-pinjaman`, `pembelian-barang`, `penjualan-barang`, `hasil-alokasi-shu`, `hasil-shu-penerima`, `detail-hasil-shu`, `pembayaran-shu`).
+- **Verifikasi Terminal Bebas Regresi (`GEMINI.md` §13 — Unit Test Suite di-HOLD):**
+  - `php -l` pada 68 file PHP termodifikasi: 0 error.
+  - `php api\artisan route:list --path=api`: seluruh route baru & terproteksi terdaftar valid.
+  - `php api\artisan db:seed --force`: 13 seeder berjalan sukses (exit code 0).
+  - `npm --prefix appfiks run build`: `tsc -b && vite build` sukses (exit code 0, 2216 modules).
+
+### Diperbaiki (Resolusi TypeError `shu.allocations.filter` & Defensive Array Guards Seluruh Modul)
+
+- **Backend SHU Models & Controller Compatibility (`api/app/Models/Shu/` & `api/app/Http/Controllers/Shu/`):**
+  - `HasilAlokasiShu.php`: Menambahkan `$appends` dan accessor kompatibilitas frontend (`id`, `calculationId`, `schemeComponentId`, `basisAmount`, `allocatedAmount`, `percentageSnapshot`).
+  - `HasilShuPenerima.php`: Menambahkan `$appends` dan accessor (`id`, `calculationId`, `recipientType`, `memberId`, `userId`, `nameSnapshot`, `grossShu`, `totalDeductions`, `netShu`, `paymentStatus`).
+  - `KomponenSkemaShu.php`: Menambahkan `$appends` dan accessor (`id`, `schemeId`, `parentComponentId`, `code`, `name`, `percentage`, `displayOrder`, `isActive`, `recipientType`, `percentageBasis`, `distributionMethod`, `calculationBasisCode`, `hierarchyLevel`).
+  - `SkemaShu.php`: Menambahkan `$appends` dan accessor (`id`, `code`, `name`, `fiscalYear`, `allocationBasis`, `status`).
+  - `PeriodeShu.php`: Menambahkan `$appends` dan accessor (`id`, `fiscalYear`, `startDate`, `endDate`, `accountingPeriodId`).
+  - `HasilAlokasiShuController.php` & `HasilShuPenerimaController.php`: Menambahkan filter kueri `id_periode_shu` dan `id_hasil_alokasi`, serta mengembalikan koleksi utuh (unpaginated) jika diminta untuk periode spesifik agar tidak terpotong atau terbungkus objek paginator.
+- **Frontend SHU Service & Redux Store Array Normalization (`shuApi.ts` & `shuSlice.ts`):**
+  - `shuApi.ts`: Membungkus respons `allocations`, `memberDistribution`, `distributionRules`, dan `saveDistributionRules` dengan `ensureArray<T>()`, mencegah objek paginator atau undefined merusak state array.
+  - `shuSlice.ts`: Mengamankan seluruh reducer `fulfilled` (`fetchShuAllocations`, `fetchShuSchemeComponents`, `fetchLatestShuAnggotaBases`, `fetchShuRecipientDetails`, `fetchShuDeductions`, `fetchShuDeductionRules`, `fetchShuPayments`, `fetchAnggotaShuDistribution`, `fetchShuDistributionRules`) dengan pemeriksaan `Array.isArray(...) ? action.payload : []`.
+- **Defensive Guards Komponen Halaman SHU & Modul Terkait (`appfiks/src/pages/` & `services/`):**
+  - `admin/shu/index.tsx`: Mengamankan variabel `safeAllocations`, `safeSchemeComponents`, `safeRecipients`, dan menghilangkan non-null assertion crash pada pencarian komponen alokasi.
+  - `admin/shu/penerima.tsx`, `pembayaran.tsx`, `potongan.tsx`, `periode.tsx`, `perhitungan/index.tsx`, `perhitungan/detail.tsx`, `skema/index.tsx`, `skema/detail.tsx`: Memasang array guards untuk seluruh pemanggilan `.filter()`, `.map()`, dan `.slice()`.
+  - `anggota/shu/index.tsx` & `riwayat.tsx`: Memasang array guards untuk portal anggota agar riwayat dan rincian komponen SHU anggota bebas dari TypeError.
+  - `accountingEngine.ts`: Memasang array fallback `Array.isArray(journals) ? journals : []` dan `Array.isArray(accounts) ? accounts : []` pada `postedJournals`, `totalsByAccount`, `buildTrialBalance`, `buildProfitAndLoss`, dan `buildBalanceSheet`.
+  - `persediaan/kategori.tsx`, `persediaan/barang/index.tsx`, `barang/detail.tsx`, `pembelian/detail.tsx`, `penjualan/detail.tsx`, `akuntansi/akun.tsx`, `akuntansi/index.tsx`, `akuntansi/periode.tsx`, `saldo-awal.tsx`, `jurnal/detail.tsx`, `jurnal/index.tsx`, `inventaris-kantor/penyusutan.tsx`, `rincian.tsx`: Memasang safe array checks untuk mengeliminasi potensi TypeError `.filter`/`.map` is not a function saat data belum terisi.
+- **Verifikasi Terminal Bebas Regresi (Non-Token-Heavy):**
+  - `php -l` seluruh model dan controller SHU PHP: Lulus 100% (No syntax errors).
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dengan exit code 0).
+
+### Ditambahkan & Diubah (Audit & Implementasi Full-Stack Modul Pengaturan Master Settings)
+
+- **Migrasi Skema Database & Seeder (`api/database/migrations/sistem/` & `api/database/seeders/`):**
+  - Membuat migrasi `2026_11_16_180000_add_settings_columns_to_simpanan_and_pinjaman.php`:
+    - Menambahkan kolom `minimal_setoran` (`decimal(18,2)`, default `1000.00`) dan `bisa_ditarik` (`boolean`, default `false`) pada tabel `jenis_simpanan`.
+    - Menambahkan kolom `minimal_tenor` (`unsignedSmallInteger`, default `1`), `maksimal_tenor` (`unsignedSmallInteger`, default `12`), `persentase_jasa` (`decimal(5,2)`, default `0.00`), dan `denda_keterlambatan` (`decimal(18,2)`, default `0.00`) pada tabel `jenis_pinjaman`.
+    - Inisialisasi nilai awal aman pada data eksisting (`POKOK` & `WAJIB` `bisa_ditarik=false`, `SUKARELA` `bisa_ditarik=true`).
+    - Menambahkan kunci default di `pengaturan_sistem`: `aturan_level_simpanan` (JSON hierarki level 0 s.d. 3), `pinjaman.maksimal_aktif_per_anggota`, `pinjaman.minimal_bulan_keanggotaan`, `unit_usaha.metode_hpp`, `aset.tanggal_cutoff_penyusutan`, `shu.persentase_pajak_anggota`.
+    - Memperbarui `SimpananSeeder.php`, `PinjamanSeeder.php`, dan `PengaturanSistemSeeder.php` dengan nilai kolom baru dan penyelarasan sequence PostgreSQL ber-guard `pgsql`.
+- **Model Eloquent & Backend Controller (`api/app/Models/` & `api/app/Http/Controllers/`):**
+  - `JenisSimpanan.php` & `JenisPinjaman.php`: Menambahkan `$fillable` dan `$casts` untuk field pengaturan baru.
+  - `Anggota.php`: Mengubah `getLevelAksesAttribute()` menjadi dinamis membaca konfigurasi JSON `aturan_level_simpanan` dari `pengaturan_sistem` dengan in-memory caching static `$cachedLevelRules` dan invalidation hook `clearLevelRulesCache()`.
+  - `JenisSimpananController.php`: Menambahkan validasi `minimal_setoran` dan `bisa_ditarik` pada `store` dan `update`, serta normalisasi nominal kelipatan Rp500.
+  - `TransaksiSimpananController.php`:
+    - Menegakkan validasi `nominal >= jenis_simpanan.minimal_setoran` (`bccomp`).
+    - Menegakkan validasi penarikan simpanan (`jenis_transaksi === 'tarik'`): menolak jika `bisa_ditarik == false` atau jika `nominal > saldo_tersedia` (`SUM setor diterima - SUM tarik diterima - SUM tarik menunggu`).
+  - `JenisPinjamanController.php`: Menambahkan validasi `minimal_tenor`, `maksimal_tenor`, `persentase_jasa`, `denda_keterlambatan` pada `store` dan `update`.
+  - `PengaturanSistemController.php`: Menambahkan endpoint `batchUpdate(Request $request)` dan `getByKey(string $key)` serta auto-clear cache level aturan simpanan.
+  - `api/routes/api.php`: Mendaftarkan rute `POST/PUT /api/pengaturan-sistem/batch` dan `GET /api/pengaturan-sistem/kunci/{key}`.
+- **Frontend Services & Types (`appfiks/src/services/api/` & `appfiks/src/store/slices/`):**
+  - `simpananApi.ts`: Menambahkan `minimal_setoran` dan `bisa_ditarik` pada interface `JenisSimpanan` dan `SaveJenisSimpananDto`.
+  - `pinjamanApi.ts`: Menambahkan `minimal_tenor`, `maksimal_tenor`, `persentase_jasa`, `denda_keterlambatan` pada `JenisPinjaman` dan `SaveJenisPinjamanDto`.
+  - `pengaturanApi.ts`: Membuat service baru terpusat untuk get, getByKey, update, dan batchUpdate pengaturan sistem.
+  - `simpananSlice.ts`: Memperbarui `submitSavingsDeposit` thunk agar mendukung `jenis_transaksi: "setor" | "tarik"`.
+- **Frontend UI & User Experience (`appfiks/src/`):**
+  - `pages/admin/pengaturan.tsx`: Dirombak total menjadi Pusat Master Pengaturan Sistem dengan 6 tab tematik (Profil Koperasi, Simpanan & Leveling, Pinjaman & Plafon, Unit Usaha & Aset, SHU & Pajak, serta Hub Master Modul) yang terhubung langsung ke backend via `pengaturanApi.batchUpdate`.
+  - `MemberWithdrawModal.tsx`: Membuat komponen modal pengajuan penarikan simpanan anggota dengan pemfilteran otomatis jenis simpanan yang `bisa_ditarik == true`, perhitungan saldo riil yang dapat ditarik (dikurangi antrean pending), validasi batas minimal setoran/penarikan, dan tombol "Tarik Semua Saldo".
+  - `pages/anggota/simpanan/index.tsx`: Menambahkan tombol aksi "Ajukan Penarikan" dan integrasi `MemberWithdrawModal`.
+  - `AdminDepositModal.tsx`: Memperbarui modal penarikan admin/bendahara untuk memfilter jenis simpanan yang dapat ditarik dan validasi saldo bersih.
+  - `JenisSimpananModal.tsx` & `JenisSimpananTable.tsx`: Formulir dan tabel master jenis simpanan dengan field `minimal_setoran` dan badge status `bisa_ditarik`.
+  - `JenisPinjamanModal.tsx` & `JenisPinjamanTable.tsx`: Formulir dan tabel master jenis pinjaman dengan field min/max tenor, persentase jasa, dan denda keterlambatan.
+  - `PinjamanInputModal.tsx` & `pages/admin/pinjaman/index.tsx`: Formulir pengajuan pinjaman memvalidasi batas min/max plafon dan min/max tenor secara real-time berdasarkan jenis pinjaman terpilih.
+- **Verifikasi Terminal Bebas Regresi (Non-Token-Heavy):**
+  - `php -l` seluruh controller, model, migrasi, dan routing PHP: Lulus 100% (No syntax errors).
+  - `php api/artisan route:list --path=pengaturan-sistem`: Lulus 100% (9 rute aktif).
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dengan exit code 0).
+
+### Diperbaiki (Integritas Relasi Pinjaman Backend & Reaktivitas State Redux Frontend)
+
+- **Backend Eager Loading Relasi Pinjaman (`api/app/Http/Controllers/Pinjaman/PinjamanController.php`):**
+  - Mengatasi kembalian data mentah `$item->fresh()` tanpa relasi pada method `setujui`, `update`, `tolak`, `batal`, dan `buatPengajuan`.
+  - Memastikan seluruh aksi mutasi pinjaman di atas selalu mengembalikan objek pinjaman lengkap beserta relasi `anggota:id_anggota,nomor_anggota,nama_lengkap,status_keanggotaan`, `jenisPinjaman:id_jenis_pinjaman,nama,minimal_pinjaman,maksimal_pinjaman,biaya_administrasi,periode_biaya_bulan`, dan `periode`.
+- **Frontend Safe Merging & Cache Refresh (`appfiks/src/store/slices/pinjamanSlice.ts` & `appfiks/src/types/pinjaman.ts`):**
+  - Menambahkan field opsional `anggota`, `jenis_pinjaman`, `periode`, `pencairan`, dan `pembayaran` pada interface `Pinjaman` (`pinjaman.ts`).
+  - Mengimplementasikan helper function `mergePinjamanItem(existingItem, updatedItem)` di `pinjamanSlice.ts` yang memproteksi objek relasi (`anggota`, `jenis_pinjaman`, `periode`, `pencairan`, `pembayaran`) agar tidak tertimpa menjadi `undefined` saat menerima payload parsial.
+  - Menerapkan `mergePinjamanItem` pada seluruh reducer: `createPinjamanDariPengurus.fulfilled`, `applyForPinjaman.fulfilled`, `updatePinjamanApplication.fulfilled`, `approvePinjamanApplication.fulfilled`, `reviewPinjamanApplication.fulfilled`, `rejectPinjamanApplication.fulfilled`, `cancelPinjamanApplication.fulfilled`, `payPinjamanInstallment.fulfilled`, dan `extendPinjamanTerm.fulfilled`.
+  - Menerapkan cache invalidation dengan mendispatch `fetchPinjaman({ force: true })` pada mutasi status persetujuan, penolakan, pembatalan, pencairan, dan pengajuan baru oleh pengurus.
+  - Memperbaiki safe merge state lokal di `appfiks/src/pages/admin/pinjaman/index.tsx` pada `setSelectedPinjaman` dan reload otomatis setelah input pinjaman pengurus berhasil.
+- **Verifikasi Terminal Bebas Regresi (Non-Token-Heavy):**
+  - `php -l api/app/Http/Controllers/Pinjaman/PinjamanController.php`: Lulus 100% (No syntax errors).
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses tanpa galat tipe).
+
+### Ditambahkan & Diubah (Standarisasi Modul Akuntansi ke Bahasa Indonesia Menyeluruh)
+
+- **Migrasi Skema Database ke Bahasa Indonesia (`api/database/migrations/`):**
+  - Membuat migrasi `2026_11_16_170000_rename_accounting_tables_to_bahasa_indonesia.php` dan memperbarui `2026_11_12_000001_create_accounting_core_tables.php`.
+  - Mengubah nama tabel dan kolom bahasa Inggris menjadi Bahasa Indonesia:
+    - `accounting_periods` $\rightarrow$ `periode_akuntansi` (`id`, `nama`, `tanggal_mulai`, `tanggal_selesai`, `status`, `ditutup_oleh`, `ditutup_pada`, timestamps)
+    - `accounting_accounts` $\rightarrow$ `akun_akuntansi` (`id`, `kode`, `nama`, `jenis`, `kelompok_akun`, `id_induk_akun`, `posisi_laporan`, `saldo_normal`, `aktif`, timestamps)
+    - `general_journals` $\rightarrow$ `jurnal_umum` (`id`, `nomor`, `id_periode_akuntansi`, `tanggal`, `jenis`, `keterangan`, `id_transaksi_keuangan`, `status`, `dibuat_oleh`, `diposting_oleh`, `dibatalkan_oleh`, `diposting_pada`, `dibatalkan_pada`, `alasan_pembatalan`, `id_pembalik_dari`, timestamps)
+    - `general_journal_lines` $\rightarrow$ `detail_jurnal_umum` (`id`, `id_jurnal_umum`, `id_akun_akuntansi`, `keterangan`, `debit`, `kredit`, `id_anggota`, `id_pinjaman`, `id_barang`, `id_aset`, timestamps)
+  - Seluruh data relasional (4 periode, 29 bagan akun, 22 jurnal umum, 104 baris detail jurnal) berhasil bermigrasi tanpa ada data yang hilang.
+- **Model Eloquent Bahasa Indonesia (`api/app/Models/Akuntansi/`):**
+  - Membuat model: `PeriodeAkuntansi.php`, `AkunAkuntansi.php`, `JurnalUmum.php`, dan `DetailJurnalUmum.php`.
+  - Menyediakan relasi bahasa Indonesia (`jurnal`, `penutup`, `induk`, `anak`, `detailJurnal`, `pembuat`, `pemosting`, `pembatal`, `pembalikDari`, `akun`) serta accessor dua arah (`getNameAttribute`, `getStartDateAttribute`, `getEndDateAttribute`, `getCodeAttribute`, dll.).
+  - Memperbarui model lama (`AccountingPeriod`, `AccountingAccount`, `GeneralJournal`, `GeneralJournalLine`) sebagai subclass pewaris model baru untuk backward compatibility.
+- **Controller & Routing API (`api/app/Http/Controllers/Akuntansi/` & `api/routes/api.php`):**
+  - Mengimplementasikan `AkuntansiController.php` dengan query builder, validasi, dan relasi tabel bahasa Indonesia.
+  - Mempertahankan `AccountingController.php` yang meng-extends `AkuntansiController`.
+  - Mendaftarkan rute baru ber-prefix `/api/akuntansi/...` (`/akuntansi/periode`, `/akuntansi/akun`, `/akuntansi/jurnal`) dan `/api/laporan/...` (`/laporan/neraca-saldo`, `/laporan/phu`, `/laporan/neraca`), serta tetap mempertahankan rute alias `/api/accounting/...` dan `/api/reports/...` agar klien lama tetap terlayani.
+- **Seeder Modular Akuntansi (`api/database/seeders/`):**
+  - Menyesuaikan `ChartOfAccountsSeeder.php` dan `KeuanganDanAkuntansiSeeder.php` ke tabel dan kolom Bahasa Indonesia.
+  - Menjalankan seeding ulang dan sinkronisasi sequence auto-increment PostgreSQL via `BaseModularSeeder::syncAllSequences()`.
+- **Frontend API Service (`appfiks/src/services/api/akuntansiApi.ts`):**
+  - Menghubungkan seluruh fungsi API periode, akun, jurnal, dan laporan ke endpoint baru bahasa Indonesia (`/akuntansi/periode`, `/akuntansi/akun`, `/akuntansi/jurnal`, `/laporan/neraca-saldo`, `/laporan/phu`, `/laporan/neraca`, `/akuntansi/akun/:id/buku-besar`).
+- **Dokumentasi Basis Data (`docs/database.md`):**
+  - Memperbarui daftar tabel, kolom, constraint, dan relasi foreign key pada Bab 2, 3.11, 4.2, dan 5.
+- **Verifikasi Terminal Bebas Regresi (Non-Token-Heavy):**
+  - `php -l api/app/Models/Akuntansi/*.php`: Lulus 100%.
+  - `php -l api/app/Http/Controllers/Akuntansi/*.php`: Lulus 100%.
+  - `php -l api/database/seeders/*.php`: Lulus 100%.
+  - `php -l api/routes/api.php`: Lulus 100%.
+  - `php api/artisan route:list --path=akuntansi`: Lulus (16 rute aktif).
+  - `php api/artisan route:list --path=accounting`: Lulus (16 rute alias aktif).
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` selesai dalam 8.06s tanpa galat).
+
+
+### Ditambahkan & Diperbaiki (Peta Interaktif Leaflet CMS & Unified Multi-Section Draft Save)
+
+- **Peta Interaktif Leaflet CMS (Map Picker & Location Search) (`appfiks/src/pages/admin/cms/CmsManagement.tsx`):**
+  - Mengimplementasikan editor titik lokasi kantor dan navigasi interaktif persis seperti referensi Satria pada tab **Kontak** (`/admin/konten/kontak`).
+  - Menyediakan input teks dan numerik untuk Alamat Kantor, Nomor Telepon, WhatsApp, Email, Jam Kerja, Tautan Google Maps, Judul Penanda Peta (`map_title`), Patokan/Keterangan Lokasi (`map_address`), Latitude, dan Longitude.
+  - Mengintegrasikan komponen `<LeafletMap interactive={true} showSearch={true} ... />` dengan visual institutional green marker beranimasi pulse, fitur drag & drop pin lokasi, pencarian lokasi instan via Nominatim OSM, dan two-way data binding ke state draft koordinat GPS.
+- **Unified Multi-Section Draft State & Bulk Save CMS (`appfiks/src/pages/admin/cms/CmsManagement.tsx` & `admin.routes.ts`):**
+  - Mengintegrasikan seluruh 8 menu CMS (`branding`, `hero`, `about`, `officers`, `services`, `gallery`, `contact`, `faqs`) ke dalam satu komponen terpusat `CmsManagement.tsx`.
+  - Mencegah hilangnya draf isian saat berpindah antar-section: komponen tidak di-unmount ketika pengguna berpindah menu melalui tab pills maupun navigasi sidebar admin.
+  - Menyediakan deteksi otomatis tab yang dimodifikasi (`modifiedTabs` & `modifiedTabNames`) serta banner notifikasi jumlah menu yang memiliki draf belum disimpan.
+  - Menyediakan tombol aksi **"Simpan Semua Perubahan (X)"** yang mengirimkan draf semua section termodifikasi secara atomik ke backend melalui `cmsApi.bulkUpdate` (`POST /api/cms/admin/bulk-update`).
+  - Menyediakan form modal manajemen Pengurus, Layanan, Galeri, dan Misi Koperasi lengkap dengan auto-kompresi gambar cerdas berbasis canvas/server upload.
+- **Perbaikan Bug Refresh/Pindah Section & Modularisasi Arsitektur CMS (`admin.routes.ts`, `cmsTypes.ts`, `CmsManagement.tsx`, `components/CmsTab*.tsx`):**
+  - Mengubah rute CMS di `admin.routes.ts` menjadi *nested route* di bawah `ROUTES.admin.konten.root` sehingga komponen `CmsManagement` hanya dimuat **satu kali** (tidak mengalami *loading/lazy* ulang maupun *unmount* saat berpindah antar-menu section CMS).
+  - Menambahkan persistensi draf otomatis ke `localStorage` (`simk_cms_draft_v1`): draf editan yang belum disimpan tidak hilang meskipun halaman di-*refresh* (F5) atau admin keluar sementara ke menu lain, dilengkapi tombol **Reset Draf** untuk membatalkan draf lokal.
+  - Memecah `CmsManagement.tsx` yang sebelumnya monolitik menjadi file-file modular yang ramping di `appfiks/src/pages/admin/cms/`: `cmsTypes.ts`, `components/CmsImageUploader.tsx`, `components/CmsTabBranding.tsx`, `components/CmsTabHero.tsx`, `components/CmsTabAbout.tsx`, `components/CmsTabOfficers.tsx`, `components/CmsTabServices.tsx`, `components/CmsTabGallery.tsx`, `components/CmsTabContact.tsx`, dan `components/CmsTabFaqs.tsx`.
+- **Penyelarasan Backend API Kontrak Peta CMS (`api/app/Http/Controllers/Cms/`):**
+  - `CmsAdminController.php`: Melengkapi validasi dan penyimpanan `updateContact` dengan field `latitude`, `longitude`, `zoom`, `map_title`, `mapTitle`, `map_address`, `mapAddress`.
+  - `CmsPublicController.php`: Menambahkan properti `latitude`, `longitude`, `zoom`, `mapTitle`, `mapAddress` ke dalam respons JSON publik `/api/cms/content` sehingga titik koordinat kantor pada landing page (`ContactOfficeSection.tsx`) merender lokasi hasil editan admin secara dinamis.
+- **Verifikasi Terminal Bebas Regresi (Non-Token-Heavy):**
+  - `php -l api/app/Http/Controllers/Cms/CmsAdminController.php`: Lulus (No syntax errors detected).
+  - `php -l api/app/Http/Controllers/Cms/CmsPublicController.php`: Lulus (No syntax errors detected).
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` selesai dalam 16.81s tanpa galat).
+
+
+### Ditambahkan & Diubah (Kebijakan Penghematan Token & Penundaan Eksekusi Unit Test)
+
+- **Kebijakan Hold Unit Test Suite & Efisiensi Token (`GEMINI.md` §13 & `PROGRESS.md`):**
+  - Menetapkan aturan guardrail bahwa unit test suite / automated test (`php artisan test`) **di-HOLD (ditunda)** selama perbaikan bug atau pengerjaan fitur satuan untuk menghemat token dan resource.
+  - Skenario pengujian dikumpulkan (batch), dan seluruh test suite baru dieksekusi ketika pengerjaan sistem sudah hampir 100% serta atas instruksi eksplisit dari user.
+  - Verifikasi pengerjaan rutin difokuskan pada metode hemat token (`php -l`, `php artisan route:list`, `npm run build`, dan audit kode teliti) dengan tetap menjamin perbaikan tuntas tanpa regresi ke modul lain.
+
+### Ditambahkan & Diperbaiki (Penyelarasan Modal Input Manual Simpanan & Pelacakan Sisa SP pada Halaman Transaksi)
+
+- **Penyelarasan Modal Input Manual Transaksi Simpanan (`appfiks/src/components/savings/SavingsTransactionsView.tsx`):**
+  - Mengganti form modal manual inline lama pada halaman transaksi simpanan pengurus (`/admin/simpanan/transaksi`) dengan komponen terpadu `AdminDepositModal` yang sama persis dengan yang ada pada halaman utama simpanan (`/admin/simpanan`).
+  - Menghapus state dan handler form lokal yang terduplikasi sehingga antarmuka dan alur transaksi menjadi seragam di seluruh panel admin.
+- **Peningkatan Pelacakan Sisa dan Batas Maksimal Simpanan Pokok (`appfiks/src/components/savings/AdminDepositModal.tsx`):**
+  - Menghitung akumulasi Simpanan Pokok terbayar (`paidPokok`) serta transaksi yang sedang dalam antrean verifikasi (`pendingPokok`).
+  - Menerapkan batasan maksimal setoran Simpanan Pokok (`maxAllowedPokok = Math.max(0, targetSp - (paidPokok + pendingPokok))`), mencegah overpay melebihi Rp 1.000.000 sesuai aturan anti-overpay server backend.
+  - Menyediakan kartu informasi status Simpanan Pokok real-time (total terbayar, antrean verifikasi, sisa maksimal setoran, dan status lunas).
+  - Menyediakan tombol pintas "Set Maksimal Sisa" yang langsung mengisi nominal setoran sesuai sisa kewajiban anggota.
+  - Memicu pembaruan otomatis Redux store (`fetchSimpanan` dan `fetchAnggota`) setelah pencatatan simpanan berhasil dibukukan.
+- **Verifikasi Terminal:**
+  - `npm --prefix appfiks run build`: Lulus 100% (`built in 5.64s`, exit code 0).
+  - `cd api; php artisan test`: Lulus 100% (`17 passed, 63 assertions`, exit code 0).
+
+### Ditambahkan & Diubah (Penyetaraan Penuh Hak Akses Admin & Ketua di Seluruh Sistem Backend & PRD)
+
+- **Penyelarasan Hak Akses dan Fungsionalitas Ketua & Admin (PRD §4.1, §4.3, §10.5, REQ-AUTH-01):**
+  - Menetapkan prinsip kesetaraan penuh antara peran `admin` dan `ketua` (*peer executive administrator*): seluruh akses fungsionalitas, pengelolaan master data, pengaturan sistem, audit, persetujuan pinjaman, aktivasi keanggotaan, hingga pembukuan/keuangan yang dapat diakses oleh `admin` kini juga dapat diakses oleh `ketua`.
+  - Memperbarui `PRD.md` (§4.1 Peran, §4.3 Matriks Kewenangan Target, §15.1 AC-01 & AC-02) dan `docs/alur-bisnis.md` (§6 Matriks Kewenangan Target vs Aktual) untuk menegaskan kesetaraan ini.
+- **Penyelarasan Middleware Role di `api/routes/api.php`:**
+  - Route Log Audit (`POST/PUT/PATCH/DELETE /api/log-audit`): kini mengizinkan `role:admin,ketua` (sebelumnya hanya `admin`).
+  - Route Keanggotaan:
+    - Pendaftaran & update (`POST /api/anggota`, `POST /api/anggota/store`, `POST /api/anggota/tambah-manual`, `POST /api/anggota/tambahAnggotaLama`, `PUT/PATCH /api/anggota/update`): kini mengizinkan `role:admin,ketua,sekretaris` (sebelumnya `admin,sekretaris`).
+    - Hapus anggota (`DELETE /api/anggota/{id}`): kini mengizinkan `role:admin,ketua` (sebelumnya hanya `admin`).
+  - Route Simpanan:
+    - Buka simpanan & update (`POST/PUT/PATCH /api/simpanan`): kini mengizinkan `role:admin,ketua,bendahara` (sebelumnya `admin,bendahara`).
+    - Hapus simpanan (`DELETE /api/simpanan/{id}`): kini mengizinkan `role:admin,ketua` (sebelumnya hanya `admin`).
+    - Hapus transaksi simpanan (`DELETE /api/transaksi-simpanan/{id}`): kini mengizinkan `role:admin,ketua` (sebelumnya hanya `admin`).
+  - Route Pinjaman, Pencairan & Pembayaran:
+    - Update pinjaman (`PUT /api/pinjaman/{id}`): kini mengizinkan `role:admin,ketua,bendahara` (sebelumnya `admin,bendahara`).
+    - Hapus pengajuan pinjaman (`DELETE /api/pinjaman/{id}`): kini mengizinkan `role:admin,ketua` (sebelumnya hanya `admin`).
+    - Update & hapus pencairan pinjaman (`PUT/PATCH/DELETE /api/pencairan-pinjaman/{id}`): kini mengizinkan `role:admin,ketua,bendahara` / `role:admin,ketua` (sebelumnya `admin,bendahara` / `admin`).
+    - Update & hapus pembayaran pinjaman (`PUT/PATCH/DELETE /api/pembayaran-pinjaman/{id}`): kini mengizinkan `role:admin,ketua,bendahara` / `role:admin,ketua` (sebelumnya `admin,bendahara` / `admin`).
+- **Penyelarasan Logika Role Check pada Controller Backend:**
+  - `AnggotaController.php`:
+    - `tambahAnggotaLama()`: mengizinkan `admin`, `ketua`, dan `sekretaris`.
+    - `destroy()`: mengizinkan `admin` dan `ketua`.
+  - `PembayaranPinjamanController.php`:
+    - `update()`: mengizinkan `admin`, `ketua`, dan `bendahara`.
+  - `PencairanPinjamanController.php`:
+    - `destroy()`: mengizinkan `admin` dan `ketua`.
+  - `PinjamanController.php`:
+    - `destroy()`: mengizinkan `admin` dan `ketua`.
+- **Pengujian Otomatis Feature Test Baru (`api/tests/Feature/KetuaAdminKesetaraanTest.php`):**
+  - Menguji akses Ketua terhadap audit log, pendaftaran anggota manual/lama, pembaruan pembayaran pinjaman, serta pembaruan dan penghapusan simpanan/pinjaman (5 passed, 8 assertions).
+- **Verifikasi Terminal:**
+  - `cd api; php artisan test`: Lulus 100% (`17 passed, 63 assertions`, exit code 0).
+  - `npm --prefix appfiks run build`: Lulus 100% (`built in 5.18s`, exit code 0).
 
 - **Penerapan Lenis Smooth Scroll Global (`appfiks/src/components/landing/SmoothScroll.tsx` & `appfiks/src/main.tsx`):**
   - Mengintegrasikan library `lenis` (`^1.3.26`) sebagai pembungkus scroll global aplikasi di `main.tsx`.

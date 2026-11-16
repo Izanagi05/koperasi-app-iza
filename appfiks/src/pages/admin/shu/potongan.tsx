@@ -28,8 +28,14 @@ export default function AdminShuPotonganPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState("");
 
-  const recName = (rid: string) => shu.recipients.find((r) => r.id === rid)?.nameSnapshot ?? rid;
-  const deds = shu.deductions.filter((d) => recipients.some((r) => r.id === d.recipientResultId));
+  const safeRecipients = Array.isArray(recipients) ? recipients : [];
+  const safeDeductions = Array.isArray(shu.deductions) ? shu.deductions : [];
+  const safeDeductionRules = Array.isArray(shu.deductionRules) ? shu.deductionRules : [];
+  const safeCalculations = Array.isArray(shu.calculations) ? shu.calculations : [];
+  const safePeriods = Array.isArray(shu.periods) ? shu.periods : [];
+
+  const recName = (rid: string) => safeRecipients.find((r) => String(r.id) === String(rid))?.nameSnapshot ?? rid;
+  const deds = safeDeductions.filter((d) => safeRecipients.some((r) => String(r.id) === String(d.recipientResultId)));
 
   const ruleCols: Column<ShuDeductionRule>[] = [
     { key: "c", header: "Kode", render: (r) => <span className="font-mono font-semibold text-[#09A46E]">{r.code}</span> },
@@ -63,8 +69,8 @@ export default function AdminShuPotonganPage() {
     <div className="space-y-6">
       <PageHeader title="Potongan SHU" description="Aturan potongan atas SHU anggota (mis. pajak 10% sesuai catatan pada workbook). Perlakuan pajak final perlu dikonfirmasi koperasi; pajak ini terpisah dari pajak penghasilan koperasi pada PHU." actions={canEdit && <Button size="sm" onClick={() => { setError(""); setForm(blank()); }} className="flex items-center gap-1.5"><IconPlus size={16} />Aturan Baru</Button>} />
       {notice}
-      <Card title="Aturan Potongan"><DataTable rows={shu.deductionRules} columns={ruleCols} rowKey={(r) => r.id} /></Card>
-      <Card title="Potongan pada Perhitungan" actions={shu.calculations.length > 0 && <CalcSelect calculations={shu.calculations} periods={shu.periods} value={calc?.id} onChange={setId} />}>
+      <Card title="Aturan Potongan"><DataTable rows={safeDeductionRules} columns={ruleCols} rowKey={(r) => r.id} /></Card>
+      <Card title="Potongan pada Perhitungan" actions={safeCalculations.length > 0 && <CalcSelect calculations={safeCalculations} periods={safePeriods} value={calc?.id} onChange={setId} />}>
         <DataTable rows={deds} columns={dedCols} rowKey={(d) => d.id} emptyTitle="Belum Ada Potongan" />
         <div className="text-xs font-bold text-right">Total potongan: {rp(deds.reduce((s, d) => s + d.deductionAmount, 0))}</div>
       </Card>

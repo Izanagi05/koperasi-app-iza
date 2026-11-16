@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Pinjaman;
 
 use App\Http\Controllers\Controller;
+use App\Models\Keanggotaan\Anggota;
 use App\Models\Pinjaman\Pinjaman;
+use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -266,13 +268,15 @@ class PinjamanController extends Controller
                     'max:65535',
                 ],
                 'tujuan' => ['sometimes', 'nullable', 'string'],
+                'status' => ['sometimes', 'string', Rule::in(['diajukan', 'macet'])],
             ]);
 
             $item = DB::transaction(function () use (
                 $id_pinjaman,
                 $validated,
                 $user,
-                $role
+                $role,
+                $request
             ) {
                 $item = Pinjaman::query()
                     ->lockForUpdate()
@@ -281,6 +285,42 @@ class PinjamanController extends Controller
                 if (!$item) {
                     throw ValidationException::withMessages([
                         'id_pinjaman' => 'Data pinjaman tidak ditemukan.',
+                    ]);
+                }
+
+                // Transisi khusus ke status 'macet' oleh pengurus (Iterasi 5.4)
+                if (isset($validated['status']) && $validated['status'] === 'macet') {
+                    if (!in_array($role, ['admin', 'ketua', 'bendahara'], true)) {
+                        throw ValidationException::withMessages([
+                            'akses' => 'Hanya Admin, Ketua, atau Bendahara yang berhak menetapkan status pinjaman macet.',
+                        ]);
+                    }
+                    if ($item->status !== 'aktif') {
+                        throw ValidationException::withMessages([
+                            'status' => 'Hanya pinjaman berstatus aktif yang dapat ditetapkan menjadi macet.',
+                        ]);
+                    }
+                    $statusLama = $item->status;
+                    $item->status = 'macet';
+                    $item->diubah_oleh = $user->getAuthIdentifier();
+                    $item->save();
+
+                    AuditLogService::record(
+                        'PINJAMAN_MACET',
+                        'pinjaman',
+                        'pinjaman',
+                        $item->id_pinjaman,
+                        "Pinjaman #{$item->nomor_pengajuan} ditetapkan berstatus macet.",
+                        ['status' => $statusLama],
+                        ['status' => 'macet'],
+                        $user,
+                        $request
+                    );
+
+                    return $item->fresh([
+                        'anggota:id_anggota,nomor_anggota,nama_lengkap,status_keanggotaan',
+                        'jenisPinjaman:id_jenis_pinjaman,nama,minimal_pinjaman,maksimal_pinjaman,biaya_administrasi,periode_biaya_bulan',
+                        'periode',
                     ]);
                 }
 
@@ -314,7 +354,11 @@ class PinjamanController extends Controller
                 $item->diubah_oleh = $user->getAuthIdentifier();
                 $item->save();
 
-                return $item->fresh();
+                return $item->fresh([
+                    'anggota:id_anggota,nomor_anggota,nama_lengkap,status_keanggotaan',
+                    'jenisPinjaman:id_jenis_pinjaman,nama,minimal_pinjaman,maksimal_pinjaman,biaya_administrasi,periode_biaya_bulan',
+                    'periode',
+                ]);
             });
 
             return $this->success(
@@ -484,7 +528,11 @@ class PinjamanController extends Controller
                 $item->diubah_oleh = $idUser;
                 $item->save();
 
-                return $item->fresh();
+                return $item->fresh([
+                    'anggota:id_anggota,nomor_anggota,nama_lengkap,status_keanggotaan',
+                    'jenisPinjaman:id_jenis_pinjaman,nama,minimal_pinjaman,maksimal_pinjaman,biaya_administrasi,periode_biaya_bulan',
+                    'periode',
+                ]);
             });
 
             $message = $item->status === 'disetujui'
@@ -540,7 +588,11 @@ class PinjamanController extends Controller
                 $item->diubah_oleh = $user->getAuthIdentifier();
                 $item->save();
 
-                return $item->fresh();
+                return $item->fresh([
+                    'anggota:id_anggota,nomor_anggota,nama_lengkap,status_keanggotaan',
+                    'jenisPinjaman:id_jenis_pinjaman,nama,minimal_pinjaman,maksimal_pinjaman,biaya_administrasi,periode_biaya_bulan',
+                    'periode',
+                ]);
             });
 
             return $this->success('Pengajuan pinjaman berhasil ditolak.', $item);
@@ -617,7 +669,11 @@ class PinjamanController extends Controller
                 $item->diubah_oleh = $user->getAuthIdentifier();
                 $item->save();
 
-                return $item->fresh();
+                return $item->fresh([
+                    'anggota:id_anggota,nomor_anggota,nama_lengkap,status_keanggotaan',
+                    'jenisPinjaman:id_jenis_pinjaman,nama,minimal_pinjaman,maksimal_pinjaman,biaya_administrasi,periode_biaya_bulan',
+                    'periode',
+                ]);
             });
 
             return $this->success('Pengajuan pinjaman berhasil dibatalkan.', $item);
@@ -639,9 +695,9 @@ class PinjamanController extends Controller
             $user = $request->user('api');
             $role = $this->getRole($user);
 
-            if (!$user || $role !== 'admin') {
+            if (!$user || !in_array($role, ['admin', 'ketua'], true)) {
                 return $this->failure(
-                    'Hanya Admin yang dapat menghapus data pengajuan.',
+                    'Hanya Admin atau Ketua yang dapat menghapus data pengajuan.',
                     null,
                     403
                 );
@@ -737,11 +793,20 @@ class PinjamanController extends Controller
                 ]);
             }
 
+            // Validasi Level Akses >= 2 (Simpanan Pokok terverifikasi memenuhi syarat pinjaman - BUG-023 / Iterasi 3.6)
+            $anggotaModel = Anggota::find($idAnggota);
+            if ($anggotaModel && (int) $anggotaModel->level_akses < 2) {
+                throw ValidationException::withMessages([
+                    'id_anggota' => 'Syarat pengajuan pinjaman mengharuskan anggota minimal berada pada Level 2 (Simpanan Pokok terverifikasi minimal Rp 500.000).',
+                ]);
+            }
+
             $this->pastikanTidakAdaPinjamanBerjalan($idAnggota);
 
             $this->validasiJenisPinjaman(
                 $validated['id_jenis_pinjaman'],
-                $validated['jumlah_pokok_pengajuan']
+                $validated['jumlah_pokok_pengajuan'],
+                (int) $validated['tenor_bulan_diajukan']
             );
 
             $pinjamanData = [
@@ -772,8 +837,9 @@ class PinjamanController extends Controller
             }
 
             return $item->fresh([
-                'anggota',
-                'jenisPinjaman',
+                'anggota:id_anggota,nomor_anggota,nama_lengkap,status_keanggotaan',
+                'jenisPinjaman:id_jenis_pinjaman,nama,minimal_pinjaman,maksimal_pinjaman,biaya_administrasi,periode_biaya_bulan',
+                'periode',
             ]);
         });
     }
@@ -800,11 +866,12 @@ class PinjamanController extends Controller
     }
 
     /**
-     * Memeriksa status jenis pinjaman dan batas nominal.
+     * Memeriksa status jenis pinjaman, batas nominal, dan batas tenor.
      */
     private function validasiJenisPinjaman(
         int $idJenisPinjaman,
-        mixed $jumlahPokok
+        mixed $jumlahPokok,
+        ?int $tenorBulan = null
     ): void {
         $jenisPinjaman = DB::table('jenis_pinjaman')
             ->where('id_jenis_pinjaman', $idJenisPinjaman)
@@ -832,6 +899,87 @@ class PinjamanController extends Controller
             throw ValidationException::withMessages([
                 'jumlah_pokok_pengajuan' => 'Nominal pinjaman berada di luar batas minimal dan maksimal jenis pinjaman.',
             ]);
+        }
+
+        if ($tenorBulan !== null) {
+            $minTenor = (int) ($jenisPinjaman->minimal_tenor ?? 1);
+            $maxTenor = (int) ($jenisPinjaman->maksimal_tenor ?? 60);
+            if ($tenorBulan < $minTenor || $tenorBulan > $maxTenor) {
+                throw ValidationException::withMessages([
+                    'tenor_bulan_diajukan' => "Tenor pinjaman harus berada di antara {$minTenor} sampai {$maxTenor} bulan.",
+                ]);
+            }
+        }
+    }
+
+    /**
+     * GET /api/persetujuan-pinjaman
+     * Mengembalikan langkah persetujuan (PinjamanApprovalStep[]) atau riwayat persetujuan (PinjamanApprovalRecord[])
+     * dari kolom pinjaman.id_penyetuju_satu dan id_penyetuju_dua tanpa membuat tabel baru.
+     */
+    public function persetujuanPinjaman(Request $request): JsonResponse
+    {
+        try {
+            if ($request->filled('pinjaman_id')) {
+                $pinjamanId = (int) $request->query('pinjaman_id');
+                $pinjaman = Pinjaman::find($pinjamanId);
+                if (!$pinjaman) {
+                    return $this->success('Riwayat persetujuan pinjaman berhasil diambil.', []);
+                }
+
+                $records = [
+                    [
+                        'id' => $pinjaman->id_pinjaman . '-1',
+                        'loanId' => (string) $pinjaman->id_pinjaman,
+                        'approvalStepId' => 'step-1',
+                        'approverId' => $pinjaman->id_penyetuju_satu ? (string) $pinjaman->id_penyetuju_satu : null,
+                        'decision' => $pinjaman->id_penyetuju_satu ? 'APPROVED' : ($pinjaman->status === 'ditolak' ? 'REJECTED' : 'PENDING'),
+                        'notes' => $pinjaman->id_penyetuju_satu ? 'Disetujui Tahap 1 (Bendahara/Pengurus)' : null,
+                        'decidedAt' => $pinjaman->waktu_penyetujuan_satu ? (string) $pinjaman->waktu_penyetujuan_satu : null,
+                    ],
+                    [
+                        'id' => $pinjaman->id_pinjaman . '-2',
+                        'loanId' => (string) $pinjaman->id_pinjaman,
+                        'approvalStepId' => 'step-2',
+                        'approverId' => $pinjaman->id_penyetuju_dua ? (string) $pinjaman->id_penyetuju_dua : null,
+                        'decision' => $pinjaman->id_penyetuju_dua ? 'APPROVED' : ($pinjaman->status === 'ditolak' ? 'REJECTED' : 'PENDING'),
+                        'notes' => $pinjaman->id_penyetuju_dua ? 'Disetujui Tahap 2 (Ketua/Admin)' : null,
+                        'decidedAt' => $pinjaman->waktu_penyetujuan_dua ? (string) $pinjaman->waktu_penyetujuan_dua : null,
+                    ],
+                ];
+
+                return $this->success('Riwayat persetujuan pinjaman berhasil diambil.', $records);
+            }
+
+            $productId = (string) ($request->query('jenis_pinjaman') ?? '1');
+            $steps = [
+                [
+                    'id' => 'step-1',
+                    'loanProductId' => $productId,
+                    'order' => 1,
+                    'approverRoleId' => (string) \App\Models\Sistem\Peran::idByName('bendahara', 5),
+                    'stageName' => 'Verifikasi & Persetujuan Bendahara',
+                    'approvalRequired' => true,
+                    'effectiveFrom' => '2024-01-01',
+                    'effectiveUntil' => null,
+                    'isActive' => true,
+                ],
+                [
+                    'id' => 'step-2',
+                    'loanProductId' => $productId,
+                    'order' => 2,
+                    'approverRoleId' => (string) \App\Models\Sistem\Peran::idByName('ketua', 4),
+                    'stageName' => 'Otorisasi Akhir Ketua / Admin',
+                    'approvalRequired' => true,
+                    'effectiveFrom' => '2024-01-01',
+                    'effectiveUntil' => null,
+                    'isActive' => true,
+                ],
+            ];
+
+            return $this->success('Alur persetujuan pinjaman berhasil diambil.', $steps);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal mengambil data persetujuan pinjaman.', $e);
         }
     }
 

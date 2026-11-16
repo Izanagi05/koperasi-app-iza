@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/Icons'
 import { COOPERATIVE_RULES } from '@/config/constants/rules'
 import { MemberDepositModal } from '@/components/savings/MemberDepositModal'
+import { MemberWithdrawModal } from '@/components/savings/MemberWithdrawModal'
 import { useLoading } from '@/context/LoadingContext'
 import { MemberSavingsSkeleton } from '@/components/ui/Skeleton'
 
@@ -63,6 +64,7 @@ export const MemberSavingsPage: React.FC = () => {
 
   // Modal State
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false)
+  const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false)
   const [statusNotice, setStatusNotice] = useState<string | null>(null)
 
   // Filter & Search State
@@ -186,14 +188,14 @@ export const MemberSavingsPage: React.FC = () => {
     { key: 'ALL', label: 'Semua' },
     ...(jenisSimpananList.length > 0
       ? jenisSimpananList.map((j) => ({
-          key: (j.kode || '').toUpperCase(),
-          label: j.nama || j.kode,
-        }))
+        key: (j.kode || '').toUpperCase(),
+        label: j.nama || j.kode,
+      }))
       : [
-          { key: 'POKOK', label: 'Pokok' },
-          { key: 'WAJIB', label: 'Wajib' },
-          { key: 'SUKARELA', label: 'Sukarela' },
-        ]),
+        { key: 'POKOK', label: 'Pokok' },
+        { key: 'WAJIB', label: 'Wajib' },
+        { key: 'SUKARELA', label: 'Sukarela' },
+      ]),
   ].filter((opt, idx, arr) => arr.findIndex((o) => o.key === opt.key) === idx)
 
   const filteredList = memberSavingsHistory.filter((s) => {
@@ -253,6 +255,43 @@ export const MemberSavingsPage: React.FC = () => {
     )
   }
 
+  const handleWithdrawSubmit = async (data: {
+    type: string
+    amount: number
+    paymentMethod: 'TUNAI' | 'TRANSFER'
+    notes?: string
+    id_jenis_simpanan: number | string
+    id_simpanan?: number | string
+  }) => {
+    await withActionLoading(
+      async () => {
+        const actionResult = await dispatch(
+          submitSavingsDeposit({
+            memberId: String(memberId),
+            memberName,
+            type: data.type,
+            amount: data.amount,
+            paymentMethod: data.paymentMethod,
+            id_jenis_simpanan: data.id_jenis_simpanan,
+            id_simpanan: data.id_simpanan,
+            notes: data.notes,
+            jenis_transaksi: 'tarik',
+          })
+        ).unwrap()
+
+        setStatusNotice(actionResult.message)
+        void dispatch(fetchSimpanan())
+        return actionResult
+      },
+      {
+        title: "Mengajukan Penarikan Simpanan",
+        description: "Mengirimkan pengajuan penarikan simpanan ke antrean verifikasi Bendahara...",
+        icon: "cash",
+        successMessage: `Pengajuan penarikan ${data.type} sebesar Rp${data.amount.toLocaleString('id-ID')} berhasil diajukan!`,
+      }
+    )
+  }
+
   if (savingsLoading && (!savings || savings.length === 0)) {
     return <MemberSavingsSkeleton />
   }
@@ -268,15 +307,26 @@ export const MemberSavingsPage: React.FC = () => {
           </p>
         </div>
 
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => setIsDepositModalOpen(true)}
-          className="flex items-center justify-center gap-1.5 w-full sm:w-auto"
-        >
-          <IconPlus size={16} />
-          Setor Simpanan & Upload Bukti
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setIsWithdrawModalOpen(true)}
+            className="flex items-center justify-center gap-1.5 w-full sm:w-auto border-rose-300 text-rose-700 hover:bg-rose-50"
+          >
+            Ajukan Penarikan
+          </Button>
+
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setIsDepositModalOpen(true)}
+            className="flex items-center justify-center gap-1.5 w-full sm:w-auto"
+          >
+            <IconPlus size={16} />
+            Setor Simpanan & Upload Bukti
+          </Button>
+        </div>
       </div>
 
       {/* Success / Status Notice */}
@@ -384,9 +434,8 @@ export const MemberSavingsPage: React.FC = () => {
                 <button
                   key={opt.key}
                   onClick={() => setFilterType(opt.key)}
-                  className={`px-3 py-1 rounded-lg cursor-pointer whitespace-nowrap transition-all ${
-                    filterType === opt.key ? 'bg-white font-semibold text-[#17211C] shadow-2xs' : 'text-[#7A857F]'
-                  }`}
+                  className={`px-3 py-1 rounded-lg cursor-pointer whitespace-nowrap transition-all ${filterType === opt.key ? 'bg-white font-semibold text-[#17211C] shadow-2xs' : 'text-[#7A857F]'
+                    }`}
                 >
                   {opt.label}
                 </button>
@@ -584,6 +633,20 @@ export const MemberSavingsPage: React.FC = () => {
           jenisSimpananList={jenisSimpananList}
           savingsAccounts={mySavingsAccounts.length > 0 ? mySavingsAccounts : savingsAccounts}
           onSubmitDeposit={handleDepositSubmit}
+        />
+      )}
+
+      {/* Modal Terpisah Komponen Penarikan Simpanan Sukarela/THR */}
+      {isWithdrawModalOpen && (
+        <MemberWithdrawModal
+          isOpen={isWithdrawModalOpen}
+          onClose={() => setIsWithdrawModalOpen(false)}
+          memberId={String(memberId)}
+          memberName={memberName}
+          savingsHistory={memberSavingsHistory}
+          jenisSimpananList={jenisSimpananList}
+          savingsAccounts={mySavingsAccounts.length > 0 ? mySavingsAccounts : savingsAccounts}
+          onSubmitWithdraw={handleWithdrawSubmit}
         />
       )}
 

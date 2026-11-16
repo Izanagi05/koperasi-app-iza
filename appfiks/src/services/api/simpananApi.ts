@@ -62,7 +62,9 @@ export interface JenisSimpanan {
   nama: string;
   deskripsi: string | null;
   nominal_standar: string | number | null;
+  minimal_setoran?: string | number | null;
   wajib_dibayar: boolean;
+  bisa_ditarik?: boolean;
   status_aktif: boolean;
   created_at?: string | null;
   updated_at?: string | null;
@@ -73,7 +75,9 @@ export interface SaveJenisSimpananDto {
   nama: string;
   deskripsi: string | null;
   nominal_standar: number | null;
+  minimal_setoran?: number | null;
   wajib_dibayar: boolean;
+  bisa_ditarik?: boolean;
   status_aktif: boolean;
 }
 
@@ -140,12 +144,13 @@ submitDeposit: async (data: {
   memberId: string;
   type: SimpananType | string;
   amount: number;
-  paymentMethod: "QRIS" | "TRANSFER" | string;
+  paymentMethod: "QRIS" | "TRANSFER" | "TUNAI" | string;
   id_jenis_simpanan?: number | string;
   id_simpanan?: number | string;
   proofImage?: File | string;
   notes?: string;
   isPending?: boolean;
+  jenis_transaksi?: "setor" | "tarik";
 }): Promise<{ success: boolean; message: string; data: any }> => {
   try {
     if (!data.memberId) {
@@ -166,7 +171,7 @@ submitDeposit: async (data: {
     formData.append("tanggal_pembayaran", new Date().toLocaleDateString("en-CA"));
     formData.append("metode_pembayaran", data.paymentMethod);
     formData.append("status", "menunggu");
-    formData.append("jenis_transaksi", "setor");
+    formData.append("jenis_transaksi", data.jenis_transaksi || "setor");
     if (data.proofImage instanceof File) {
       formData.append("bukti_pembayaran", data.proofImage);
     } else if (typeof data.proofImage === "string" && data.proofImage) {

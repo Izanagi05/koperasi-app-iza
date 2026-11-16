@@ -20,18 +20,22 @@ export default function AdminAkuntansiSaldoAwalPage() {
   const [editing, setEditing] = useState<Record<string, { debit: number; credit: number }> | null>(null);
   const [error, setError] = useState("");
 
-  const period = akuntansi.periods.find((p) => p.id === periodId);
-  const opening = akuntansi.journals.find((j) => j.accountingPeriodId === periodId && j.type === "OPENING_BALANCE" && j.status !== "CANCELLED");
+  const safePeriods = Array.isArray(akuntansi.periods) ? akuntansi.periods : [];
+  const safeJournals = Array.isArray(akuntansi.journals) ? akuntansi.journals : [];
+  const safeAccounts = Array.isArray(akuntansi.accounts) ? akuntansi.accounts : [];
+
+  const period = safePeriods.find((p) => String(p.id) === String(periodId));
+  const opening = safeJournals.find((j) => String(j.accountingPeriodId) === String(periodId) && j.type === "OPENING_BALANCE" && j.status !== "CANCELLED");
   const rows = useMemo(
-    () => akuntansi.accounts.map((a) => ({ a, line: opening?.lines.find((l) => l.accountingAccountId === a.id) })).filter((r) => r.line),
-    [akuntansi.accounts, opening],
+    () => safeAccounts.map((a) => ({ a, line: opening?.lines?.find((l) => String(l.accountingAccountId) === String(a.id)) })).filter((r) => r.line),
+    [safeAccounts, opening],
   );
 
   const startEdit = () => {
     setError("");
     const draft: Record<string, { debit: number; credit: number }> = {};
-    akuntansi.accounts.filter((a) => a.reportPosition === "BALANCE_SHEET").forEach((a) => {
-      const l = opening?.lines.find((x) => x.accountingAccountId === a.id);
+    safeAccounts.filter((a) => a.reportPosition === "BALANCE_SHEET").forEach((a) => {
+      const l = opening?.lines?.find((x) => String(x.accountingAccountId) === String(a.id));
       draft[a.id] = { debit: l?.debit ?? 0, credit: l?.credit ?? 0 };
     });
     setEditing(draft);
@@ -58,7 +62,7 @@ export default function AdminAkuntansiSaldoAwalPage() {
     <div className="space-y-6">
       <PageHeader title="Saldo Awal" description="Posisi akun neraca pada awal tahun buku. Jumlah debit harus sama dengan kredit."
         actions={<>
-          <SelectInput value={periodId} onChange={(e) => setPeriodId(e.target.value)} className="!w-auto">{akuntansi.periods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</SelectInput>
+          <SelectInput value={periodId} onChange={(e) => setPeriodId(e.target.value)} className="!w-auto">{safePeriods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</SelectInput>
           {canEdit && period?.status === "OPEN" && <Button size="sm" onClick={startEdit}>Atur Saldo Awal</Button>}
         </>} />
       {notice}
@@ -68,7 +72,7 @@ export default function AdminAkuntansiSaldoAwalPage() {
             <thead><tr className="border-b border-[#DCE3DE] text-[#7A857F] uppercase tracking-wider text-[10px]"><th className="py-2 text-left font-medium">Kode</th><th className="text-left font-medium">Akun</th><th className="text-right font-medium">Debit</th><th className="text-right font-medium">Kredit</th></tr></thead>
             <tbody className="divide-y divide-[#F0F3EF]">
               {rows.map(({ a, line }) => (
-                <tr key={a.id}><td className="py-2.5 font-mono text-[#09A46E] font-semibold">{a.code}</td><td className="font-medium">{a.name}</td><td className="text-right tabular-nums">{line!.debit ? rp(line!.debit) : "-"}</td><td className="text-right tabular-nums">{line!.credit ? rp(line!.credit) : "-"}</td></tr>
+                <tr key={a.id}><td className="py-2.5 font-mono text-[#09A46E] font-semibold">{a.code}</td><td className="font-medium">{a.name}</td><td className="text-right tabular-nums">{line?.debit ? rp(line.debit) : "-"}</td><td className="text-right tabular-nums">{line?.credit ? rp(line.credit) : "-"}</td></tr>
               ))}
             </tbody>
             {opening && <tfoot><tr className="font-bold border-t border-[#DCE3DE]"><td colSpan={2} className="pt-3">Total</td><td className="pt-3 text-right tabular-nums">{rp(opening.totalDebit)}</td><td className="pt-3 text-right tabular-nums">{rp(opening.totalCredit)}</td></tr></tfoot>}

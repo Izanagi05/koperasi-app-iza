@@ -25,8 +25,11 @@ export default function AdminAkuntansiPeriodePage() {
   const [error, setError] = useState("");
   const [action, setAction] = useState<Action | null>(null);
 
-  const rows = akuntansi.periods.slice().sort((a, b) => b.startDate.localeCompare(a.startDate));
-  const count = (id: string) => akuntansi.journals.filter((j) => j.accountingPeriodId === id && j.status === "POSTED").length;
+  const safePeriods = Array.isArray(akuntansi.periods) ? akuntansi.periods : [];
+  const safeJournals = Array.isArray(akuntansi.journals) ? akuntansi.journals : [];
+
+  const rows = safePeriods.slice().sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? ""));
+  const count = (id: string) => safeJournals.filter((j) => String(j.accountingPeriodId) === String(id) && j.status === "POSTED").length;
 
   const columns: Column<AkuntansiPeriod>[] = [
     { key: "n", header: "Periode", render: (p) => <span className="font-semibold text-[#17211C]">{p.name}</span> },
